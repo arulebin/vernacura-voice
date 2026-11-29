@@ -62,7 +62,7 @@ All scoring runs in the browser, in plain JavaScript written for this project (`
 
 No speech-to-text runs on the child. Kanyakumari pronunciation is the target because the target is the parent's own voice.
 
-**Measured accuracy (synthetic voices, not children).** `scripts/calibrate.mjs` generates the 20 starter words in 16 Tamil-speaking neural voices, raises the "child" voices' pitch and formants by 35%, and scores every pair. With two parent references, the same word from a different speaker scores 50+ in 73% of attempts and 75+ in 48%. A different word scores 50+ in 12% and 75+ in 4% (7.5% and 1.4% when the speaker also differs). The most confusable starter pairs are ஆப்பிள்/பாட்டி, மாடு/பாட்டி and அப்பா/பாப்பா. Real children will score lower; that check needs a speech therapist and real recordings, which is the first step of the pilot.
+**Measured accuracy (synthetic voices, not children).** `scripts/calibrate.mjs` generates the 20 starter words with Microsoft's two Tamil neural voice models (ta-IN Pallavi and Valluvar, used as the parent) and 14 other voices speaking Tamil (the ta-LK/MY/SG voices, which turn out to reuse the two ta-IN models, and 8 multilingual voices that speak Tamil with an accent), raises the "child" voices' pitch and formants by 35%, and scores every pair. With two parent references, the same word from a different speaker scores 50+ in 73% of attempts and 75+ in 48%. A different word scores 50+ in 12% and 75+ in 4% (7.5% and 1.4% when the speaker also differs). The most confusable starter pairs are ஆப்பிள்/பாட்டி, மாடு/பாட்டி and அப்பா/பாப்பா. Near-copy pairs (a ta-LK/MY/SG voice against its own ta-IN model) are excluded from these figures. The numbers are from one run of `node scripts/calibrate.mjs`; its output is committed as `docs/calibration-summary.json`. Real children will score lower; that check needs a speech therapist and real recordings, which is the first step of the pilot.
 
 ## Voice commands
 
@@ -85,7 +85,7 @@ Commands are accepted only in the 4-second window after feedback, and only when 
 - Nothing is uploaded until the parent says yes to "தெரபிஸ்டுக்கு அனுப்பட்டுமா?". Then the server receives the session scores, the spoken note and its transcript, and the best attempt for each word.
 - Families are identified by a random 6-digit code stored in the browser. No names, phone numbers or emails are collected.
 - The therapist screen is protected by a PIN (`THERAPIST_PIN`, default `1234` for the demo). This is a demo-level lock. A real deployment needs proper therapist accounts and HTTPS.
-- Spoken commands and note transcription use the browser's Web Speech API. In Chrome that audio is sent to Google's speech service. The child's attempts are never sent to it; they are scored locally.
+- Spoken commands and note transcription use the browser's Web Speech API. In Chrome that audio is sent to Google's speech service. The recogniser only listens in the parent's command windows (4 seconds after each piece of feedback, and the yes/no questions); the child's scored attempts are recorded by the app's own microphone code and scored locally. A child talking during a command window can still be heard by the recogniser.
 - Server data is stored as JSON and WAV files in `DATA_DIR` (a Docker volume in `docker-compose.yml`).
 
 ## Project structure
@@ -150,7 +150,7 @@ To regenerate the Tamil voice prompts (optional; the MP3s are committed): instal
 
 ## Credits
 
-- Tamil voice prompts were generated at build time with Microsoft Edge neural text-to-speech through the open-source [edge-tts](https://github.com/rany2/edge-tts) tool.
+- Tamil voice prompts (`public/audio/`) and the end-to-end test audio (`e2e/fixtures/`) were generated with Microsoft Edge neural text-to-speech through the open-source [edge-tts](https://github.com/rany2/edge-tts) tool. They are not covered by the MIT licence; see `public/audio/NOTICE.md`. We plan to replace the prompts with recordings by a Tamil-speaking team member.
 - Built with React, Vite, Express and Node.js.
 - Statistics in the pitch deck: Indian Speech and Hearing Association (2015 estimate, via Mohan, Anjum and Rao 2017), Rehabilitation Council of India (2022, via Ramkumar et al.), Sidhu, Malhi and Jerath (2013), and Census of India 2011.
 

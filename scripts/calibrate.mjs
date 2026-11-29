@@ -2,7 +2,7 @@
 //
 //   node scripts/calibrate.mjs <work-dir>
 //
-// 1. Generates every starter word in 8 Tamil neural voices (India, Sri Lanka,
+// 1. Generates every starter word in the Tamil neural voices (India, Sri Lanka,
 //    Malaysia, Singapore) with edge-tts, plus a 2nd, slower and slightly
 //    higher "take" for the two parent voices (a parent says each word twice).
 // 2. Makes a "child-like" copy of each clip: pitch and formants raised 35%,

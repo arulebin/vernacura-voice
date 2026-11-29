@@ -1,0 +1,540 @@
+{
+  "createdAt": "2026-11-29T08:09:19.287Z",
+  "parents": [
+    "ta-IN-PallaviNeural",
+    "ta-IN-ValluvarNeural"
+  ],
+  "children": [
+    "ta-LK-SaranyaNeural",
+    "ta-LK-KumarNeural",
+    "ta-MY-KaniNeural",
+    "ta-MY-SuryaNeural",
+    "ta-SG-VenbaNeural",
+    "ta-SG-AnbuNeural",
+    "en-US-EmmaMultilingualNeural",
+    "en-US-AvaMultilingualNeural",
+    "fr-FR-VivienneMultilingualNeural",
+    "pt-BR-ThalitaMultilingualNeural",
+    "en-US-BrianMultilingualNeural",
+    "fr-FR-RemyMultilingualNeural",
+    "it-IT-GiuseppeMultilingualNeural",
+    "ko-KR-HyunsuMultilingualNeural"
+  ],
+  "words": [
+    "amma",
+    "appa",
+    "paal",
+    "paappa",
+    "maamaa",
+    "poo",
+    "pandhu",
+    "meen",
+    "bus",
+    "vaa",
+    "thanni",
+    "naai",
+    "poonai",
+    "maadu",
+    "thaathaa",
+    "paatti",
+    "kaakkaa",
+    "kaar",
+    "aappil",
+    "muttai"
+  ],
+  "take2": {
+    "rate": "-15%",
+    "pitch": "+8Hz"
+  },
+  "childTransform": "pitch + formants x1.35 (asetrate), tempo restored",
+  "note": "ta-LK/MY/SG voices share the ta-IN voice models; rows marked real exclude same-model (near-copy) pairs",
+  "scoring": {
+    "current": {
+      "good": 2.09,
+      "bad": 3
+    },
+    "fitted": {
+      "good": 2.09,
+      "bad": 3
+    },
+    "fitTargets": {
+      "diff75": 0.04,
+      "diff50": 0.12
+    }
+  },
+  "percentiles": {
+    "same": {
+      "p5": 1.9503,
+      "p10": 2.0436,
+      "p25": 2.1691,
+      "p50": 2.329,
+      "p75": 2.57,
+      "p90": 2.7712
+    },
+    "sameAccent": {
+      "p5": 2.0108,
+      "p10": 2.0768,
+      "p25": 2.2229,
+      "p50": 2.3873,
+      "p75": 2.5912,
+      "p90": 2.7922
+    },
+    "sameTamil": {
+      "p5": 1.8988,
+      "p10": 1.9365,
+      "p25": 2.0935,
+      "p50": 2.2444,
+      "p75": 2.3799,
+      "p90": 2.7626
+    },
+    "sameCopy": {
+      "p5": 0.7174,
+      "p10": 0.7385,
+      "p25": 0.7923,
+      "p50": 0.8626,
+      "p75": 1.0131,
+      "p90": 1.191
+    },
+    "sameOneRef": {
+      "p5": 1.9934,
+      "p10": 2.0768,
+      "p25": 2.2056,
+      "p50": 2.3829,
+      "p75": 2.62,
+      "p90": 2.8234
+    },
+    "otherAdult": {
+      "p5": 2.0414,
+      "p10": 2.1388,
+      "p25": 2.3361,
+      "p50": 2.5998,
+      "p75": 2.7999,
+      "p90": 2.9728
+    },
+    "take2": {
+      "p5": 0.8911,
+      "p10": 0.9105,
+      "p25": 0.9816,
+      "p50": 1.0962,
+      "p75": 1.2231,
+      "p90": 1.2885
+    },
+    "diff": {
+      "p5": 2.3677,
+      "p10": 2.5109,
+      "p25": 2.716,
+      "p50": 2.915,
+      "p75": 3.104,
+      "p90": 3.2682
+    },
+    "diffReal": {
+      "p5": 2.4933,
+      "p10": 2.5949,
+      "p25": 2.7641,
+      "p50": 2.9445,
+      "p75": 3.1222,
+      "p90": 3.2797
+    }
+  },
+  "table": {
+    "current": [
+      {
+        "row": "same",
+        "label": "SAME word, child-like, real speakers (2 refs)",
+        "n": 440,
+        "50+": 0.7295454545454545,
+        "75+": 0.4818181818181818,
+        "medianScore": 74,
+        "medianDistance": 2.329
+      },
+      {
+        "row": "sameAccent",
+        "label": "  of which accented voices",
+        "n": 320,
+        "50+": 0.684375,
+        "75+": 0.4,
+        "medianScore": 68,
+        "medianDistance": 2.387
+      },
+      {
+        "row": "sameTamil",
+        "label": "  of which other Tamil voice model",
+        "n": 120,
+        "50+": 0.85,
+        "75+": 0.7,
+        "medianScore": 83,
+        "medianDistance": 2.244
+      },
+      {
+        "row": "sameOneRef",
+        "label": "SAME word, real speakers, 1 ref only",
+        "n": 440,
+        "50+": 0.6863636363636364,
+        "75+": 0.4318181818181818,
+        "medianScore": 68,
+        "medianDistance": 2.383
+      },
+      {
+        "row": "otherAdult",
+        "label": "SAME word, adult (not raised), real speakers",
+        "n": 440,
+        "50+": 0.45,
+        "75+": 0.23636363636363636,
+        "medianScore": 44,
+        "medianDistance": 2.6
+      },
+      {
+        "row": "sameCopy",
+        "label": "SAME word, near-copy voice (optimistic)",
+        "n": 120,
+        "50+": 1,
+        "75+": 1,
+        "medianScore": 100,
+        "medianDistance": 0.863
+      },
+      {
+        "row": "take2",
+        "label": "parent's 2nd take vs 1st take",
+        "n": 40,
+        "50+": 1,
+        "75+": 1,
+        "medianScore": 100,
+        "medianDistance": 1.096
+      },
+      {
+        "row": "diff",
+        "label": "DIFFERENT word, all voices",
+        "n": 10640,
+        "50+": 0.1200187969924812,
+        "75+": 0.040413533834586464,
+        "medianScore": 9,
+        "medianDistance": 2.915
+      },
+      {
+        "row": "diffReal",
+        "label": "DIFFERENT word, real speakers",
+        "n": 8360,
+        "50+": 0.07464114832535886,
+        "75+": 0.014114832535885167,
+        "medianScore": 6,
+        "medianDistance": 2.945
+      }
+    ],
+    "fitted": [
+      {
+        "row": "same",
+        "label": "SAME word, child-like, real speakers (2 refs)",
+        "n": 440,
+        "50+": 0.7295454545454545,
+        "75+": 0.4818181818181818,
+        "medianScore": 74,
+        "medianDistance": 2.329
+      },
+      {
+        "row": "sameAccent",
+        "label": "  of which accented voices",
+        "n": 320,
+        "50+": 0.684375,
+        "75+": 0.4,
+        "medianScore": 68,
+        "medianDistance": 2.387
+      },
+      {
+        "row": "sameTamil",
+        "label": "  of which other Tamil voice model",
+        "n": 120,
+        "50+": 0.85,
+        "75+": 0.7,
+        "medianScore": 83,
+        "medianDistance": 2.244
+      },
+      {
+        "row": "sameOneRef",
+        "label": "SAME word, real speakers, 1 ref only",
+        "n": 440,
+        "50+": 0.6863636363636364,
+        "75+": 0.4318181818181818,
+        "medianScore": 68,
+        "medianDistance": 2.383
+      },
+      {
+        "row": "otherAdult",
+        "label": "SAME word, adult (not raised), real speakers",
+        "n": 440,
+        "50+": 0.45,
+        "75+": 0.23636363636363636,
+        "medianScore": 44,
+        "medianDistance": 2.6
+      },
+      {
+        "row": "sameCopy",
+        "label": "SAME word, near-copy voice (optimistic)",
+        "n": 120,
+        "50+": 1,
+        "75+": 1,
+        "medianScore": 100,
+        "medianDistance": 0.863
+      },
+      {
+        "row": "take2",
+        "label": "parent's 2nd take vs 1st take",
+        "n": 40,
+        "50+": 1,
+        "75+": 1,
+        "medianScore": 100,
+        "medianDistance": 1.096
+      },
+      {
+        "row": "diff",
+        "label": "DIFFERENT word, all voices",
+        "n": 10640,
+        "50+": 0.1200187969924812,
+        "75+": 0.040413533834586464,
+        "medianScore": 9,
+        "medianDistance": 2.915
+      },
+      {
+        "row": "diffReal",
+        "label": "DIFFERENT word, real speakers",
+        "n": 8360,
+        "50+": 0.07464114832535886,
+        "75+": 0.014114832535885167,
+        "medianScore": 6,
+        "medianDistance": 2.945
+      }
+    ]
+  },
+  "confusablePairs": [
+    {
+      "pair": "aappil<-paatti",
+      "n": 22,
+      "50+": 0.9090909090909091,
+      "75+": 0.6818181818181818,
+      "meanScore": 79
+    },
+    {
+      "pair": "maadu<-paatti",
+      "n": 22,
+      "50+": 0.7727272727272727,
+      "75+": 0.4090909090909091,
+      "meanScore": 61
+    },
+    {
+      "pair": "paappa<-appa",
+      "n": 22,
+      "50+": 0.5909090909090909,
+      "75+": 0.2727272727272727,
+      "meanScore": 58
+    },
+    {
+      "pair": "appa<-paappa",
+      "n": 22,
+      "50+": 0.6818181818181818,
+      "75+": 0.22727272727272727,
+      "meanScore": 57
+    },
+    {
+      "pair": "paatti<-aappil",
+      "n": 22,
+      "50+": 0.45454545454545453,
+      "75+": 0.3181818181818182,
+      "meanScore": 55
+    },
+    {
+      "pair": "naai<-paatti",
+      "n": 22,
+      "50+": 0.5909090909090909,
+      "75+": 0.18181818181818182,
+      "meanScore": 53
+    },
+    {
+      "pair": "paatti<-maadu",
+      "n": 22,
+      "50+": 0.6363636363636364,
+      "75+": 0.09090909090909091,
+      "meanScore": 53
+    },
+    {
+      "pair": "pandhu<-aappil",
+      "n": 22,
+      "50+": 0.4090909090909091,
+      "75+": 0.13636363636363635,
+      "meanScore": 50
+    },
+    {
+      "pair": "meen<-thanni",
+      "n": 22,
+      "50+": 0.36363636363636365,
+      "75+": 0.13636363636363635,
+      "meanScore": 50
+    },
+    {
+      "pair": "thaathaa<-kaakkaa",
+      "n": 22,
+      "50+": 0.5454545454545454,
+      "75+": 0.22727272727272727,
+      "meanScore": 50
+    },
+    {
+      "pair": "paal<-paatti",
+      "n": 22,
+      "50+": 0.36363636363636365,
+      "75+": 0.22727272727272727,
+      "meanScore": 49
+    },
+    {
+      "pair": "poonai<-muttai",
+      "n": 22,
+      "50+": 0.5454545454545454,
+      "75+": 0.13636363636363635,
+      "meanScore": 47
+    },
+    {
+      "pair": "maadu<-naai",
+      "n": 22,
+      "50+": 0.4090909090909091,
+      "75+": 0.045454545454545456,
+      "meanScore": 47
+    },
+    {
+      "pair": "kaar<-paal",
+      "n": 22,
+      "50+": 0.45454545454545453,
+      "75+": 0,
+      "meanScore": 47
+    },
+    {
+      "pair": "pandhu<-paatti",
+      "n": 22,
+      "50+": 0.36363636363636365,
+      "75+": 0.13636363636363635,
+      "meanScore": 46
+    },
+    {
+      "pair": "muttai<-poonai",
+      "n": 22,
+      "50+": 0.4090909090909091,
+      "75+": 0.045454545454545456,
+      "meanScore": 46
+    },
+    {
+      "pair": "muttai<-paatti",
+      "n": 22,
+      "50+": 0.45454545454545453,
+      "75+": 0.045454545454545456,
+      "meanScore": 44
+    },
+    {
+      "pair": "appa<-thaathaa",
+      "n": 22,
+      "50+": 0.45454545454545453,
+      "75+": 0.09090909090909091,
+      "meanScore": 42
+    },
+    {
+      "pair": "paatti<-naai",
+      "n": 22,
+      "50+": 0.45454545454545453,
+      "75+": 0,
+      "meanScore": 42
+    },
+    {
+      "pair": "kaakkaa<-thaathaa",
+      "n": 22,
+      "50+": 0.36363636363636365,
+      "75+": 0.13636363636363635,
+      "meanScore": 42
+    }
+  ],
+  "watchList": [
+    {
+      "pair": "paal<-poo",
+      "n": 22,
+      "50+": 0,
+      "75+": 0,
+      "meanScore": 5
+    },
+    {
+      "pair": "poo<-paal",
+      "n": 22,
+      "50+": 0,
+      "75+": 0,
+      "meanScore": 5
+    },
+    {
+      "pair": "appa<-amma",
+      "n": 22,
+      "50+": 0.09090909090909091,
+      "75+": 0,
+      "meanScore": 30
+    },
+    {
+      "pair": "amma<-appa",
+      "n": 22,
+      "50+": 0.13636363636363635,
+      "75+": 0,
+      "meanScore": 30
+    },
+    {
+      "pair": "paappa<-appa",
+      "n": 22,
+      "50+": 0.5909090909090909,
+      "75+": 0.2727272727272727,
+      "meanScore": 58
+    },
+    {
+      "pair": "appa<-paappa",
+      "n": 22,
+      "50+": 0.6818181818181818,
+      "75+": 0.22727272727272727,
+      "meanScore": 57
+    },
+    {
+      "pair": "poo<-poonai",
+      "n": 22,
+      "50+": 0.13636363636363635,
+      "75+": 0,
+      "meanScore": 28
+    },
+    {
+      "pair": "poonai<-poo",
+      "n": 22,
+      "50+": 0,
+      "75+": 0,
+      "meanScore": 20
+    },
+    {
+      "pair": "maamaa<-amma",
+      "n": 22,
+      "50+": 0.2727272727272727,
+      "75+": 0,
+      "meanScore": 28
+    },
+    {
+      "pair": "paatti<-paappa",
+      "n": 22,
+      "50+": 0,
+      "75+": 0,
+      "meanScore": 4
+    }
+  ],
+  "perChildVoiceSame50": {
+    "ta-LK-KumarNeural": 0.85,
+    "ta-MY-SuryaNeural": 0.85,
+    "ta-SG-AnbuNeural": 0.85,
+    "en-US-EmmaMultilingualNeural": 0.65,
+    "en-US-AvaMultilingualNeural": 0.6,
+    "fr-FR-VivienneMultilingualNeural": 0.7,
+    "pt-BR-ThalitaMultilingualNeural": 0.45,
+    "en-US-BrianMultilingualNeural": 0.75,
+    "fr-FR-RemyMultilingualNeural": 0.875,
+    "it-IT-GiuseppeMultilingualNeural": 0.725,
+    "ko-KR-HyunsuMultilingualNeural": 0.725,
+    "ta-LK-SaranyaNeural": 0.85,
+    "ta-MY-KaniNeural": 0.85,
+    "ta-SG-VenbaNeural": 0.85
+  },
+  "timingMs": {
+    "scoreAttempt_1_5s_2refs": 15.32
+  }
+}
