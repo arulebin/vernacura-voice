@@ -564,3 +564,75 @@ test('an uncertain low score gets encouragement, not a corrective cue, and is fl
   assert.ok(!m.log.some((l) => /play:a:(slow|first)/.test(l)), 'no cue replay');
   assert.equal(out.attempts[0].uncertain, true);
 });
+
+// ---- categories: sounds, picture words, little sentences ----
+
+const inCat = (category) => (id, level = 1, extra = {}) => word(id, level, { category, ...extra });
+const W = inCat('words');
+const S = inCat('sounds');
+const P = inCat('sentences');
+const catOf = (w) => w.category || 'words';
+
+test('word selection: one category behaves exactly as before', () => {
+  const plain = [word('l2a', 2), word('l1a', 1), word('l1b', 1), word('l2b', 2), word('l1c', 1), word('l2c', 2)];
+  const tagged = plain.map((w) => ({ ...w, category: 'sounds' }));
+  const bests = new Map([['l1a', 80], ['l2a', 90], ['l2b', 30]]);
+  assert.deepEqual(
+    selectWords(tagged, bests).map((w) => w.id),
+    selectWords(plain, bests).map((w) => w.id),
+  );
+});
+
+test('word selection: mixed categories stay in blocks, picture words first', () => {
+  const words = [S('s1'), P('p1'), W('w1'), S('s2'), W('w2'), P('p2'), W('w3'), W('w4'), S('s3')];
+  const picked = selectWords(words, new Map());
+  assert.equal(picked.length, 5);
+  const cats = picked.map(catOf);
+  assert.deepEqual(cats, ['words', 'words', 'words', 'sounds', 'sentences'], 'words first, one sound, one sentence');
+  // never interleaved: each category appears as one run
+  const runs = cats.filter((c, i) => c !== cats[i - 1]);
+  assert.equal(new Set(runs).size, runs.length);
+});
+
+test('word selection: words without a category count as picture words in a mixed session', () => {
+  const picked = selectWords([word('old1'), word('old2'), S('s1')], new Map()).map((w) => w.id);
+  assert.deepEqual(picked.slice(-1), ['s1']);
+  assert.deepEqual(picked.slice(0, 2).sort(), ['old1', 'old2']);
+});
+
+test('word selection: sounds and sentences fill the session when few words are recorded', () => {
+  const words = [W('w1'), S('s1', 1), S('s2', 1), S('s3', 2), P('p1'), P('p2')];
+  const picked = selectWords(words, new Map()).map((w) => w.id);
+  assert.equal(picked.length, 5);
+  assert.deepEqual(picked.map((id) => id[0]), ['w', 's', 's', 's', 'p'], 'spare places go to sounds before sentences');
+  assert.equal(picked[1], 's1', 'the sound block starts on the easiest sound');
+});
+
+test('word selection: no picture words recorded, sounds come before sentences', () => {
+  const picked = selectWords([P('p1'), S('s1'), P('p2'), S('s2')], new Map()).map((w) => w.id);
+  assert.deepEqual(picked.map((id) => id[0]), ['s', 's', 'p', 'p']);
+  assert.equal(picked.length, 4, 'fewer than 5 recorded: use them all');
+});
+
+test('word selection: a lone sound rotates to the least practised one', () => {
+  const words = [W('w1'), W('w2'), W('w3'), W('w4'), S('s1'), S('s2'), S('s3'), P('p1')];
+  const bests = new Map([['s1', 70], ['s2', 40], ['s3', 90]]);
+  const picked = selectWords(words, bests).map((w) => w.id);
+  assert.deepEqual(picked, ['w1', 'w3', 'w2', 's2', 'p1'], 'words: easiest first and last; then the lowest-best sound');
+  const fresh = selectWords(words, new Map([['s1', 70]])).map((w) => w.id);
+  assert.equal(fresh[3], 's2', 'never-practised before practised');
+});
+
+test('word selection: a short session still gives every category present a place, words first', () => {
+  const words = [S('s1'), P('p1'), W('w1'), W('w2')];
+  assert.deepEqual(selectWords(words, new Map(), 2).map(catOf), ['words', 'sounds']);
+  assert.deepEqual(selectWords(words, new Map(), 3).map(catOf), ['words', 'sounds', 'sentences']);
+  assert.deepEqual(selectWords(words, new Map(), 0), []);
+});
+
+test('runSession practises a mixed session in category blocks', async () => {
+  const m = mock({ scores: [90, 90, 90, 90] });
+  const out = await run([S('s1'), W('w1'), P('p1'), W('w2')], m);
+  assert.deepEqual(out.selected, ['w1', 'w2', 's1', 'p1']);
+  assert.deepEqual(out.results.map((r) => r.wordId), ['w1', 'w2', 's1', 'p1']);
+});

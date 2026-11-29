@@ -1,6 +1,8 @@
-// Add words: a grid of the 20 picture words (✓ on recorded ones). Tapping one opens
-// the record flow: say_now → beep → take 1 → say_again → beep → take 2 → play take 1
-// back → ask_ok → spoken yes/no (or the ✓/✗ buttons) → save.
+// Add words: a grid of everything a parent can record (✓ on recorded ones), in
+// three tabs (sounds, picture words, little sentences) with level chips. Words the
+// therapist suggested for this family carry a badge and come first. Tapping one
+// opens the record flow: say_now → beep → take 1 → say_again → beep → take 2 →
+// play take 1 back → ask_ok → spoken yes/no (or the ✓/✗ buttons) → save.
 
 import { useEffect, useRef, useState } from 'react';
 import { saveWord, renameWord, deleteWord } from '../store/db.js';
@@ -9,8 +11,70 @@ import { say } from '../voice/speak.js';
 import { listenForCommand } from '../voice/commands.js';
 import { Phrase, LevelMeter, useLevel, useAnswer, stopListeningIfPossible } from './Practice.jsx';
 import { T, label as ariaLabel } from '../data/ui-text.js';
+import { TC, labelC } from '../data/ui-text-content.js';
+import { CATEGORIES, LEVELS, categoryOf, suggestedFirst } from '../data/words.js';
+import * as api from '../api.js';
+import './addword.css';
+
+const FAMILY_KEY = 'vernacura.family';
+const LIST_FN = 'getWordList'; // getWordList(family) → Promise<string[]|null>; may be absent in older builds
+
+// The grid's tab and level survive going into a word and back (the grid remounts).
+const view = { cat: 'words', level: 0 };
+
+function familyCode() {
+  try {
+    return localStorage.getItem(FAMILY_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+/** The therapist's suggested word ids for this family, or null (none, offline, no server support). */
+async function loadSuggested() {
+  const fn = api[LIST_FN];
+  const family = familyCode();
+  if (typeof fn !== 'function' || !family) return null;
+  try {
+    const ids = await fn(family);
+    return Array.isArray(ids) ? ids.filter((id) => typeof id === 'string') : null;
+  } catch {
+    return null;
+  }
+}
+
+const HINT_KEY = { sounds: 'soundsHint', sentences: 'sentencesHint' };
 
 function WordGrid({ words, go, showEnglish: en }) {
+  const [cat, setCat] = useState(view.cat);
+  const [level, setLevel] = useState(view.level);
+  const [suggested, setSuggested] = useState(null);
+
+  useEffect(() => {
+    let alive = true;
+    loadSuggested().then((ids) => alive && setSuggested(ids));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const pickCat = (id) => {
+    view.cat = id;
+    setCat(id);
+  };
+  const pickLevel = (n) => {
+    view.level = n;
+    setLevel(n);
+  };
+
+  const suggestedSet = new Set(suggested || []);
+  const inCat = (id) => words.filter((w) => categoryOf(w) === id);
+  const shown = suggestedFirst(
+    inCat(cat).filter((w) => !level || (w.level ?? 1) === level),
+    suggested,
+  );
+  const hintKey = HINT_KEY[cat];
+
   return (
     <main className="screen words">
       <header className="bar">
@@ -21,18 +85,83 @@ function WordGrid({ words, go, showEnglish: en }) {
           <T k="yourWords" showEnglish={en} />
         </h1>
       </header>
-      <p className="hint">
-        <T k="wordsHint" showEnglish={en} />
-      </p>
-      <div className="grid">
-        {words.map((w) => {
-          const done = w.refs.length > 0;
+
+      <div className="aw-tabs" role="tablist" aria-label={labelC('categories', en)}>
+        {CATEGORIES.map((c) => {
+          const all = inCat(c.id);
+          const n = all.filter((w) => w.refs.length > 0).length;
+          const tips = all.filter((w) => suggestedSet.has(w.id)).length;
           return (
-            <button key={w.id} className={`tile ${done ? 'done' : ''}`} onClick={() => go(`add:${w.id}`)}>
-              <span className="tile-emoji" aria-hidden="true">
-                {w.emoji}
+            <button
+              key={c.id}
+              type="button"
+              role="tab"
+              aria-selected={cat === c.id}
+              className={`aw-tab ${cat === c.id ? 'on' : ''}`}
+              onClick={() => pickCat(c.id)}
+            >
+              <TC k={`cat_${c.id}`} showEnglish={en} />
+              <span className="aw-count" aria-label={labelC('catCount', en, { n, total: all.length })}>
+                {n}/{all.length}
               </span>
-              <span className="tile-label" lang="ta">
+              {tips > 0 && (
+                <span className="aw-tips" role="img" aria-label={labelC('suggestedCount', en, { n: tips })}>
+                  ★ {tips}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="aw-chips" role="group" aria-label={labelC('levels', en)}>
+        {[0, ...LEVELS].map((n) => (
+          <button
+            key={n}
+            type="button"
+            aria-pressed={level === n}
+            className={`aw-chip ${level === n ? 'on' : ''}`}
+            onClick={() => pickLevel(n)}
+          >
+            <TC k={n ? `level${n}` : 'levelAll'} showEnglish={en} />
+          </button>
+        ))}
+      </div>
+
+      <p className="hint">{hintKey ? <TC k={hintKey} showEnglish={en} /> : <T k="wordsHint" showEnglish={en} />}</p>
+
+      {shown.length === 0 && (
+        <p className="hint">
+          <TC k="emptyFilter" showEnglish={en} />
+        </p>
+      )}
+      <div className={`grid aw-grid-${cat}`} role="tabpanel">
+        {shown.map((w) => {
+          const done = w.refs.length > 0;
+          const tip = suggestedSet.has(w.id);
+          // A sound's big letter already says it: its label is only for screen readers, unless renamed.
+          const quietLabel = Boolean(w.glyph) && w.label === w.glyph;
+          return (
+            <button
+              key={w.id}
+              className={`tile ${done ? 'done' : ''} ${tip ? 'suggested' : ''}`}
+              onClick={() => go(`add:${w.id}`)}
+            >
+              {tip && (
+                <span className="aw-badge">
+                  <TC k="suggested" showEnglish={en} />
+                </span>
+              )}
+              {w.glyph ? (
+                <span className="aw-glyph" lang="ta" aria-hidden="true">
+                  {w.glyph}
+                </span>
+              ) : (
+                <span className="tile-emoji" aria-hidden="true">
+                  {w.emoji}
+                </span>
+              )}
+              <span className={`tile-label ${quietLabel ? 'aw-sr-only' : ''}`} lang="ta">
                 {w.label}
               </span>
               {en && (
@@ -177,10 +306,22 @@ function Recorder({ word, settings, mic, ensureMic, onSaved, go }) {
       </header>
 
       <div className="picture picture-small">
-        <span className="picture-emoji" aria-hidden="true">
-          {word.emoji}
-        </span>
+        {word.glyph ? (
+          <span className="aw-picture-glyph" lang="ta" aria-hidden="true">
+            {word.glyph}
+          </span>
+        ) : (
+          <span className="picture-emoji" aria-hidden="true">
+            {word.emoji}
+          </span>
+        )}
       </div>
+
+      {HINT_KEY[categoryOf(word)] && (
+        <p className="hint">
+          <TC k={HINT_KEY[categoryOf(word)]} showEnglish={en} />
+        </p>
+      )}
 
       <label className="field">
         <span>

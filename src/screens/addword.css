@@ -1,0 +1,178 @@
+/* Add words: category tabs, level chips, therapist badges, sound glyphs.
+   Uses the colour tokens from styles.css, so light and dark follow it. */
+
+.aw-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px;
+  border-radius: 18px;
+  background: var(--paper-2);
+  border: 2px solid var(--line);
+}
+
+.aw-tab {
+  position: relative;
+  min-height: 56px;
+  min-width: 0;
+  padding: 6px 4px;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.95rem;
+  line-height: 1.2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+}
+
+.aw-tab .ui {
+  text-align: center;
+}
+
+.aw-tab.on {
+  background: var(--card);
+  border-color: var(--terracotta);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+
+.aw-count {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.aw-tips {
+  position: absolute;
+  top: -6px;
+  right: -2px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--sky);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.aw-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.aw-chip {
+  min-height: 44px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 2px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.aw-chip.on {
+  border-color: var(--leaf);
+  background: var(--leaf-soft);
+}
+
+.aw-tab:focus-visible,
+.aw-chip:focus-visible {
+  outline: 3px solid var(--sky);
+  outline-offset: 2px;
+}
+
+/* ---- tiles ---- */
+
+.tile.suggested {
+  border-color: var(--sky);
+  padding-top: 26px;
+}
+
+.tile.suggested.done {
+  border-color: var(--leaf);
+}
+
+.aw-badge {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  right: 34px;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: var(--sky);
+  color: #fff;
+  font-size: 0.66rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: left;
+  overflow: hidden;
+}
+
+.aw-badge .gloss {
+  display: block;
+  color: inherit;
+  opacity: 0.9;
+}
+
+.aw-glyph {
+  font-family: var(--tamil);
+  font-size: 2.8rem;
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--terracotta);
+}
+
+.aw-grid-sentences {
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+}
+
+.aw-grid-sentences .tile-emoji {
+  font-size: 2.1rem;
+  letter-spacing: 0.05em;
+}
+
+.aw-picture-glyph {
+  font-family: var(--tamil);
+  font-size: 4.4rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--terracotta);
+}
+
+.aw-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Tamil tab labels must break only between words, never inside a word
+   ("வார்த்தைக / ள்"); a slightly smaller size keeps the longest one on two lines. */
+.aw-tab [lang="ta"],
+.aw-tab .ui {
+  word-break: keep-all;
+  overflow-wrap: normal;
+  hyphens: none;
+}
+.aw-tab [lang="ta"] {
+  font-size: 0.86rem;
+}
+@media (max-width: 380px) {
+  .aw-tab [lang="ta"] { font-size: 0.78rem; }
+}

@@ -121,10 +121,55 @@ function median(values) {
  * and end on something the child can do); the ones in between are those with
  * the lowest best score from earlier sessions. Never-practised words come before
  * practised ones of the same level. Fewer recorded words than `n` → use them all.
+ * When more than one category is recorded (sounds, words, sentences), the
+ * session keeps each category together: picture words first, then sounds, then
+ * little sentences, each block chosen by the same rule.
  * @param words word objects with `refs` (only recorded words are eligible)
  * @param bests Map wordId → previous best score or null
  */
 export function selectWords(words, bests, n = RULES.wordsPerSession) {
+  const recorded = words.filter(hasRefs);
+  const present = CATEGORY_ORDER.filter((c) => recorded.some((w) => categoryOf(w) === c));
+  if (present.length <= 1) return selectFrom(recorded, bests, n);
+
+  // Several categories: one block each, never interleaved, picture words first.
+  // Every category present gets one place; the rest go to words, then sounds,
+  // then sentences, as far as each has recorded items.
+  const byCat = new Map(present.map((c) => [c, recorded.filter((w) => categoryOf(w) === c)]));
+  const quota = new Map(present.map((c) => [c, 0]));
+  let left = Math.max(0, n);
+  for (const c of present) {
+    if (left === 0) break;
+    quota.set(c, 1);
+    left--;
+  }
+  for (const c of present) {
+    const add = Math.min(left, byCat.get(c).length - quota.get(c));
+    quota.set(c, quota.get(c) + add);
+    left -= add;
+  }
+  return present.flatMap((c) => {
+    const q = quota.get(c);
+    if (q === 0) return [];
+    // A single place goes to the least practised item (never practised first, then
+    // the lowest best), so a lone sound or sentence rotates from session to session.
+    if (q === 1) return [leastPractised(byCat.get(c), bests)];
+    return selectFrom(byCat.get(c), bests, q);
+  });
+}
+
+// Block order in a mixed session. A word without a (known) category is a picture word.
+const CATEGORY_ORDER = ['words', 'sounds', 'sentences'];
+const categoryOf = (w) => (CATEGORY_ORDER.includes(w.category) ? w.category : 'words');
+
+function leastPractised(words, bests) {
+  return words
+    .map((w, i) => ({ w, i, level: w.level ?? 1, best: bests.get(w.id) ?? null }))
+    .sort((a, b) => (a.best ?? -1) - (b.best ?? -1) || a.level - b.level || a.i - b.i)[0].w;
+}
+
+// One category: the first/middle/last rule described on selectWords.
+function selectFrom(words, bests, n) {
   const pool = words.filter(hasRefs).map((w, i) => ({
     w,
     i,
