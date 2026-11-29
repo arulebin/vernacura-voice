@@ -353,10 +353,12 @@ export async function runSession({
       silences = 0;
 
       emit({ phase: 'scoring' });
-      const sc = (await step(d.score(rec.pcm, refs))) || { status: 'too_short' };
+      const sc = (await step(d.score(rec.pcm, refs, word))) || { status: 'too_short' };
 
       // Parent talking over the child: no try used, listen again.
-      if (settings.pitchCheck !== false && d.looksLikeParent(sc.pitch, parentPitch)) {
+      // Pitch close to the parent's, or a same-size voice matching the parent's own take almost exactly.
+      const parentVoice = d.looksLikeParent(sc.pitch, parentPitch) || Boolean(d.looksLikeSameVoice?.(sc));
+      if (settings.pitchCheck !== false && parentVoice) {
         overlaps++;
         await say('child_speak', { phase: 'feedback', stars: 0, band: null });
         if (overlaps >= RULES.maxOverlapsPerWord) {
@@ -381,11 +383,13 @@ export async function runSession({
       const score = sc.score ?? 0;
       res.scores.push(score);
       const attempt = { wordId: word.id, try: tryNo, score, override: false, ts: Date.now() };
+      if (sc.uncertain) attempt.uncertain = true; // near the 50 line: neutral feedback, flagged for the therapist
       out.attempts.push(attempt);
       const clip = { score, override: false, pcm: sc.pcm || rec.pcm };
       scored.push(clip);
 
-      const b = scoreBand(score, prev);
+      // Near the 50 line the scorer is unsure, so never give a corrective cue: encourage instead.
+      const b = sc.uncertain && scoreBand(score, prev) === 'cue' ? 'good' : scoreBand(score, prev);
       const lastTry = tryNo >= maxTries;
       let phrase = null;
       let stars = 1;

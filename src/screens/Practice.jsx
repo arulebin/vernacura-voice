@@ -4,7 +4,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { runSession, createCommandChannel } from '../session/runner.js';
-import { prepareReference, scoreAttempt, looksLikeParent } from '../audio/score.js';
+import { prepareReference, scoreAttempt, looksLikeParent, looksLikeSameVoice } from '../audio/score.js';
 import { playPcm, beep, stopPlayback } from '../audio/player.js';
 import { say } from '../voice/speak.js';
 import { listenForCommand } from '../voice/commands.js';
@@ -149,14 +149,22 @@ function median(values) {
 
 function prepareWords(words) {
   return words.map((w) => {
-    const refs = w.refs.map((pcm) => prepareReference(pcm));
+    // Approved child attempts are marked `extra`, so the scorer never mistakes
+    // a match against the child's own earlier voice for the parent talking.
+    const refs = w.refs.map((pcm, i) => ({ ...prepareReference(pcm), extra: Boolean(w.extras?.[i]) }));
+    const parentRefs = refs.filter((r) => !r.extra);
     return {
       ...w,
       refs,
-      parentPitch: median(refs.map((r) => r.pitch)),
-      modelPcm: refs[0]?.pcm,
+      parentPitch: median(parentRefs.map((r) => r.pitch)),
+      modelPcm: (parentRefs[0] || refs[0])?.pcm,
     };
   });
+}
+
+/** The parent's other recorded words, as scoreAttempt's `cohort` option (parent takes only). */
+function cohortFor(prepared, wordId) {
+  return prepared.filter((w) => w.id !== wordId).map((w) => w.refs.filter((r) => !r.extra)).filter((r) => r.length);
 }
 
 export default function Practice({ words, mic, ensureMic, settings, onDone }) {
@@ -255,8 +263,10 @@ export default function Practice({ words, mic, ensureMic, settings, onDone }) {
         beep: (ms) => beep(ms),
         measureNoise: (ms) => m.measureNoise(ms),
         record: () => m.recordUtterance({ waitMs: 6000, maxSpeechMs: 4000, endSilenceMs: 1000, onLevel }),
-        score: (pcm, refs) => scoreAttempt(pcm, refs),
-        prepareRef: (pcm) => prepareReference(pcm),
+        // The parent's other recorded words make the score relative (see score.js, cohort).
+        score: (pcm, refs, word) => scoreAttempt(pcm, refs, 16000, { cohort: cohortFor(prepared.current || [], word?.id) }),
+        prepareRef: (pcm) => ({ ...prepareReference(pcm), extra: true }),
+        looksLikeSameVoice: (result) => looksLikeSameVoice(result),
         listenForCommand: (allowed, opts) => channel.listen(allowed, opts),
         takeCommand: () => channel.take(),
         looksLikeParent: (pitch, parentPitch) => looksLikeParent(pitch, parentPitch),

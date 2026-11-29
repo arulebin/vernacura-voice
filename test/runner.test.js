@@ -529,3 +529,38 @@ test('a fresh session starts with no odd sounds and index 0', async () => {
   assert.equal(out.oddSounds, 0);
   assert.deepEqual(states.filter((s) => s.phase === 'word').map((s) => [s.index, s.total]), [[0, 2], [1, 2]]);
 });
+
+test('the target word is passed to score() so the scorer can build a cohort', async () => {
+  const m = mock({ scores: [90] });
+  const seen = [];
+  const score = m.deps.score;
+  m.deps.score = (pcm, refs, w) => {
+    seen.push(w?.id);
+    return score(pcm, refs, w);
+  };
+  await run([word('a')], m);
+  assert.deepEqual(seen, ['a']);
+});
+
+test('a same-voice match (parent reading the word) is treated like parent overlap', async () => {
+  const m = mock({ scores: [{ status: 'ok', score: 98, sameVoice: true }, 80] });
+  m.deps.looksLikeSameVoice = (sc) => Boolean(sc.sameVoice);
+  const out = await run([word('a')], m);
+  assert.deepEqual(m.says(), ['child_speak', 'great', 'done_session']);
+  assert.deepEqual(out.results[0].scores, [80], 'the parent-voice attempt is not scored');
+});
+
+test('same-voice check is off when the parent check is switched off in settings', async () => {
+  const m = mock({ scores: [{ status: 'ok', score: 98, sameVoice: true }] });
+  m.deps.looksLikeSameVoice = (sc) => Boolean(sc.sameVoice);
+  const out = await run([word('a')], m, { pitchCheck: false, skipIntro: true });
+  assert.equal(out.results[0].best, 98);
+});
+
+test('an uncertain low score gets encouragement, not a corrective cue, and is flagged', async () => {
+  const m = mock({ scores: [{ status: 'ok', score: 45, uncertain: true }, 90] });
+  const out = await run([word('a')], m);
+  assert.equal(m.says()[0], 'good', 'neutral encouragement instead of "listen" + cue');
+  assert.ok(!m.log.some((l) => /play:a:(slow|first)/.test(l)), 'no cue replay');
+  assert.equal(out.attempts[0].uncertain, true);
+});

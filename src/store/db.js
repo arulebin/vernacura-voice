@@ -70,10 +70,16 @@ const fromWav = (ref) => {
   }
 };
 
-/** All recorded words: [{ id, label, refs: Float32Array[], createdAt }]. */
+/**
+ * All recorded words: [{ id, label, refs: Float32Array[], extras: boolean[], createdAt }].
+ * extras[i] is true when refs[i] is an approved child attempt rather than a parent take.
+ */
 export async function getWords() {
   const rows = await done((await store('words')).getAll());
-  return rows.map((w) => ({ ...w, refs: (w.refs || []).map(fromWav).filter(Boolean) }));
+  return rows.map((w) => {
+    const decoded = (w.refs || []).map((r) => ({ pcm: fromWav(r), extra: Boolean(r?.extra) })).filter((r) => r.pcm);
+    return { ...w, refs: decoded.map((r) => r.pcm), extras: decoded.map((r) => r.extra) };
+  });
 }
 
 /** Saves (or replaces) a word with its parent recordings. refsPcm null keeps the existing ones. */
