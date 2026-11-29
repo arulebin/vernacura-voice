@@ -4,9 +4,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { resample, rmsDb, trimSilence, medianPitch, concat, durationOf, TARGET_RATE } from '../src/audio/dsp.js';
-import { mfcc } from '../src/audio/mfcc.js';
+import { mfcc, withDeltas } from '../src/audio/mfcc.js';
 import { dtw } from '../src/audio/dtw.js';
-import { prepareReference, scoreAttempt, looksLikeParent, band, SCORING } from '../src/audio/score.js';
+import {
+  prepareReference, scoreAttempt, looksLikeParent, looksLikeSameVoice, band, SCORING, COHORT, WARPS, UNCERTAIN,
+  cohortMargin, cohortConstants, isUncertain, marginToScore, meanSmallest, DEFAULT_METHOD,
+} from '../src/audio/score.js';
 
 const RATE = TARGET_RATE;
 
@@ -272,4 +275,182 @@ test('looksLikeParent', () => {
   assert.equal(looksLikeParent(300, 220, 1.5), true); // custom factor
   assert.equal(looksLikeParent(0, 120), false); // unknown pitch never blocks
   assert.equal(looksLikeParent(120, 0), false);
+});
+
+// ---------------------------------------------------------------- deltas option
+
+test('mfcc deltas option appends weighted deltas after the statics', () => {
+  const x = synthWord(['a', 'i', 'u']);
+  const plain = mfcc(x, RATE);
+  const full = mfcc(x, RATE, { deltas: 1 });
+  const half = mfcc(x, RATE, { deltas: 0.5 });
+  assert.equal(full.length, plain.length);
+  assert.equal(full[0].length, 2 * plain[0].length);
+  for (let t = 0; t < plain.length; t++) {
+    for (let d = 0; d < plain[0].length; d++) {
+      assert.ok(Math.abs(full[t][d] - plain[t][d]) < 1e-6, 'statics unchanged');
+      const w = plain[0].length + d;
+      assert.ok(Math.abs(half[t][w] - 0.5 * full[t][w]) < 1e-5, 'delta scales with the weight');
+    }
+  }
+  assert.equal(mfcc(x, RATE, { deltas: 0 })[0].length, plain[0].length);
+});
+
+test('withDeltas: +-2 frame regression, zero on a constant sequence, edges clamped', () => {
+  const ramp = Array.from({ length: 6 }, (_, t) => new Float32Array([t, 5]));
+  const d = withDeltas(ramp, 1);
+  // middle frames of a unit ramp: (1*2 + 2*4) / 10 = 1; the constant dim gives 0
+  assert.ok(Math.abs(d[2][2] - 1) < 1e-6);
+  assert.ok(Math.abs(d[3][2] - 1) < 1e-6);
+  for (const f of d) assert.equal(f[3], 0);
+  assert.ok(d[0][2] > 0 && d[0][2] < 1, 'edge frame uses clamped neighbours');
+  assert.deepEqual(withDeltas([], 1), []);
+});
+
+// ---------------------------------------------------------------- cohort scoring
+
+// Ten distinct 3-vowel "words"; the target is a-i-u.
+const COHORT_WORDS = [['o', 'e', 'a'], ['u', 'a', 'e'], ['e', 'o', 'i'], ['i', 'u', 'o'], ['o', 'a', 'u'], ['e', 'i', 'a'], ['u', 'e', 'o'], ['a', 'o', 'e'], ['i', 'e', 'u'], ['o', 'u', 'i']];
+const refsOf = (vowels) => [prepareReference(pad(synthWord(vowels))), prepareReference(pad(synthWord(vowels, { stretch: 0.9 })))];
+const target = refsOf(['a', 'i', 'u']);
+const cohort = COHORT_WORDS.map(refsOf);
+const childSay = (vowels) => pad(synthWord(vowels, { stretch: 1.25, f0: 280, formantScale: 1.2 }));
+
+test('cohort: the target word has a larger margin than a different word', () => {
+  const same = scoreAttempt(childSay(['a', 'i', 'u']), target, RATE, { cohort });
+  const other = scoreAttempt(childSay(['e', 'o', 'u']), target, RATE, { cohort });
+  for (const r of [same, other]) {
+    assert.equal(r.status, 'ok');
+    assert.equal(r.cohortUsed, true);
+    assert.equal(r.cohortSize, cohort.length);
+    assert.equal(typeof r.margin, 'number');
+    assert.ok(Number.isInteger(r.absScore));
+    assert.equal(typeof r.uncertain, 'boolean');
+    assert.ok(WARPS.includes(r.bestWarp));
+  }
+  assert.ok(same.margin > 0, `same margin ${same.margin}`);
+  assert.ok(same.margin > other.margin, `${same.margin} vs ${other.margin}`);
+  assert.ok(same.score > other.score, `${same.score} vs ${other.score}`);
+  // `score` is the cohort score (the default method); absScore is the old score
+  assert.equal(DEFAULT_METHOD, 'cohort');
+  assert.equal(same.score, marginToScore(same.margin, cohortConstants(cohort.length)));
+});
+
+test('cohort: method absolute and both warp modes stay available', () => {
+  const pcm = childSay(['a', 'i', 'u']);
+  const abs = scoreAttempt(pcm, target, RATE, { cohort, method: 'absolute' });
+  assert.equal(abs.cohortUsed, false);
+  assert.equal(abs.score, abs.absScore);
+  assert.equal(typeof abs.margin, 'number', 'margin is still reported');
+  const t = scoreAttempt(pcm, target, RATE, { cohort, cohortWarps: 'target' });
+  const a = scoreAttempt(pcm, target, RATE, { cohort, cohortWarps: 'all' });
+  // letting each other word pick its own warp can only bring them closer
+  assert.ok(a.margin <= t.margin + 1e-12, `${a.margin} vs ${t.margin}`);
+});
+
+test('cohort: falls back to the absolute score with too few other words', () => {
+  const few = cohort.slice(0, COHORT.minWords - 1);
+  const r = scoreAttempt(childSay(['a', 'i', 'u']), target, RATE, { cohort: few });
+  assert.equal(r.cohortUsed, false);
+  assert.equal(r.margin, null);
+  assert.equal(r.score, r.absScore);
+  // empty words do not count towards the minimum
+  const padded = scoreAttempt(childSay(['a', 'i', 'u']), target, RATE, { cohort: [...few, [], []] });
+  assert.equal(padded.cohortUsed, false);
+  // malformed cohorts (raw PCM, nulls, objects) never throw; they are ignored
+  const junk = [...Array(10)].map(() => [new Float32Array(16000)]);
+  const bad = scoreAttempt(childSay(['a', 'i', 'u']), target, RATE, { cohort: [...junk, null, {}, 'x', [null, {}]] });
+  assert.equal(bad.status, 'ok');
+  assert.equal(bad.cohortUsed, false);
+  assert.equal(bad.score, bad.absScore);
+  assert.equal(scoreAttempt(childSay(['a', 'i', 'u']), target, RATE, { cohort: 'nope' }).cohortUsed, false);
+});
+
+test('scoreAttempt without a cohort keeps the old result shape and score', () => {
+  const r = scoreAttempt(childSay(['a', 'i', 'u']), target);
+  for (const k of ['status', 'score', 'distance', 'duration', 'pitch', 'pcm']) assert.ok(k in r, k);
+  assert.equal(r.cohortUsed, false);
+  assert.equal(r.margin, null);
+  assert.equal(r.score, r.absScore);
+  assert.equal(r.score, Math.round(Math.max(0, Math.min(100, (100 * (SCORING.bad - r.distance)) / (SCORING.bad - SCORING.good)))));
+});
+
+test('cohortMargin and meanSmallest', () => {
+  assert.equal(meanSmallest([5, 1, 3, 2], 3), 2);
+  assert.equal(meanSmallest([4], 3), 4);
+  assert.ok(Math.abs(cohortMargin(1, [2, 2, 2, 9]) - 0.5) < 1e-12);
+  assert.ok(cohortMargin(3, [2, 2, 2]) < 0);
+  assert.equal(cohortMargin(1, []), 0);
+});
+
+test('cohortConstants: exact sizes, interpolation and clamping', () => {
+  const table = COHORT.bySize.all;
+  const last = table[table.length - 1];
+  assert.deepEqual(cohortConstants(last.n), last);
+  assert.deepEqual(cohortConstants(100), last);
+  assert.deepEqual(cohortConstants(1), table[0]);
+  const [a, b] = [table[1], table[2]];
+  const mid = cohortConstants((a.n + b.n) / 2);
+  assert.ok(Math.abs(mid.good - (a.good + b.good) / 2) < 1e-12);
+  assert.ok(Math.abs(mid.bad - (a.bad + b.bad) / 2) < 1e-12);
+  for (const row of [...COHORT.bySize.all, ...COHORT.bySize.target]) assert.ok(row.good > row.bad);
+  assert.notDeepEqual(cohortConstants(10, 'target'), cohortConstants(10, 'all'));
+});
+
+// ---------------------------------------------------------------- uncertainty
+
+test('isUncertain: within the band of 50, and the optional extreme-warp rule', () => {
+  const band8 = { band: 8, flagExtremeWarp: false };
+  assert.equal(isUncertain(50, 1.2, band8), true);
+  assert.equal(isUncertain(42, 1.2, band8), true);
+  assert.equal(isUncertain(58, 1.2, band8), true);
+  assert.equal(isUncertain(41, 1.2, band8), false);
+  assert.equal(isUncertain(59, 1.2, band8), false);
+  assert.equal(isUncertain(100, 1.5, band8), false);
+  assert.equal(isUncertain(100, 1.5, { band: 8, flagExtremeWarp: true }), true);
+  assert.equal(isUncertain(100, 1.4, { band: 8, flagExtremeWarp: true }), false);
+  assert.equal(UNCERTAIN.band, 8);
+});
+
+test('scoreAttempt sets uncertain from its own score', () => {
+  const r = scoreAttempt(childSay(['a', 'i', 'u']), target, RATE, { cohort });
+  assert.equal(r.uncertain, isUncertain(r.score, r.bestWarp));
+  const pcm = pad(synthWord(['e', 'o', 'i']));
+  const exact = scoreAttempt(pcm, [prepareReference(pcm)]);
+  assert.equal(exact.score, 100);
+  assert.equal(exact.uncertain, false);
+});
+
+// ---------------------------------------------------------------- same voice
+
+test('looksLikeSameVoice: the parent again (warp 1, close) yes; a child-like voice no', () => {
+  const parentAgain = scoreAttempt(pad(synthWord(['a', 'i', 'u'], { stretch: 1.05, seed: 3 })), target);
+  assert.equal(parentAgain.bestWarp, 1);
+  assert.equal(looksLikeSameVoice(parentAgain), true);
+  const child = scoreAttempt(pad(synthWord(['a', 'i', 'u'], { formantScale: 1.35, f0: 300, stretch: 1.2 })), target);
+  assert.equal(looksLikeSameVoice(child), false);
+  // the threshold can be overridden; non-ok results are never the parent
+  assert.equal(looksLikeSameVoice(parentAgain, 0), false);
+  assert.equal(looksLikeSameVoice({ status: 'too_short' }), false);
+  assert.equal(looksLikeSameVoice(null), false);
+});
+
+test('looksLikeSameVoice ignores matches against approved child attempts (extra refs)', () => {
+  const childPcm = pad(synthWord(['a', 'i', 'u'], { formantScale: 1.35, f0: 300 }));
+  const approved = { ...prepareReference(childPcm), extra: true };
+  const r = scoreAttempt(childPcm, [...target, approved]);
+  assert.equal(r.bestWarp, 1);
+  assert.ok(r.distance < 1e-9);
+  assert.equal(r.bestRefExtra, true);
+  assert.equal(looksLikeSameVoice(r), false);
+  assert.equal(looksLikeSameVoice({ ...r, bestRefExtra: false }), true);
+});
+
+test('scoreAttempt with a 10-word cohort stays fast', () => {
+  const pcm = childSay(['a', 'i', 'u']);
+  scoreAttempt(pcm, target, RATE, { cohort });
+  const t0 = performance.now();
+  for (let i = 0; i < 5; i++) scoreAttempt(pcm, target, RATE, { cohort });
+  const ms = (performance.now() - t0) / 5;
+  assert.ok(ms < 150, `${ms.toFixed(1)} ms`);
 });
