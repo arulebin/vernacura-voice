@@ -2,8 +2,9 @@
 // mode always shows the Tamil underneath), child's name, family code, recording consent,
 // remove the sample words, clear data (confirmed in-page).
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { clearAll } from '../store/db.js';
+import { deleteFamilyData } from '../api.js';
 import { T, label } from '../data/ui-text.js';
 import LangToggle from './LangToggle.jsx';
 import { TX } from '../data/ui-text-parent.js';
@@ -55,6 +56,9 @@ export default function Settings({
   onBack,
 }) {
   const [code, setCode] = useState(family);
+  // The family code can change under us (a code collision on upload gives a new one).
+  useEffect(() => setCode(family), [family]);
+  const [serverDel, setServerDel] = useState(null); // null | 'deleting' | 'deleted' | 'failed'
   const [codeMsg, setCodeMsg] = useState(''); // a UI-text key
   const [confirming, setConfirming] = useState(false);
   const [cleared, setCleared] = useState(false);
@@ -88,10 +92,24 @@ export default function Settings({
     }
   };
 
-  const withdraw = () => {
-    withdrawConsent();
-    onProfile();
-    setConsentMsg(true);
+  // Withdrawing consent also deletes what the server holds for this family (sessions,
+  // notes, clips, replies, word list), then the consent record on this phone.
+  const deleteServerCopy = async () => {
+    setServerDel('deleting');
+    const ok = await deleteFamilyData(family).catch(() => false);
+    setServerDel(ok ? 'deleted' : 'failed');
+    return ok;
+  };
+  const withdraw = async () => {
+    setBusy(true);
+    try {
+      await deleteServerCopy();
+    } finally {
+      withdrawConsent();
+      onProfile();
+      setConsentMsg(true);
+      setBusy(false);
+    }
   };
 
   const clear = async () => {
@@ -226,7 +244,7 @@ export default function Settings({
           )}
         </p>
         {consent ? (
-          <button className="btn btn-quiet danger" onClick={withdraw}>
+          <button className="btn btn-quiet danger" onClick={withdraw} disabled={busy}>
             <T k="withdrawConsent" showEnglish={en} />
           </button>
         ) : (
@@ -240,6 +258,19 @@ export default function Settings({
           <p className="ok" role="status">
             <T k="consentWithdrawn" showEnglish={en} />
           </p>
+        )}
+        {serverDel && (
+          <p className={serverDel === 'failed' ? 'error' : serverDel === 'deleted' ? 'ok' : 'hint'} role="status">
+            <TX
+              k={serverDel === 'deleting' ? 'serverDeleting' : serverDel === 'deleted' ? 'serverDeleted' : 'serverDeleteFailed'}
+              showEnglish={en}
+            />
+          </p>
+        )}
+        {serverDel === 'failed' && (
+          <button className="btn btn-secondary" onClick={deleteServerCopy}>
+            <TX k="retryDelete" showEnglish={en} />
+          </button>
         )}
       </section>
 

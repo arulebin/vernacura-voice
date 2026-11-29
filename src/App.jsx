@@ -26,6 +26,7 @@ import { isOnboarded, markOnboarded, readChild, readConsent, hasConsent, loadSam
 import { normaliseLang, setAppLang } from './data/lang.js';
 import { hashFor, routeFromHash, landingRoute } from './route.js';
 import { askPersistentStorage } from './store/persist.js';
+import { FAMILY_CHANGED_EVENT } from './store/family.js';
 import { LangContext } from './data/ui-text.js';
 import './desktop.css';
 
@@ -138,6 +139,17 @@ export default function App() {
   }, []);
 
   const refreshProfile = useCallback(() => setProfile(readProfile()), []);
+
+  // The server gave this phone a new family code (the old one belonged to another phone):
+  // show the new one everywhere.
+  useEffect(() => {
+    const onChanged = (e) => {
+      const code = e?.detail?.family;
+      if (/^\d{6}$/.test(code || '')) setFamily(code);
+    };
+    window.addEventListener(FAMILY_CHANGED_EVENT, onChanged);
+    return () => window.removeEventListener(FAMILY_CHANGED_EVENT, onChanged);
+  }, []);
 
   useEffect(() => {
     reloadWords();
