@@ -496,3 +496,36 @@ test('a word finished before the abort is not pushed twice', async () => {
   assert.deepEqual(out.results.map((r) => r.wordId), ['a', 'b']);
   assert.deepEqual(out.results.map((r) => r.tries), [1, 1]);
 });
+
+// ---------- resume after a pause ----------
+
+test('odd sounds are reported and carried across a resume', async () => {
+  const m1 = mock({ scores: [{ status: 'too_short' }] });
+  const out1 = await run([word('a'), word('b')], m1);
+  assert.equal(out1.oddSounds, 1);
+
+  const states = [];
+  const m2 = mock({ scores: [{ status: 'too_long' }, 90] });
+  const out2 = await runSession({
+    words: [word('c'), word('d')],
+    deps: m2.deps,
+    settings: { pitchCheck: true, skipIntro: true },
+    preselected: true,
+    carry: { oddSounds: out1.oddSounds, offset: 3, total: 5 },
+    onState: (s) => states.push(s),
+  });
+  assert.equal(out2.status, 'ended_early', 'the second odd sound of the session ends it');
+  assert.equal(out2.oddSounds, 2);
+  assert.deepEqual(m2.says(), ['okay', 'done_session']);
+  const first = states.find((s) => s.phase === 'word');
+  assert.equal(first.index, 3, 'progress continues after the words already done');
+  assert.equal(first.total, 5, 'progress keeps the whole session length');
+});
+
+test('a fresh session starts with no odd sounds and index 0', async () => {
+  const states = [];
+  const m = mock({ scores: [90, 90] });
+  const out = await run([word('a'), word('b')], m, undefined, { onState: (s) => states.push(s) });
+  assert.equal(out.oddSounds, 0);
+  assert.deepEqual(states.filter((s) => s.phase === 'word').map((s) => [s.index, s.total]), [[0, 2], [1, 2]]);
+});

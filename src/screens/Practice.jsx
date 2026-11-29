@@ -177,7 +177,7 @@ export default function Practice({ words, mic, ensureMic, settings, onDone }) {
   }
   const startedRef = useRef(false);
   const prepared = useRef(null);
-  const acc = useRef({ sessionId: `s${Date.now()}`, startedAt: Date.now(), results: [], attempts: [], newRefs: {}, bestClips: {}, selected: [] });
+  const acc = useRef({ sessionId: `s${Date.now()}`, startedAt: Date.now(), results: [], attempts: [], newRefs: {}, bestClips: {}, selected: [], oddSounds: 0 });
 
   const sendCommand = useCallback((cmd) => {
     if (channelRef.current.tap(cmd)) return;
@@ -234,6 +234,10 @@ export default function Practice({ words, mic, ensureMic, settings, onDone }) {
       ctlRef.current = ctl;
       channelRef.current.close(); // no stale tap carries into this run
       setStatus('running');
+      // A resumed run keeps the session's odd-sound count and its place in the progress dots.
+      const carry = resume
+        ? { oddSounds: a.oddSounds, offset: a.selected.filter((id) => done.has(id)).length, total: a.selected.length }
+        : {};
       const channel = channelRef.current;
 
       const deps = {
@@ -268,6 +272,7 @@ export default function Practice({ words, mic, ensureMic, settings, onDone }) {
           settings: { ...settings, skipIntro: resume },
           signal: ctl.signal,
           preselected: resume,
+          carry,
           onState: (s) => {
             setView(s);
             if (s.phase === 'feedback' && s.band === 'great') setBurst((b) => b + 1);
@@ -280,6 +285,7 @@ export default function Practice({ words, mic, ensureMic, settings, onDone }) {
       a.attempts.push(...out.attempts);
       for (const [k, v] of Object.entries(out.newRefs)) (a.newRefs[k] ||= []).push(...v);
       Object.assign(a.bestClips, out.bestClips);
+      if (Number.isFinite(out.oddSounds)) a.oddSounds = out.oddSounds;
       if (!resume) a.selected = out.selected;
 
       if (out.status === 'paused') setStatus('paused');

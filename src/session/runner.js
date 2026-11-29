@@ -152,6 +152,8 @@ export function selectWords(words, bests, n = RULES.wordsPerSession) {
  *               prevBest, sleep, takeCommand?, prepareRef? }
  * @param settings { pitchCheck, skipIntro? }
  * @param preselected true = use `words` as given (resume after a pause), skip selection
+ * @param carry what a resumed session keeps from before the pause:
+ *              { oddSounds, offset (words already done), total (words in the whole session) }
  */
 export async function runSession({
   words,
@@ -160,6 +162,7 @@ export async function runSession({
   signal,
   onState = () => {},
   preselected = false,
+  carry = {},
 }) {
   const d = deps;
   const out = {
@@ -169,6 +172,7 @@ export async function runSession({
     newRefs: {},
     bestClips: {},
     selected: [],
+    oddSounds: 0,
   };
 
   let state = {
@@ -207,7 +211,9 @@ export async function runSession({
   const sleep = (ms) => step(d.sleep ? d.sleep(ms) : new Promise((r) => setTimeout(r, ms)));
   const takeCommand = () => (d.takeCommand ? d.takeCommand() : null);
 
-  let oddSounds = 0;
+  let oddSounds = Math.max(0, carry.oddSounds || 0);
+  const offset = Math.max(0, carry.offset || 0);
+  out.oddSounds = oddSounds;
   let bests = new Map();
   let current = null; // the word in progress: { flush() } pushes its result on abort
 
@@ -305,7 +311,7 @@ export async function runSession({
     emit({
       phase: 'word',
       word: { id: word.id, label: res.label, emoji: res.emoji, ta: word.ta, en: word.en },
-      index,
+      index: offset + index,
       tryNo: 1,
       stars: 0,
       band: null,
@@ -364,6 +370,7 @@ export async function runSession({
       // Odd sound: never ask for a retry. Two in a session end it warmly.
       if (sc.status === 'too_short' || sc.status === 'too_long') {
         oddSounds++;
+        out.oddSounds = oddSounds;
         await say('okay', { phase: 'feedback', stars: 0, band: null });
         finish();
         return oddSounds >= RULES.oddSoundsToEnd ? 'end' : 'next';
@@ -445,7 +452,7 @@ export async function runSession({
     bests = new Map(recorded.map((w, i) => [w.id, prevs[i] ?? null]));
     const selected = preselected ? recorded : selectWords(recorded, bests);
     out.selected = selected.map((w) => w.id);
-    emit({ total: selected.length });
+    emit({ total: Math.max(selected.length + offset, carry.total || 0) });
     if (selected.length === 0) {
       out.status = 'done';
       return out;
