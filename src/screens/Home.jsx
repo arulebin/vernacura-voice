@@ -1,13 +1,17 @@
 // Home: one big Start (the tap that opens the mic and unlocks audio), the week's
 // goal ring, the sticker shelf, and the therapist's reply when there is one.
+// With no words recorded yet it offers the sample family (a synthetic sample voice
+// for 5 words) so a first session can be tried at once; sample words are labelled.
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { weeklyGoal, stickers as countStickers } from '../store/db.js';
 import { getReplies, replyUrl, markHeard } from '../api.js';
 import { tryPlayUrl } from '../audio/player.js';
 import { say } from '../voice/speak.js';
 import { Phrase } from './Practice.jsx';
 import { T, t, label } from '../data/ui-text.js';
+import { sampleIdsInUse } from '../data/sample.js';
+import { WORDS } from '../data/words.js';
 
 const STICKERS = ['🦁', '🐘', '🦜', '🐢', '🐠', '🦋', '🐞', '🐯', '🐒', '🦚', '🐬', '🐝'];
 const SHELF_MAX = 24;
@@ -41,7 +45,37 @@ function GoalRing({ days, goal, showEnglish }) {
   );
 }
 
-export default function Home({ recordedCount, family, settings, micError, go, onStart }) {
+function SampleCard({ onLoad, showEnglish: en }) {
+  const [state, setState] = useState('idle'); // idle | loading | failed
+  const alive = useRef(true);
+  useEffect(() => () => (alive.current = false), []);
+  const load = async () => {
+    if (state === 'loading') return;
+    setState('loading');
+    try {
+      await onLoad();
+    } catch {
+      if (alive.current) setState('failed');
+    }
+  };
+  return (
+    <button type="button" className="sample-card" onClick={load} disabled={state === 'loading'} aria-busy={state === 'loading'}>
+      <span className="sample-card-icon" aria-hidden="true">
+        👨‍👩‍👧
+      </span>
+      <span className="sample-card-body">
+        <strong>
+          <T k="trySample" showEnglish={en} />
+        </strong>
+        <small>
+          <T k={state === 'loading' ? 'sampleLoading' : state === 'failed' ? 'sampleFailed' : 'trySampleDetail'} showEnglish={en} />
+        </small>
+      </span>
+    </button>
+  );
+}
+
+export default function Home({ words = [], recordedCount, family, settings, child, micError, go, onStart, onLoadSample }) {
   const [goal, setGoal] = useState({ days: 0, goal: 5 });
   const [stickerCount, setStickerCount] = useState(0);
   const [replies, setReplies] = useState([]);
@@ -92,6 +126,7 @@ export default function Home({ recordedCount, family, settings, micError, go, on
   const en = settings.showEnglish;
   const canStart = recordedCount > 0;
   const shown = Math.min(stickerCount, SHELF_MAX);
+  const sampleCount = sampleIdsInUse(words).length;
 
   return (
     <main className="screen home">
@@ -108,6 +143,13 @@ export default function Home({ recordedCount, family, settings, micError, go, on
           </button>
         </nav>
       </header>
+
+      {child?.name && (
+        <p className="sample-greeting">
+          <span aria-hidden="true">🌟 </span>
+          <T k="greeting" showEnglish={en} vars={{ name: child.name }} />
+        </p>
+      )}
 
       {reply && (
         <button className="reply-banner" onClick={playReply} disabled={playing}>
@@ -142,6 +184,20 @@ export default function Home({ recordedCount, family, settings, micError, go, on
             <T k="needWords" showEnglish={en} />
           </p>
         )}
+        {sampleCount > 0 && (
+          <div className="sample-inuse">
+            <span className="sample-badge">
+              <span aria-hidden="true">🔈 </span>
+              <T k="sampleVoice" showEnglish={en} />
+            </span>
+            <span className="hint">
+              <T k="sampleInUse" showEnglish={en} vars={{ n: sampleCount }} />
+            </span>
+            <button type="button" className="link sample-own" onClick={() => go('words')}>
+              <T k="recordOwn" showEnglish={en} />
+            </button>
+          </div>
+        )}
         {micError && (
           <p className="error">
             <T k="micError" showEnglish={en} vars={{ err: micError }} />
@@ -149,14 +205,20 @@ export default function Home({ recordedCount, family, settings, micError, go, on
         )}
       </section>
 
+      {recordedCount === 0 && onLoadSample && <SampleCard onLoad={onLoadSample} showEnglish={en} />}
+
       <button className="btn btn-secondary btn-wide" onClick={() => go('words')}>
         <span aria-hidden="true">＋</span>
         <span className="add-words">
           <T k="addWords" showEnglish={en} />
           <small className="count">
-            <T k="recordedCount" showEnglish={en} vars={{ n: recordedCount }} />
+            <T k="recordedCount" showEnglish={en} vars={{ n: recordedCount, total: words.length || WORDS.length }} />
           </small>
         </span>
+      </button>
+
+      <button type="button" className="btn btn-quiet sample-progress" onClick={() => go('progress')}>
+        <span aria-hidden="true">📈</span> <T k="progress" showEnglish={en} />
       </button>
 
       <section className="week">

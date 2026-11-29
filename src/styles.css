@@ -1148,6 +1148,327 @@ small .gloss,
   }
 }
 
+/* ---------- sample family (home) ---------- */
+
+.sample-greeting {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+.sample-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 88px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  border: 3px dashed var(--terracotta);
+  background: var(--paper-2);
+  text-align: left;
+  box-shadow: var(--shadow);
+}
+
+.sample-card:active:not(:disabled) {
+  transform: translateY(2px);
+}
+
+.sample-card-icon {
+  font-size: 2.4rem;
+  flex: none;
+}
+
+.sample-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.sample-card-body strong {
+  font-size: 1.15rem;
+  line-height: 1.35;
+}
+
+.sample-card-body small {
+  color: var(--ink-2);
+}
+
+.sample-inuse {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 10px;
+  text-align: center;
+}
+
+.sample-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 99px;
+  background: var(--paper-2);
+  border: 2px solid var(--line);
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.sample-progress {
+  width: 100%;
+}
+
+/* ---------- first-run setup ---------- */
+
+.ob {
+  min-height: 100dvh;
+}
+
+.ob-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ob-step {
+  margin: 0;
+}
+
+.ob-dots {
+  display: flex;
+  gap: 8px;
+}
+
+.ob-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--star-off);
+}
+
+.ob-dot.is-done {
+  background: var(--leaf);
+}
+
+.ob-dot.is-now {
+  background: var(--turmeric);
+  box-shadow: 0 0 0 4px rgba(242, 181, 28, 0.3);
+}
+
+.ob-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.ob-skip {
+  flex: none;
+}
+
+.ob-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  flex: 1;
+}
+
+.ob-hero {
+  font-size: 4.5rem;
+  line-height: 1.1;
+  text-align: center;
+}
+
+.ob-title {
+  text-align: center;
+}
+
+.ob-points {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ob-points li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--card);
+  border: 2px solid var(--line);
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+
+.ob-icon {
+  font-size: 1.9rem;
+  flex: none;
+}
+
+.ob-spoken {
+  background: var(--card);
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+}
+
+.ob-say {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.ob-spoken-big .ob-say {
+  font-size: clamp(1.4rem, 5.5vw, 2rem);
+  text-align: center;
+}
+
+.ob-say-en {
+  margin: 6px 0 0;
+  color: var(--ink-2);
+  font-size: 0.95rem;
+}
+
+.ob-spoken-big .ob-say-en {
+  text-align: center;
+}
+
+.ob-listen {
+  align-self: center;
+}
+
+.ob-name input {
+  font-size: 1.4rem;
+}
+
+.ob-mic.is-listening {
+  border-color: var(--leaf);
+  animation: breathe 1.2s ease-in-out infinite;
+}
+
+.ob-ages {
+  border: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ob-ages legend {
+  font-weight: 700;
+  margin-bottom: 8px;
+  padding: 0;
+}
+
+.ob-age-row {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ob-age {
+  min-height: 56px;
+  border-radius: 14px;
+  border: 2px solid var(--line);
+  background: var(--card);
+  font-weight: 800 !important;
+  font-size: 1.2rem !important;
+}
+
+.ob-age.is-on {
+  background: var(--turmeric);
+  border-color: var(--turmeric);
+  color: var(--turmeric-ink) !important;
+}
+
+.ob-why {
+  text-align: center;
+}
+
+.ob-prompt {
+  margin: 0;
+  text-align: center;
+  font-weight: 700;
+}
+
+.ob-note {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  border: 2px solid var(--line);
+  background: var(--card);
+  font-weight: 600;
+}
+
+.ob-next {
+  margin-top: auto;
+}
+
+.ob-back {
+  align-self: flex-start;
+}
+
+.ob-choice {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 96px;
+  padding: 16px;
+  border-radius: var(--radius);
+  border: 3px solid var(--ink);
+  background: var(--card);
+  text-align: left;
+  box-shadow: var(--shadow);
+}
+
+.ob-choice-sample {
+  border-style: dashed;
+  border-color: var(--terracotta);
+  background: var(--paper-2);
+}
+
+.ob-choice:active:not(:disabled) {
+  transform: translateY(2px);
+}
+
+.ob-choice-icon {
+  font-size: 2.4rem;
+  flex: none;
+}
+
+.ob-choice-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ob-choice-body strong {
+  font-size: 1.15rem;
+  line-height: 1.35;
+}
+
+.ob-choice-body small {
+  color: var(--ink-2);
+}
+
+@media (max-width: 380px) {
+  .ob-hero {
+    font-size: 3.6rem;
+  }
+  .ob-age-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 /* ---------- desktop ---------- */
 
 @media (min-width: 900px) {
@@ -1172,3 +1493,6 @@ small .gloss,
     transition: none !important;
   }
 }
+
+/* Sounds show the Tamil letter itself, large, instead of a picture. */
+.picture-glyph { font-family: "Noto Sans Tamil", "Nirmala UI", "Latha", system-ui, sans-serif; font-weight: 700; color: var(--ink, #2b1d12); line-height: 1; }

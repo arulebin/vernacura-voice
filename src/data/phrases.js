@@ -26,6 +26,18 @@ export const PHRASES = {
   done_session: { ta: 'இன்னைக்கு பயிற்சி முடிஞ்சது!', en: "Today's practice is done!" },
   paused: { ta: 'கொஞ்சம் நிறுத்தியிருக்கேன்', en: "I've paused for a bit" },
   new_reply: { ta: 'தெரபிஸ்ட் பதில் அனுப்பியிருக்காங்க', en: 'The therapist has sent a reply' },
+
+  // ---- first-run setup ----
+  welcome: {
+    ta: 'வணக்கம்! வீட்டுலயே உங்க குரல்ல குழந்தையோட வார்த்தைகள பயிற்சி பண்ணலாம். குழந்தை சொல்றத இந்த போனே சரிபார்க்கும். நீங்க சொல்ற செய்திய தெரபிஸ்ட் கேப்பாங்க.',
+    en: "Welcome! Practise words with your child at home, in your own voice. This phone checks the child's try, and the therapist hears your notes.",
+  },
+  ask_name: { ta: 'குழந்தையோட பேர் என்ன? சொல்லுங்க.', en: "What is your child's name? Say it." },
+  consent: {
+    ta: 'நீங்களும் குழந்தையும் சொல்ற வார்த்தைகள இந்த ஆப் பதிவு பண்ணும். நீங்க சரின்னு சொன்னா மட்டும் தான் தெரபிஸ்டுக்கு அனுப்பும். அதுவரைக்கும் எல்லாம் இந்த போன்லயே இருக்கும். செட்டிங்ஸ்ல எப்ப வேணும்னாலும் எல்லாத்தையும் அழிக்கலாம். சரியா?',
+    en: 'The app records the words you and your child say. It sends them to the therapist only when you say yes; until then everything stays on this phone. You can delete everything in Settings at any time. Is that okay?',
+  },
+  consent_thanks: { ta: 'நன்றி! இப்போ ஆரம்பிக்கலாம்.', en: 'Thank you! We can start now.' },
 };
 
 export const PHRASE_IDS = Object.keys(PHRASES);

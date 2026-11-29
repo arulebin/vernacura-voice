@@ -1,8 +1,25 @@
-// Settings: pitch check, English gloss, family code, clear data (confirmed in-page).
+// Settings: pitch check, English gloss, child's name, family code, recording consent,
+// remove the sample words, clear data (confirmed in-page).
 
 import { useState } from 'react';
 import { clearAll } from '../store/db.js';
 import { T, label } from '../data/ui-text.js';
+import {
+  sampleIdsInUse,
+  removeSampleFamily,
+  forgetSample,
+  forgetChild,
+  saveChild,
+  withdrawConsent,
+} from '../data/sample.js';
+
+function formatDate(iso, en) {
+  try {
+    return new Date(iso).toLocaleDateString(en ? 'en-IN' : 'ta-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  } catch {
+    return String(iso).slice(0, 10);
+  }
+}
 
 function Toggle({ checked, onChange, title, detail, showEnglish }) {
   return (
@@ -21,19 +38,65 @@ function Toggle({ checked, onChange, title, detail, showEnglish }) {
   );
 }
 
-export default function Settings({ settings, onChange, family, onFamily, onCleared, onBack }) {
+export default function Settings({
+  settings,
+  onChange,
+  family,
+  onFamily,
+  words = [],
+  child = null,
+  consent = null,
+  onProfile = () => {},
+  onCleared,
+  go,
+  onBack,
+}) {
   const [code, setCode] = useState(family);
   const [codeMsg, setCodeMsg] = useState(''); // a UI-text key
   const [confirming, setConfirming] = useState(false);
   const [cleared, setCleared] = useState(false);
+  const [name, setName] = useState(child?.name || '');
+  const [nameMsg, setNameMsg] = useState(false);
+  const [sampleMsg, setSampleMsg] = useState(false);
+  const [consentMsg, setConsentMsg] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   const saveCode = () => {
     if (onFamily(code.trim())) setCodeMsg('codeSaved');
     else setCodeMsg('codeInvalid');
   };
 
+  const saveName = () => {
+    const saved = saveChild({ name, ageYears: child?.ageYears });
+    setName(saved?.name || '');
+    onProfile();
+    setNameMsg(true);
+  };
+
+  const sampleCount = sampleIdsInUse(words).length;
+  const removeSample = async () => {
+    setBusy(true);
+    try {
+      await removeSampleFamily(words);
+      await onCleared();
+      setSampleMsg(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const withdraw = () => {
+    withdrawConsent();
+    onProfile();
+    setConsentMsg(true);
+  };
+
   const clear = async () => {
     await clearAll();
+    forgetSample();
+    forgetChild();
+    setName('');
+    onProfile();
     await onCleared();
     setConfirming(false);
     setCleared(true);
@@ -94,6 +157,87 @@ export default function Settings({ settings, onChange, family, onFamily, onClear
           </p>
         )}
       </section>
+
+      <section className="card">
+        <label className="field">
+          <span>
+            <T k="childName" showEnglish={en} />
+          </span>
+          <input
+            value={name}
+            maxLength={40}
+            autoComplete="off"
+            onChange={(e) => {
+              setName(e.target.value);
+              setNameMsg(false);
+            }}
+          />
+        </label>
+        <button className="btn btn-secondary" onClick={saveName} disabled={name.trim() === (child?.name || '')}>
+          <T k="saveName" showEnglish={en} />
+        </button>
+        {nameMsg && (
+          <p className="ok" role="status">
+            <T k="nameSaved" showEnglish={en} />
+          </p>
+        )}
+      </section>
+
+      <section className="card">
+        <h2>
+          <T k="consentTitle" showEnglish={en} />
+        </h2>
+        <p className="hint">
+          {consent ? (
+            <T
+              k={consent.method === 'voice' ? 'consentGivenVoice' : 'consentGivenTap'}
+              showEnglish={en}
+              vars={{ date: formatDate(consent.at, en) }}
+            />
+          ) : (
+            <T k="consentNone" showEnglish={en} />
+          )}
+        </p>
+        {consent ? (
+          <button className="btn btn-quiet danger" onClick={withdraw}>
+            <T k="withdrawConsent" showEnglish={en} />
+          </button>
+        ) : (
+          go && (
+            <button className="btn btn-secondary" onClick={() => go('consent')}>
+              <T k="giveConsent" showEnglish={en} />
+            </button>
+          )
+        )}
+        {consentMsg && !consent && (
+          <p className="ok" role="status">
+            <T k="consentWithdrawn" showEnglish={en} />
+          </p>
+        )}
+      </section>
+
+      {(sampleCount > 0 || sampleMsg) && (
+        <section className="card">
+          <h2>
+            <T k="sampleWords" showEnglish={en} />
+          </h2>
+          {sampleCount > 0 && (
+            <>
+              <p className="hint">
+                <T k="sampleWordsHint" showEnglish={en} vars={{ n: sampleCount }} />
+              </p>
+              <button className="btn btn-quiet danger" onClick={removeSample} disabled={busy}>
+                <T k="removeSample" showEnglish={en} />
+              </button>
+            </>
+          )}
+          {sampleMsg && (
+            <p className="ok" role="status">
+              <T k="sampleRemoved" showEnglish={en} />
+            </p>
+          )}
+        </section>
+      )}
 
       <section className="card danger-zone">
         <h2>
