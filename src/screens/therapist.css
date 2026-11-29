@@ -887,6 +887,90 @@
   margin: 0;
 }
 
+/* sample voice (synthetic references): labelled and faded so the scores are not read as progress */
+.th-tag {
+  display: inline-block;
+  margin-top: 3px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.th-tag--sample {
+  border: 1.5px dashed #8d8794;
+  color: #5d5864;
+  background: #f4f2ef;
+  white-space: normal;
+}
+.th-word + .th-tag,
+.th-word__en + .th-tag {
+  margin-right: 4px;
+}
+.th-alert--sample {
+  background: #f4f2ef;
+  color: #45414b;
+  border: 1.5px dashed #b0a9b6;
+}
+.th-row__sample {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #5d5864;
+}
+.th-row.is-sample {
+  background: #faf9f7;
+  border-style: dashed;
+}
+.th-row.is-sample .th-row__date {
+  color: #5d5864;
+}
+.th-score--sample,
+.th-chip--sample {
+  opacity: 0.55;
+  outline: 1.5px dashed #8d8794;
+  outline-offset: -1.5px;
+}
+.th-table tr.is-sample td {
+  background: #faf9f7;
+}
+.th-table tr.is-sample .th-chip,
+.th-table tr.is-sample .th-num strong,
+.th-clip.is-sample .th-chip {
+  opacity: 0.5;
+}
+.th-clip.is-sample {
+  border-style: dashed;
+}
+.th-chart__bar--sample {
+  fill-opacity: 0.3;
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+.th-chart__row.is-sample .th-chart__value,
+.th-chart__row.is-sample .th-chart__label {
+  fill: var(--th-muted);
+}
+.th-chart__note--sample {
+  fill: #5d5864;
+}
+.th-legend__sw--sample {
+  background: repeating-linear-gradient(45deg, #d8d4dc 0 3px, #f4f2ef 3px 6px);
+  outline: 1.5px dashed #8d8794;
+  outline-offset: -1.5px;
+}
+.th-trend__dot--sample {
+  stroke-width: 2;
+  opacity: 0.6;
+}
+.th-trend__line--sample {
+  stroke-dasharray: 4 4;
+  opacity: 0.5;
+}
+.th-trend__key {
+  margin-top: -4px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .th-rec__dot {
     animation: none;

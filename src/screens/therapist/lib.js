@@ -1,5 +1,5 @@
 // Shared helpers for the therapist screen: PIN storage, the PIN-protected fetch, formatting,
-// score bands and word lookup.
+// score bands, and the per-result flags the parent's app sends with each session.
 import { WORDS } from '../../data/words.js';
 
 export const PIN_KEY = 'vernacura.pin';
@@ -81,6 +81,9 @@ export function durationLabel(start, end) {
   return min < 1 ? 'under 1 min' : `${min} min`;
 }
 
+/** "3 words", "1 session". */
+export const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
 export const isNum = (n) => typeof n === 'number' && Number.isFinite(n);
 export const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 
@@ -135,4 +138,84 @@ export function groupByFamily(sessions) {
 
 export function hasReply(s) {
   return Boolean(s && s.reply);
+}
+
+// ---------- flags sent with each result (all optional: absent means false) ----------
+
+export const SAMPLE_LABEL = 'Sample voice (synthetic), not a real parent recording';
+export const OVERRIDE_LABEL = 'parent marked correct';
+export const MATCHED_LABEL = 'matched an earlier approved attempt';
+export const FLAGS_EXPLAINER =
+  'Parent marked correct: the parent said a try was right. It shows as 100 in All scores but is not counted in Best. ' +
+  "Matched an earlier approved attempt: the best score came from comparing with one of the child's tries that the " +
+  "parent approved before, not with the parent's own recording, so it can run high.";
+export const RERECORD_ADVICE =
+  "Ask the family to record the parent's own take of these words again, so the score compares with an adult model:";
+
+/** The session was practised against the sample family's references (`sample: true`). */
+const sessionSample = (session) => Boolean(session && session.sample === true);
+
+/**
+ * Whether one result was scored against the synthetic sample voice. Per-result `sampleVoice`
+ * flags are used when the session carries any; a session marked `sample` without them counts
+ * every result as sample.
+ */
+export function isSampleResult(r, session) {
+  if (!r) return false;
+  const results = resultsOf(session);
+  if (results.some((x) => x.sampleVoice === true)) return r.sampleVoice === true;
+  return r.sampleVoice === true || sessionSample(session);
+}
+
+/** 'all' | 'some' | 'none': how much of a session used the sample voice. */
+export function sampleState(session) {
+  const results = resultsOf(session);
+  if (!results.length) return sessionSample(session) ? 'all' : 'none';
+  const n = results.filter((r) => isSampleResult(r, session)).length;
+  if (!n) return 'none';
+  return n === results.length ? 'all' : 'some';
+}
+
+export const isOverride = (r) => Boolean(r && r.override === true);
+export const isMatchedExtra = (r) => Boolean(r && r.matchedExtra === true);
+
+/** First result for a word in a session (the trend keeps the first, too), or null. */
+export function resultFor(session, wordId) {
+  return resultsOf(session).find((r) => r.wordId === wordId) || null;
+}
+
+/**
+ * Words whose best score came from an approved child attempt, across `sessions`, newest
+ * first: [{ wordId, label, emoji, en, count, latest }].
+ */
+export function reRecordWords(sessions) {
+  const map = new Map();
+  for (const s of Array.isArray(sessions) ? sessions : []) {
+    const t = timeOf(s && s.startedAt) || timeOf(s && s.createdAt);
+    const seen = new Set();
+    for (const r of resultsOf(s)) {
+      if (!isMatchedExtra(r) || typeof r.wordId !== 'string' || seen.has(r.wordId)) continue;
+      seen.add(r.wordId);
+      const prev = map.get(r.wordId);
+      const info = wordInfo(r);
+      if (prev) {
+        prev.count++;
+        if (t > prev.latest) prev.latest = t;
+      } else {
+        map.set(r.wordId, { wordId: r.wordId, ...info, count: 1, latest: t });
+      }
+    }
+  }
+  return [...map.values()].sort((a, b) => b.latest - a.latest || a.wordId.localeCompare(b.wordId));
+}
+
+/** Ids of words the family has practised with their own recording (sample-voice results left out). */
+export function recordedWordIds(sessions) {
+  const ids = new Set();
+  for (const s of Array.isArray(sessions) ? sessions : []) {
+    for (const r of resultsOf(s)) {
+      if (typeof r.wordId === 'string' && !isSampleResult(r, s)) ids.add(r.wordId);
+    }
+  }
+  return ids;
 }

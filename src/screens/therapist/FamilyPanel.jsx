@@ -1,11 +1,14 @@
 // One family: Trend and Word list tabs.
-import { FAMILY_RE } from './lib.js';
+import { FAMILY_RE, sampleState } from './lib.js';
+import { SampleBanner } from './Flags.jsx';
 import TrendView from './TrendView.jsx';
 import WordListEditor from './WordListEditor.jsx';
 
 export default function FamilyPanel({ family, tab, sessions, pin, onTab, onClose, onOpen, onAuthFail }) {
   const canPick = FAMILY_RE.test(family);
   const current = tab === 'words' && canPick ? 'words' : 'trend';
+  const states = sessions.map(sampleState);
+  const familySample = states.every((x) => x === 'all') && states.length ? 'all' : states.some((x) => x !== 'none') ? 'some' : 'none';
   return (
     <section className="th-familyview">
       <div className="th-toolbar">
@@ -22,6 +25,7 @@ export default function FamilyPanel({ family, tab, sessions, pin, onTab, onClose
           </div>
         </div>
       </div>
+      <SampleBanner state={familySample} scope="family" />
       <div className="th-tabs" role="tablist" aria-label="Family views">
         <button
           type="button"

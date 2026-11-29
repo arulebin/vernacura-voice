@@ -1,7 +1,8 @@
 // Per family: sessions per week, each word's best score session by session, the latest note.
 import { useRef } from 'react';
 import { familyTrend, sessionsPerWeek, latestNote, sparklinePath } from '../progress-lib.js';
-import { BAND_COLOUR, bandOf, EXPLAINER, fmtDateTime, fmtDay, wordInfo } from './lib.js';
+import { BAND_COLOUR, bandOf, EXPLAINER, fmtDateTime, fmtDay, isSampleResult, resultFor, SAMPLE_LABEL, wordInfo } from './lib.js';
+import { SampleTag } from './Flags.jsx';
 import { ChartLegend, useWidth } from './charts.jsx';
 import AuthAudio from './AuthAudio.jsx';
 
@@ -13,6 +14,14 @@ export default function TrendView({ sessions, pin, onOpen, onAuthFail }) {
   const note = latestNote(sessions);
   const n = trend.sessions.length;
   const inner = W - 34; // card padding and border
+  const byId = new Map(sessions.filter((s) => s && s.id).map((s) => [s.id, s]));
+  // The flags of one word's result in the i-th session of the trend (oldest first).
+  const flagsAt = (wordId, i) => {
+    const session = byId.get(trend.sessions[i] && trend.sessions[i].id);
+    const r = session ? resultFor(session, wordId) : null;
+    return { sample: Boolean(r && isSampleResult(r, session)) };
+  };
+  const anySample = trend.words.some((w) => w.points.some((p) => flagsAt(w.wordId, p.i).sample));
 
   return (
     <div ref={wrapRef}>
@@ -32,12 +41,25 @@ export default function TrendView({ sessions, pin, onOpen, onAuthFail }) {
               Each dot is one session ({n} so far, oldest on the left). A gap means the word was not practised in that
               session, or only the parent marked it correct.
             </p>
+            {anySample ? (
+              <p className="th-muted th-trend__key">
+                Hollow, faded dots: {SAMPLE_LABEL.charAt(0).toLowerCase() + SAMPLE_LABEL.slice(1)}. They are left out of
+                the latest score and the change since first.
+              </p>
+            ) : null}
             <ul className="th-trend">
               {trend.words.map((w) => (
-                <WordTrend key={w.wordId} w={w} sessions={trend.sessions} width={inner} onOpen={onOpen} />
+                <WordTrend
+                  key={w.wordId}
+                  w={w}
+                  sessions={trend.sessions}
+                  flagsAt={(i) => flagsAt(w.wordId, i)}
+                  width={inner}
+                  onOpen={onOpen}
+                />
               ))}
             </ul>
-            <ChartLegend ring={false} />
+            <ChartLegend ring={false} sample={anySample} />
           </>
         )}
       </div>
@@ -126,19 +148,29 @@ function WeekBars({ weeks, width }) {
   );
 }
 
-function WordTrend({ w, sessions, width, onOpen }) {
+function WordTrend({ w, sessions, flagsAt, width, onOpen }) {
   const info = wordInfo({ wordId: w.wordId, label: w.label, emoji: w.emoji });
   const W = Math.max(200, width);
   const H = 64;
   const pad = 8;
   const values = Array.from({ length: Math.max(1, sessions.length) }, () => null);
   for (const p of w.points) values[p.i] = p.best;
-  const { points } = sparklinePath(values, { width: W, height: H, pad });
+  const points = sparklinePath(values, { width: W, height: H, pad }).points.map((p) => ({ ...p, ...flagsAt(p.i) }));
+  // Sample-voice sessions say little about progress: the line and the stats use the parent-voice
+  // sessions when there are any, and fall back to all sessions (shown faded) when there are none.
+  const real = points.filter((p) => !p.sample);
+  const used = real.length ? real : points;
+  const allSample = points.length > 0 && !real.length;
+  const sampleCount = points.length - real.length;
   // One line through every scored session; a gap is "not practised", not a zero, so it is bridged.
-  const line = points.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join(' ');
+  const line = used.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join(' ');
   const y = (v) => pad + (H - 2 * pad) * (1 - v / 100);
-  const delta = w.first != null && w.latest != null && w.points.length > 1 ? Math.round(w.latest - w.first) : null;
-  const desc = w.points.map((p) => `${fmtDay(p.t)}: ${Math.round(p.best)}`).join('; ') || 'no scored session';
+  const first = used.length ? used[0].v : null;
+  const latest = used.length ? used[used.length - 1].v : null;
+  const delta = used.length > 1 ? Math.round(latest - first) : null;
+  const desc =
+    points.map((p) => `${fmtDay(sessions[p.i] && sessions[p.i].t)}: ${Math.round(p.v)}${p.sample ? ' (sample voice)' : ''}`).join('; ') ||
+    'no scored session';
   const lastI = points.length ? points[points.length - 1].i : -1;
 
   return (
@@ -148,9 +180,18 @@ function WordTrend({ w, sessions, width, onOpen }) {
           <span aria-hidden="true">{info.emoji}</span> {info.label}
         </span>
         {info.en ? <span className="th-word__en">{info.en}</span> : null}
+        {allSample ? <SampleTag short /> : null}
+        {sampleCount && !allSample ? (
+          <span className="th-tag th-tag--sample" title={SAMPLE_LABEL}>
+            sample voice in {sampleCount} of {points.length}
+          </span>
+        ) : null}
         <span className="th-trend__stats">
-          <span className={`th-chip th-chip--${bandOf(w.latest)}`} title="Latest best score">
-            {w.latest == null ? '—' : Math.round(w.latest)}
+          <span
+            className={`th-chip th-chip--${bandOf(latest)}${allSample ? ' th-chip--sample' : ''}`}
+            title="Latest best score"
+          >
+            {latest == null ? '—' : Math.round(latest)}
           </span>
           {delta != null ? (
             <span className={`th-trend__delta${delta > 0 ? ' is-up' : delta < 0 ? ' is-down' : ''}`}>
@@ -162,7 +203,7 @@ function WordTrend({ w, sessions, width, onOpen }) {
           </span>
         </span>
       </div>
-      <div className="th-chart">
+      <div className={`th-chart${allSample ? ' is-sample' : ''}`}>
         <svg
           width={W}
           height={H}
@@ -179,7 +220,7 @@ function WordTrend({ w, sessions, width, onOpen }) {
           <text x={W} y={y(50) - 2} textAnchor="end" className="th-chart__tick">
             50
           </text>
-          {points.length > 1 ? <path d={line} className="th-trend__line" /> : null}
+          {used.length > 1 ? <path d={line} className={`th-trend__line${allSample ? ' th-trend__line--sample' : ''}`} /> : null}
           {points.map((p) => {
             const sp = sessions[p.i];
             return (
@@ -188,11 +229,12 @@ function WordTrend({ w, sessions, width, onOpen }) {
                 cx={p.x}
                 cy={p.y}
                 r={p.i === lastI ? 5 : 4}
-                fill={BAND_COLOUR[bandOf(p.v)]}
-                className="th-trend__dot"
+                fill={p.sample ? '#ffffff' : BAND_COLOUR[bandOf(p.v)]}
+                stroke={p.sample ? BAND_COLOUR[bandOf(p.v)] : undefined}
+                className={`th-trend__dot${p.sample ? ' th-trend__dot--sample' : ''}`}
                 onClick={sp ? () => onOpen(sp.id) : undefined}
               >
-                <title>{`${fmtDay(sp && sp.t)}: ${Math.round(p.v)} (click to open the session)`}</title>
+                <title>{`${fmtDay(sp && sp.t)}: ${Math.round(p.v)}${p.sample ? ', sample voice (synthetic)' : ''} (click to open the session)`}</title>
               </circle>
             );
           })}

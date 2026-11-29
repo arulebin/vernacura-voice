@@ -1,5 +1,17 @@
 // One session: summary, per-word chart and table, the parent's note, best-attempt clips and the reply.
-import { averageBest, bandOf, durationLabel, EXPLAINER, fmtDateTime, isNum, resultsOf, wordInfo } from './lib.js';
+import {
+  averageBest,
+  bandOf,
+  durationLabel,
+  EXPLAINER,
+  fmtDateTime,
+  isNum,
+  isSampleResult,
+  resultsOf,
+  sampleState,
+  wordInfo,
+} from './lib.js';
+import { SampleBanner, SampleTag } from './Flags.jsx';
 import { ChartLegend, ScoreChart } from './charts.jsx';
 import AuthAudio from './AuthAudio.jsx';
 import ReplyRecorder from './ReplyRecorder.jsx';
@@ -11,6 +23,8 @@ export default function SessionDetail({ session, pin, onClose, onAuthFail, onRep
   const sid = encodeURIComponent(session.id);
   const transcript = typeof session.transcript === 'string' ? session.transcript.trim() : '';
   const reply = session.reply && typeof session.reply === 'object' ? session.reply : null;
+  const sample = sampleState(session);
+  const isSample = (r) => isSampleResult(r, session);
 
   return (
     <section className="th-detail">
@@ -19,6 +33,8 @@ export default function SessionDetail({ session, pin, onClose, onAuthFail, onRep
           ← All sessions
         </button>
       </div>
+
+      <SampleBanner state={sample} />
 
       <div className="th-card th-summary">
         <div>
@@ -33,7 +49,10 @@ export default function SessionDetail({ session, pin, onClose, onAuthFail, onRep
               : ''}
           </div>
         </div>
-        <div className={`th-score th-score--lg th-score--${bandOf(avg)}`} title="Average best score">
+        <div
+          className={`th-score th-score--lg th-score--${bandOf(avg)}${sample === 'all' ? ' th-score--sample' : ''}`}
+          title="Average best score"
+        >
           {avg == null ? '—' : avg}
           <small>avg best</small>
         </div>
@@ -42,8 +61,8 @@ export default function SessionDetail({ session, pin, onClose, onAuthFail, onRep
       <div className="th-card">
         <h3 className="th-card__title">Best score per word</h3>
         <p className="th-explainer">{EXPLAINER}</p>
-        {results.length ? <ScoreChart results={results} /> : <p className="th-muted">No words in this session.</p>}
-        <ChartLegend />
+        {results.length ? <ScoreChart results={results} session={session} /> : <p className="th-muted">No words in this session.</p>}
+        <ChartLegend sample={sample !== 'none'} />
       </div>
 
       <div className="th-card">
@@ -69,12 +88,13 @@ export default function SessionDetail({ session, pin, onClose, onAuthFail, onRep
                   const scores = Array.isArray(r.scores) ? r.scores.filter(isNum) : [];
                   const tries = isNum(r.tries) ? r.tries : scores.length;
                   return (
-                    <tr key={`${r.wordId}-${i}`}>
+                    <tr key={`${r.wordId}-${i}`} className={isSample(r) ? 'is-sample' : undefined}>
                       <td>
                         <span className="th-word">
                           <span aria-hidden="true">{w.emoji}</span> {w.label}
                         </span>
                         {w.en ? <span className="th-word__en">{w.en}</span> : null}
+                        {isSample(r) ? <SampleTag short /> : null}
                         {r.override ? <span className="th-tag-override">parent marked correct</span> : null}
                       </td>
                       <td className="th-num">{tries}</td>
@@ -133,11 +153,12 @@ export default function SessionDetail({ session, pin, onClose, onAuthFail, onRep
               .map((r, i) => {
                 const w = wordInfo(r);
                 return (
-                  <li key={`${r.wordId}-${i}`} className="th-clip">
+                  <li key={`${r.wordId}-${i}`} className={`th-clip${isSample(r) ? ' is-sample' : ''}`}>
                     <div className="th-clip__head">
                       <span className="th-word">
                         <span aria-hidden="true">{w.emoji}</span> {w.label}
                       </span>
+                      {isSample(r) ? <SampleTag short /> : null}
                       <span className={`th-chip th-chip--${bandOf(r.best)}`}>
                         {isNum(r.best) ? Math.round(r.best) : '—'}
                       </span>
