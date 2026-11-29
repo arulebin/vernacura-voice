@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { weeklyGoal, stickers as countStickers } from '../store/db.js';
 import { getReplies, replyUrl, markHeard } from '../api.js';
-import { playUrl } from '../audio/player.js';
+import { tryPlayUrl } from '../audio/player.js';
 import { say } from '../voice/speak.js';
 import { Phrase } from './Practice.jsx';
 
@@ -45,6 +45,7 @@ export default function Home({ recordedCount, family, settings, micError, go, on
   const [stickerCount, setStickerCount] = useState(0);
   const [replies, setReplies] = useState([]);
   const [playing, setPlaying] = useState(false);
+  const [playFailed, setPlayFailed] = useState(false);
   const [starting, setStarting] = useState(false);
 
   const refreshReplies = useCallback(async () => {
@@ -63,13 +64,17 @@ export default function Home({ recordedCount, family, settings, micError, go, on
   const playReply = async () => {
     if (!reply || playing) return;
     setPlaying(true);
+    setPlayFailed(false);
+    let played = false;
     try {
       await say('new_reply');
-      await playUrl(replyUrl(reply.sessionId, family));
-      await markHeard(reply.sessionId, family);
+      played = await tryPlayUrl(replyUrl(reply.sessionId, family));
+      // Only a reply that actually played counts as heard; otherwise the banner stays.
+      if (played) await markHeard(reply.sessionId, family);
     } catch {
       /* the banner stays until it plays */
     }
+    setPlayFailed(!played);
     setPlaying(false);
     refreshReplies();
   };
@@ -109,7 +114,9 @@ export default function Home({ recordedCount, family, settings, micError, go, on
           </span>
           <span className="reply-body">
             <Phrase id="new_reply" showEnglish={settings.showEnglish} live={false} />
-            <span className="reply-hint">{playing ? 'Playing…' : 'Tap to listen'}</span>
+            <span className="reply-hint">
+              {playing ? 'Playing…' : playFailed ? "Couldn't play, tap to retry" : 'Tap to listen'}
+            </span>
           </span>
         </button>
       )}
