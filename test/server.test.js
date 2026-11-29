@@ -1023,3 +1023,20 @@ test('client: postSession pads a 0.15-0.2 s clip with silence so the server acce
   assert.equal(parseWav(Buffer.from(sent.noteWav, 'base64')).seconds, 0.2);
   assert.equal(sent.bestClips.paal, long);
 });
+
+test('sample-voice and approved-attempt flags reach the therapist list', async () => {
+  const body = sessionBody({
+    noteWav: undefined,
+    bestClips: undefined,
+    sample: true,
+    results: [{ wordId: 'paal', label: 'பால்', emoji: '🥛', tries: 1, scores: [90], best: 90, matchedExtra: true, sampleVoice: true }],
+  });
+  const res = await postSession(body);
+  assert.equal(res.status, 200);
+  const { id } = await res.json();
+  const list = await (await api('/api/sessions', { headers: withPin() })).json();
+  const s = list.find((x) => x.id === id);
+  assert.equal(s.sample, true);
+  assert.equal(s.results[0].matchedExtra, true);
+  assert.equal(s.results[0].sampleVoice, true);
+});

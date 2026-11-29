@@ -213,6 +213,7 @@ export function createStore(dataDir = path.resolve('data')) {
         endedAt: session.endedAt ?? null,
         results: session.results ?? [],
         transcript: session.transcript ?? '',
+        sample: Boolean(session.sample),
         hasNote: Boolean(note),
         clips: clipIds,
         createdAt: stamp(),

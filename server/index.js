@@ -127,12 +127,16 @@ function cleanResult(r, i) {
     scores,
     best: r.best ?? null,
     override: Boolean(r.override),
+    // Shown to the therapist: the best score matched an approved child attempt, or the word
+    // was practised against the synthetic sample voice rather than a parent recording.
+    matchedExtra: Boolean(r.matchedExtra),
+    sampleVoice: Boolean(r.sampleVoice),
   };
 }
 
 function validateSessionBody(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw bad('body must be a JSON object');
-  const { family, startedAt, endedAt, results, transcript, noteWav, bestClips } = body;
+  const { family, startedAt, endedAt, results, transcript, noteWav, bestClips, sample } = body;
   if (typeof family !== 'string' || !FAMILY_RE.test(family)) throw bad('family must be a 6-digit code');
   if (!isTime(startedAt) || !isTime(endedAt)) throw bad('startedAt/endedAt must be a timestamp');
   if (!Array.isArray(results)) throw bad('results must be an array');
@@ -162,6 +166,7 @@ function validateSessionBody(body) {
       endedAt: endedAt ?? null,
       results: cleanResults,
       transcript: transcript ?? '',
+      sample: Boolean(sample),
     },
     note,
     clips,
@@ -375,6 +380,7 @@ export function createApp({
         endedAt: s.endedAt,
         results: s.results,
         transcript: s.transcript,
+        sample: Boolean(s.sample),
         hasNote: Boolean(s.hasNote),
         clips: s.clips || [],
         createdAt: s.createdAt,
