@@ -166,10 +166,12 @@ async function main() {
     const rows = await page.locator('table.results tbody tr').count();
     await shot(page, '07-summary');
     check('summary lists both words', rows === 2, `rows=${rows}`);
-    // Voice note: starts by itself; stop it, then send.
-    await page.getByRole('button', { name: /Done talking/ }).waitFor({ timeout: 30_000 });
+    // Voice note: starts by itself. It ends either on "Done talking" or by itself
+    // after 3 s of silence (the fixture has 2.2 s gaps, so both happen); then send.
+    const doneTalking = page.getByRole('button', { name: /Done talking/ });
+    await doneTalking.or(page.locator('.btn-yes')).first().waitFor({ timeout: 30_000 });
     await page.waitForTimeout(2500);
-    await page.getByRole('button', { name: /Done talking/ }).click();
+    if (await doneTalking.isVisible().catch(() => false)) await doneTalking.click().catch(() => {});
     await page.locator('.btn-yes').waitFor({ timeout: 30_000 });
     await page.locator('.btn-yes').click();
     await page.getByText('Sent to the therapist ✓').waitFor({ timeout: 20_000 });
