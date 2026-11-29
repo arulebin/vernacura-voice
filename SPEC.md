@@ -85,15 +85,24 @@ export async function playUrl(url): Promise<void>
 // phrases.js
 export const PHRASES = { [id]: { ta, en } }   // ids listed below
 // speak.js
-export async function say(id): Promise<void>   // plays /audio/<id>.mp3; falls back to speechSynthesis ta-IN; then resolves after a short delay
+export async function say(id, lang=appLang()): Promise<void>   // plays /audio/<id>.mp3 (English mode: /audio/en/<id>.mp3);
+                                               // falls back to speechSynthesis ta-IN / en-IN; then resolves after a short delay
 export function phraseText(id, lang='ta'): string
+export function audioUrl(id, lang='ta'): string
 // commands.js
 export const LEXICON = { next:[...], again:[...], correct:[...], pause:[...], yes:[...], no:[...], start:[...] }
 export function matchCommand(transcript, allowed: string[]): string|null   // pure, testable
 export function speechSupported(): boolean
-export async function listenForCommand(allowed, { ms=4000, lang='ta-IN' }): Promise<{ command: string|null, heard: string }>
-export async function dictate({ lang='ta-IN', maxMs=60000, onPartial }): Promise<string>   // '' if unsupported
+export async function listenForCommand(allowed, { ms=4000, lang=listenLang() }): Promise<{ command: string|null, heard: string }>
+export async function dictate({ lang=listenLang(), maxMs=60000, onPartial }): Promise<string>   // '' if unsupported
+// listenLang() is 'ta-IN' in Tamil mode and 'en-IN' in English mode (src/data/lang.js recognitionLang).
+// One LEXICON serves both: Tamil words, English words in Tamil script, and plain English.
 ```
+Interface notes added after the first build (details in docs/ARCHITECTURE.md):
+- App language: `settings.lang` is `'ta'` (default) or `'en'` (`src/data/lang.js`). It decides the
+  large line on screen, the prompt folder and the recogniser language. Scoring does not depend on it.
+- English prompts: `public/audio/en/<id>.mp3`, one per phrase id, from the `en` text in `phrases.js`
+  (`node scripts/make-audio.mjs --lang en`). The `en` text is written to be spoken aloud.
 Phrase ids (Tamil text is fixed, keep exactly):
 `ask_ok` சரியா இருக்கா? · `say_now` இப்போ சொல்லுங்க · `say_again` இன்னொரு தடவ சொல்லுங்க ·
 `rules` டிவியை அணைச்சிடுங்க. குழந்தை சொல்லும்போது அமைதியா இருங்க. · `start` ஆரம்பிக்கலாம்! ·
@@ -104,6 +113,21 @@ Phrase ids (Tamil text is fixed, keep exactly):
 `didnt_get` புரியல, திரும்ப சொல்லுங்க · `how_today` இன்னைக்கு எப்படி இருந்தது? சொல்லுங்க ·
 `send_ask` தெரபிஸ்டுக்கு அனுப்பட்டுமா? · `sent` அனுப்பிட்டேன் · `done_session` இன்னைக்கு பயிற்சி முடிஞ்சது! ·
 `paused` கொஞ்சம் நிறுத்தியிருக்கேன் · `new_reply` தெரபிஸ்ட் பதில் அனுப்பியிருக்காங்க
+
+Phrase ids added for the first-run setup (full Tamil and English text in `src/data/phrases.js`):
+`welcome` (what the app does) · `ask_name` குழந்தையோட பேர் என்ன? சொல்லுங்க. · `consent` (what is
+recorded, that nothing goes to the therapist without a yes, that Settings can delete everything; ends
+with சரியா?) · `consent_thanks` நன்றி! இப்போ ஆரம்பிக்கலாம்.
+
+Phrase ids for the intake screening (`src/data/intake.js`; every id starts with `intake_`, and the Tamil
+still needs a native speaker's check): `intake_intro` (asks to ask a few questions; says it is not a
+diagnosis) · `intake_age` குழந்தைக்கு எத்தனை வயசு? · `intake_first_words` · `intake_phrases` ·
+`intake_understand` · `intake_who` குழந்தை பேசுறது யாருக்கெல்லாம் புரியுது? · `intake_hearing` ·
+`intake_lost` · and the three results: `intake_doctor` (see a doctor first; a screening, not a
+diagnosis) · `intake_hearing_test` (get a hearing test) · `intake_done` (here is a good place to start).
+
+Every phrase id has a Tamil clip at `public/audio/<id>.mp3` and an English clip at
+`public/audio/en/<id>.mp3`.
 
 ### C. Server (module owner: server)
 `server/index.js`, `server/store.js`, `test/server.test.js`. Express, Node 22, ESM. Serves `dist/`
@@ -123,6 +147,17 @@ GET  /api/replies/:sessionId.wav?family=CODE → audio/wav  (family must match)
 POST /api/replies/:sessionId/heard?family=CODE → { ok:true }
 ```
 401 `{error:'pin'}` on a bad PIN; 400 on bad input; 404 when missing. `family` is a 6-digit code.
+
+Interface notes added after the first build (full list and validation rules in docs/ARCHITECTURE.md):
+- Family calls (`POST /api/sessions`, the three `/api/replies` calls, `DELETE /api/families/:family`)
+  carry the phone's family token in header `x-family-token` (the reply WAV takes `?token=`). The first
+  upload binds the code to the token. 401 `family-token` without a token, 403 with a wrong one,
+  409 `family-taken` when an upload uses a code bound to another phone.
+- `DELETE /api/families/:family` deletes the family's sessions, notes, clips, replies, word list and
+  token binding; the parent's app calls it when consent is withdrawn.
+- `GET /api/health` → `{ ok:true, demoPin }`.
+- Results may also carry `matchedExtra` and `sampleVoice`; a session may carry `sample`.
+- `GET/PUT /api/families/:family/words`: the therapist's word list for a family (PUT needs the PIN).
 
 ### D. Parent UI (module owner: parent-ui)
 `index.html`, `src/main.jsx`, `src/App.jsx`, `src/styles.css`, `src/store/db.js`, `src/api.js`,

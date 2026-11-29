@@ -14,11 +14,12 @@ Team: Ebin A, Akash Roshan S, Jeswin A H
 
 ## For reviewers (no Tamil needed)
 
-1. Switch the app to English: choose **English** on the first setup step, or tap **தமிழ் | EN** on the home screen or in Settings. The app then speaks English, shows English first, and listens for English commands (next, again, correct, stop, yes, no).
-2. Try the sample family: tap "Try it with a sample family", then Start practice, and say "amma", "appa" or "paal" back when a picture comes up. A sample session is 3 words. The parent voice check is off for sample words, so your own adult voice is scored.
-3. Or record any word in your own language as the parent (for example "apple", typed as your own word on the record screen), then say it back as the child.
+1. Switch the app to English: choose **English** on the first setup step, or tap **தமிழ் | EN** on the home screen or in Settings. The app then speaks English, shows English first with the Tamil underneath, and listens for English commands (next, again, correct, stop, yes, no).
+2. Answer the setup questions (five to seven taps, or say "yes" / "no"), or tap **Skip the questions**. Any answers are fine for a test run; answering "only sometimes" to the hearing question shows how the app points a family to a hearing test.
+3. Try the sample family: tap "Try it with a sample family", then Start practice, and say "amma", "appa" or "paal" back when a picture comes up. A session made only of sample words is 3 words long. The parent voice check is off for sample words, so your own adult voice is scored.
+4. Or record any word in your own language as the parent (for example "apple", typed as your own word on the record screen), then say it back as the child.
 
-The scoring compares sounds, not words, so it works in any language. The therapist PIN is 1234 locally (the live site's PIN is in the submission). Chrome is recommended.
+The scoring compares sounds, not words, so it works in any language. The parent sees stars by default; **Settings → Show numbers** adds the 0 to 100 score. The therapist PIN is 1234 locally (the live site's PIN is in the submission). Chrome is recommended.
 
 ![English mode on a laptop: the language switch, the tip for reviewers, and the home screen with the sample family](docs/img/20-english-mode.png)
 
@@ -32,12 +33,17 @@ A speech therapist gives a family words to practise at home. Most families in In
 2. **Welcome.** The app says in Tamil what it does: practise at home in the parent's own voice, the phone checks the child's try, and the therapist hears the parent's notes.
 3. **The child's name.** The app asks "குழந்தையோட பேர் என்ன? சொல்லுங்க." (what is your child's name? say it). In Chrome the parent can say the name; it can also be typed. The age (2 to 7+) is optional. Home then greets the child by name.
 4. **Consent before any recording.** The app reads out what it records and that nothing goes to the therapist until the parent says yes, then asks "சரியா?" (is that okay?). The parent says "சரி" or taps ✓. The consent is stored on the device with the time and how it was given (voice or tap), and Settings shows it and can withdraw it. Until the parent agrees, the recording screens (add a word, practice) open this step first. India's Digital Personal Data Protection Act 2023 requires verifiable parental consent before a child's data is processed; this step is how the app records it.
-5. **Record or try.** The parent chooses to record their own words, or **"Try it with a sample family"**: five words (அம்மா, அப்பா, பால், பூ, மீன்) recorded in a synthetic sample voice, so a session can run straight away. These words are labelled "மாதிரி குரல்" (sample voice) on the home screen. Recording a word in the parent's own voice replaces its sample, and Settings can remove all of them.
+5. **A few questions about the child.** A short spoken screening, five to seven questions, one per screen, each read aloud with big answer buttons: when the first words came, whether the child joins two words, follows a small instruction without pointing, who understands the child, whether the child turns to their name or a sound, and whether the child has stopped saying words they used to say. The age question is skipped when the age was given on the name step. Yes/no questions also take a spoken "ஆமா" / "இல்ல" (yes / no). Rules in `src/data/intake.js` (`routeIntake`) turn the answers into:
+   - **Red flags first.** Lost words or skills: "please see a child doctor soon". Speech later than expected for the age, or not following a simple instruction: "please see a doctor or a speech therapist in person". Not turning to name or sounds, or a hearing worry: "please get a hearing test". The result screen shows these before anything else and says the family can still practise meanwhile.
+   - **A suggested start**: early sounds, first words, harder words or little sentences, from the same answers.
+
+   The screen says plainly that this is a screening and that only a doctor or speech therapist can diagnose. The answers stay on the phone (`vernacura.intake`). Home repeats the advice and the suggested start, and Settings can ask the questions again. The questions are ported from the team's Android intake questionnaire; the Tamil wording still needs a native speaker's check.
+6. **Record or try.** The parent chooses to record their own words, or **"Try it with a sample family"**: five words (அம்மா, அப்பா, பால், பூ, மீன்) recorded in a synthetic sample voice, so a session can run straight away. These words are labelled "மாதிரி குரல்" (sample voice) on the home screen. Recording a word in the parent's own voice replaces its sample, and Settings can remove all of them.
 
 The voice flow, step by step:
 
 1. **Add a word.** The parent picks something to practise from three tabs (sounds, words, little sentences; see "What there is to practise" below), for example 🥛 பால் (milk), hears a beep, and says the word twice. The app plays the recording back and asks "சரியா இருக்கா?" (does it sound right?). The parent says "சரி" or "ஆமா" to save it, or "இல்ல" to record again. These two takes become the reference, so the target is the family's own dialect.
-2. **Start a session.** One tap on the big start button starts a session of 5 words. The app reminds the parent: "டிவியை அணைச்சிடுங்க. குழந்தை சொல்லும்போது அமைதியா இருங்க." (switch off the TV; stay quiet while the child speaks).
+2. **Start a session.** One tap on the big start button starts a session of 5 words (3 when every word is a sample word). The app reminds the parent: "டிவியை அணைச்சிடுங்க. குழந்தை சொல்லும்போது அமைதியா இருங்க." (switch off the TV; stay quiet while the child speaks).
 3. **Noise check.** Before each turn the app measures the room for 1 second. If it is louder than −35 dBFS it says "சத்தம் அதிகமா இருக்கு, டிவி சத்தம் குறைக்கலாமா?" (it's noisy, can we turn the TV down?) and checks again every 5 seconds, up to 3 times, then pauses.
 4. **Prompt.** The picture (for a sound, its Tamil letter) fills the screen and the parent's recording plays.
 5. **Child's turn.** The microphone opens 300 ms after playback ends and waits up to 6 seconds for the child.
@@ -48,9 +54,9 @@ The voice flow, step by step:
    - 50 to 74 otherwise: "நல்லா சொன்ன! இன்னொரு தடவ சொல்லு", 1 star, try again.
    - Under 50: "கேளு" (listen) and a cue, 1 star. Before try 2 the whole word plays at 0.8 speed with pitch preserved. Before try 3 the first sound plays, then a pause, then the word.
    - After try 3 under 75: "நல்லா ட்ரை பண்ண!" (you tried well), next word.
-8. **Command window.** For 4 seconds after feedback the app listens for a short spoken command from the parent: next, again, correct or pause (table below).
-9. **End of session.** The parent sees the scores for each word. The app asks "இன்னைக்கு எப்படி இருந்தது? சொல்லுங்க" (how was today? tell me), records the parent's note, shows the transcript, and asks "தெரபிஸ்டுக்கு அனுப்பட்டுமா?" (send it to the therapist?). "சரி" uploads the scores, the note and each word's best attempt.
-10. **Therapist.** The therapist opens the therapist screen with a PIN, sees sessions grouped by family code, a per-word score chart, the note audio and transcript, and the child's best attempts, and records a voice reply.
+8. **Command window.** For 4 seconds after feedback the app listens for a short spoken command from the parent: next, again, correct or pause (table below). After "correct" an **Undo** button stays up for 5 seconds.
+9. **End of session.** The parent sees each word's tries with stars and a word for the band (great, getting there, keep practising); **Show numbers** in Settings adds the 0 to 100 score. The app asks "இன்னைக்கு எப்படி இருந்தது? சொல்லுங்க" (how was today? tell me) and records the parent's note with a running timer; it never stops on silence in the first 8 seconds, and the parent can play the note back before sending. It shows the transcript and asks "தெரபிஸ்டுக்கு அனுப்பட்டுமா?" (send it to the therapist?). "சரி" uploads the scores, the note and each word's best attempt.
+10. **Therapist.** The therapist opens the therapist screen with a PIN, sees sessions grouped by family code, a per-word score chart, the note audio and transcript, and the child's best attempts, and records a voice reply. Scores that need a second look are marked: words practised against the synthetic sample voice (faded, left out of the latest score), tries the parent marked correct (a ring), and best scores that matched an earlier approved child attempt instead of the parent's recording (a diamond, with a note asking the family to record the word again).
 11. **Reply.** The parent's home screen shows a banner, "தெரபிஸ்ட் பதில் அனுப்பியிருக்காங்க" (the therapist has sent a reply). One tap plays it.
 
 Hard cases are handled by rule, without asking the child to retry:
@@ -67,18 +73,31 @@ Hard cases are handled by rule, without asking the child to retry:
 | Words (வார்த்தைகள்) | 65 | the first 20 starter words (அம்மா, பால், மீன் ...), then animals, food, things, vehicles, body parts and nature, each with a picture, most with a one-line meaning hint | early and harder |
 | Little sentences (சின்ன வாக்கியங்கள்) | 11 | two-word sentences in spoken Tamil, such as பால் குடி (drink milk) and தண்ணி வேணும் (I want water) | early and harder |
 
-**Progress for the parent.** Home has a Progress button (முன்னேற்றம்). It shows a practice calendar for the last 5 weeks (Monday to Sunday, goal 5 days of 7) and one card per word with a small line of the best score in each session, the latest best, the number of sessions and how many scores were unsure. Everything is read from the device; the only network call is the therapist's word list, and the screen works without it.
+**Progress for the parent.** Home has a Progress button (முன்னேற்றம்). It shows a practice calendar for the last 5 weeks (Monday to Sunday, goal 5 days of 7) and one card per word with a small line of the best score in each session, the latest best as stars, the number of sessions and how many scores were unsure. A **Practise next** card lists the therapist's words not recorded yet and the weakest words, and Home shows the same hint. Everything is read from the device; the only network call is the therapist's word list, and the screen works without it.
+
+**Approved tries.** When the parent says "correct", that try becomes an extra reference for the word (at most 3 per word). The record screen lists these approved child recordings, and each one can be removed.
+
+**Around a session.**
+
+- Every screen has its own address (`#/home`, `#/practice`, `#/add/paal`), so the phone's Back button moves inside the app.
+- Leaving a practice session (Back or End) asks first, in the page, and keeps the words already tried as a shorter session.
+- Each try is saved the moment it is scored. If the page is reloaded or closed mid-session, Home offers that session to review and send.
+- A session that could not be sent (no network) waits on the phone and is sent again when Home opens or the phone comes back online.
+- After consent and after the first recording, the app asks the browser once to keep its storage, so the phone does not clear the parent's recordings when space runs low.
+- The child's name is cut on a letter boundary, so a Tamil name never ends in half a letter.
 
 **For the therapist, per family.** Next to each family code on the therapist screen are two more views:
 
-- **Trend:** sessions per week over the last 8 weeks, each word's best score session by session, and the family's latest note (audio and transcript).
-- **Word list:** the therapist ticks the items this family should practise (up to 80). It is saved with `PUT /api/families/:family/words` (PIN) and read by the parent's app with `GET /api/families/:family/words` (family code only). In the parent's word grid those items carry a "தெரபிஸ்ட் பரிந்துரை" (suggested by your therapist) badge, come first, and each tab shows how many it holds. They also come first on the parent's Progress screen.
+- **Trend:** sessions per week over the last 8 weeks, each word's best score session by session (with the sample-voice, parent-marked-correct and approved-attempt markers described above), and the family's latest note (audio and transcript).
+- **Word list:** the therapist ticks the items this family should practise (up to 80), with a search box, a category filter, a mark on words the family has already recorded, and a Saved state. It is saved with `PUT /api/families/:family/words` (PIN) and read by the parent's app with `GET /api/families/:family/words` (family code only). In the parent's word grid those items carry a "தெரபிஸ்ட் பரிந்துரை" (suggested by your therapist) badge, come first, and each tab shows how many it holds. They also come first on the parent's Progress screen.
+
+The demo PIN hint on the PIN screen appears only when the server still runs with the demo PIN (`/api/health` reports `demoPin: true`).
 
 **On a laptop.** At 1024 px wide and above, the app sits in a phone frame on the right and a panel on the left explains the three steps, gives a tip for the current screen, and offers "Try a sample family" or "Start practice". Below 1024 px the layout is the phone layout.
 
 ## Verified
 
-These screenshots come from the automated end-to-end run (`npm run e2e`), in which Chrome's fake microphone plays recorded Tamil speech into the app. The words, the child's attempts, the parent's note and the therapist's reply all go in through the microphone. Headless Chrome has no speech recognition, so the yes/no questions are answered with the on-screen buttons that every spoken command also has. In this run the "parent" and the "child" are the same synthetic voice (with the parent-voice check switched off), so the high score for the right word is close to a self-match; the point of the run is that the whole flow works end to end, and the scoring accuracy is measured separately (see "How scoring works"). The run passes 14 of 14 checks locally and against `docker compose up` from a fresh clone.
+These screenshots come from the automated end-to-end run (`npm run e2e`), in which Chrome's fake microphone plays recorded Tamil speech into the app. The words, the child's attempts, the parent's note and the therapist's reply all go in through the microphone. Headless Chrome has no speech recognition, so the yes/no questions are answered with the on-screen buttons that every spoken command also has. In this run the "parent" and the "child" are the same synthetic voice (with the parent-voice check switched off), so the high score for the right word is close to a self-match; the point of the run is that the whole flow works end to end, and the scoring accuracy is measured separately (see "How scoring works"). The run has 14 checks. It starts after the first-run setup, with consent already recorded, so the setup questions are covered by the unit tests and the screenshots below.
 
 | Record a word by voice | Hands-free practice: right word | Wrong word: a cue |
 |---|---|---|
@@ -98,6 +117,16 @@ These were captured at 1440×900 from a fresh browser profile against a local se
 | **Therapist: family trend** | **Therapist: family word list** | |
 | ![Best score per word, session by session, with the change since the first session, and the family's latest note](docs/img/18-therapist-trend.png) | ![Word list picker with the family's suggested words ticked, 6 of 80](docs/img/19-therapist-word-list.png) | |
 
+### Setup questions, English mode and score markers
+
+Captured the same way at 1440×900 from the current build (`npm run build`, then the server with an empty `DATA_DIR` on port 3530, Playwright driving Chrome with பால் on the fake microphone). The setup was answered in Tamil with the age set to 3; the answers shown raise the hearing flag and suggest first words. The parent then recorded பால், loaded the sample family, switched to English and ran a session, tapping Correct on the sample words. For the trend, three earlier sessions for the same family were posted to `POST /api/sessions` with that phone's family token, dated 7, 14 and 21 days back, one of them with a best score that matched an approved child attempt. Those scores are made up to show the chart markers; they are not measurements.
+
+| Setup: one question per screen | Setup result: hearing test first, then a suggested start |
+|---|---|
+| ![Question 5 of 6, read aloud: when you call your child by name or there is a sound behind them, do they turn to look? Four big answer buttons in Tamil with English underneath, and a prompt to say yes or no or tap](docs/img/21-intake-question.png) | ![Result screen: get a hearing test, with the note that this is a screening and only a doctor or speech therapist can diagnose, the advice, and Suggested start: first words](docs/img/22-intake-result.png) |
+| **English mode: practice** | **Therapist trend with markers** |
+| ![Practice in English mode: the word shows as அம்மா · amma · mother, three stars, Super! You said it well!, and a Marked correct bar with Undo above the Next, Again, Correct and Pause buttons](docs/img/23-english-practice.png) | ![Trend per word: sample voice tags on the sample words, rings where the parent marked a try correct, a diamond where பந்து matched an earlier approved attempt, and the legend](docs/img/24-therapist-trend-markers.png) |
+
 ## Quick start
 
 ```
@@ -106,7 +135,15 @@ docker compose up
 
 Then open **http://localhost:3000** in Chrome and allow the microphone when asked.
 
-- The first visit opens the spoken setup (welcome, the child's name, consent). Tap **"Try it with a sample family"** on its last step, or on the home screen, to practise at once with five words in the sample voice. Settings removes them later.
+Without Docker (Node 22):
+
+```
+npm install
+npm run build
+npm start
+```
+
+- The first visit opens the spoken setup: the language, a welcome, the child's name, consent, and the setup questions (each step can be skipped). Tap **"Try it with a sample family"** on its last step, or on the home screen, to practise at once with five words in the sample voice. Settings removes them later.
 - No API keys, accounts or `.env` file are needed.
 - Demo therapist PIN: **1234**.
 - `.env.example` lists the optional variables (`PORT`, `DATA_DIR`, `THERAPIST_PIN`).
@@ -154,39 +191,57 @@ Commands are accepted only in the 4-second window after feedback, and only when 
 ## Privacy
 
 - Nothing is recorded until the parent agrees in the consent step, by saying "சரி" or tapping ✓. The consent record (`vernacura.consent` in `localStorage`: the time, the method, voice or tap, and the consent text version) stays on the device. Settings shows when and how consent was given and can withdraw it; after that, recording screens ask again.
+- **Withdrawing consent also deletes the server copy.** Settings calls `DELETE /api/families/:family`, which removes the family's sessions, notes, clips, replies, word list and token binding, and shows whether it worked.
 - Words, reference recordings, attempts and unsent sessions stay in the browser's IndexedDB on the parent's device.
 - Nothing is uploaded until the parent says yes to "தெரபிஸ்டுக்கு அனுப்பட்டுமா?". Then the server receives the session scores, the spoken note and its transcript, and the best attempt for each word.
-- Families are identified by a random 6-digit code stored in the browser. The child's name (and optional age) from the setup is kept only in the browser to greet the child; it is never sent to the server. No phone numbers or emails are collected. "Clear all data" in Settings deletes the words, recordings, history, the child's name and the sample words.
+- Families are identified by a random 6-digit code stored in the browser. The child's name (and optional age) and the answers to the setup questions are kept only in the browser; they are never sent to the server. No phone numbers or emails are collected. "Clear all data" in Settings deletes the words, recordings, history, the child's name, the setup answers and the sample words on the phone.
+- **A family token guards each family's data.** Each phone makes a 128-bit random token (`vernacura.familyToken`) and sends it as `x-family-token` with every family call. The first upload under a family code binds the code to that token; the server keeps only its SHA-256 hash. After that only that phone can upload under the code, read the therapist's replies or delete the family's data. Knowing the 6-digit code is not enough. If a code is already bound to another phone, the app picks a new code and sends again.
+- **Parents see stars, not numbers, by default.** The 0 to 100 score is still computed and sent to the therapist; the parent can turn on **Show numbers** in Settings. The child only ever sees stars.
 - The therapist's word list for a family is stored on the server under the family code. Anyone with the code can read it (the parent's app does this to show the badges); only the PIN can change it.
 - The sample family's recordings (`public/sample/*.wav`) are synthetic text-to-speech, not a real parent's voice. They are generated with Microsoft Edge neural text-to-speech, labelled "sample voice" in the app, and not covered by the MIT licence; see `public/sample/NOTICE.md`.
-- The therapist screen is protected by a PIN (`THERAPIST_PIN`, default `1234` for the demo). This is a demo-level lock. A real deployment needs proper therapist accounts and HTTPS.
+- The therapist screen is protected by a PIN (`THERAPIST_PIN`, default `1234` for the demo). This is a demo-level lock. After 10 wrong PINs from one address in 10 minutes, wrong PINs get 429 but the right PIN still opens (a clinic may share one address); after 30, every attempt gets 429 until the window ends. A real deployment needs proper therapist accounts and HTTPS.
 - Spoken commands and note transcription use the browser's Web Speech API. In Chrome that audio is sent to Google's speech service. The recogniser only listens in the parent's command windows (4 seconds after each piece of feedback, and the yes/no questions); the child's scored attempts are recorded by the app's own microphone code and scored locally. A child talking during a command window can still be heard by the recogniser.
 - Server data is stored as JSON and WAV files in `DATA_DIR` (a Docker volume in `docker-compose.yml`).
+
+## API notes
+
+The full list is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#api-endpoints). In short:
+
+- Therapist calls send `x-therapist-pin`. Family calls (upload a session, list and play replies, mark a reply heard, delete the family) send `x-family-token`; the reply audio URL carries it as `?token=` because an `<audio>` element cannot send headers, and the server log redacts it.
+- `GET /api/health` returns `{ ok: true, demoPin }`; `demoPin` is true while the server runs with the demo PIN.
+- `DELETE /api/families/:family` deletes everything the server holds for a family (needs its token).
+- Status codes: 400 bad input, 401 a wrong PIN or a missing token, 403 wrong family token, 409 `family-taken` when a code belongs to another phone, 404 missing, 429 with `Retry-After` when one address sends too much.
+- Uploads are checked strictly: every score is a number from 0 to 100 with at most one decimal, at most 50 words and 20 tries per word, labels up to 60 characters, transcripts up to 4,000; every WAV is parsed chunk by chunk (PCM or float, mono or stereo, 8 to 48 kHz, 0.2 to 70 seconds, at most 10 MB).
 
 ## Project structure
 
 ```
 server/            Express API + static hosting of the built app
-  index.js         routes (see docs/ARCHITECTURE.md)
-  store.js         JSON + WAV file storage in DATA_DIR
+  index.js         routes, validation, PIN lockout, family tokens (see docs/ARCHITECTURE.md)
+  store.js         JSON + WAV file storage in DATA_DIR, in-memory session index, token binding
 src/
   audio/           dsp.js, mfcc.js, dtw.js, score.js (scoring engine)
                    wav.js, recorder.js, player.js (browser audio I/O)
   voice/           speak.js (spoken lines, Tamil or English), commands.js (spoken commands)
   data/            words.js (92 sounds, words and little sentences, levels), phrases.js (spoken lines),
+                   intake.js (setup questions and routing rules), lang.js (app language),
                    sample.js (sample family, child's name, consent record),
-                   ui-text*.js (Tamil and English screen text), lang.js (app language)
-  session/         runner.js (practice state machine, UI-agnostic)
-  store/           db.js (IndexedDB, progress queries)
-  screens/         Onboarding (first-run setup + consent), Home, AddWord (tabs, levels, therapist badges),
-                   Practice, Summary, Progress + progress-lib.js (calendar, sparklines, trends),
-                   Settings, Therapist (sessions, Trend, Word list), DesktopPanel (laptop layout)
+                   ui-text*.js (Tamil and English screen text)
+  session/         runner.js (practice state machine, UI-agnostic), recover.js (sessions cut short, retries)
+  store/           db.js (IndexedDB, progress queries), family.js (family code and token),
+                   persist.js (persistent storage request)
+  screens/         Onboarding + Intake (first-run setup, consent, questions), Home, AddWord, Practice,
+                   Summary, Progress + progress-lib.js + next-lib.js, Settings, LangToggle,
+                   Therapist + therapist/ (PIN, families, session detail, Trend, Word list, charts),
+                   DesktopPanel (laptop layout)
+  route.js         route ↔ URL hash, for the Back button and reloads
   App.jsx, main.jsx, api.js, styles.css, desktop.css
 public/audio/      pre-recorded Tamil voice prompts (MP3); en/ holds the English ones
 public/sample/     sample family recordings (synthetic voice, see NOTICE.md)
 scripts/           calibrate.mjs (scoring constants), gen_tts.py + make-audio.mjs (voice prompts),
                    make-sample.mjs (sample family recordings)
-test/              engine, voice, runner, server, words, sample and progress tests
+test/              engine, voice, runner, server, words, sample, progress, intake, lang, route,
+                   recover, next and persist tests
 docs/              ARCHITECTURE.md, demo-script.md, pitch-deck.html, pitch-deck.pdf, img/ (screenshots)
 ```
 
@@ -197,7 +252,7 @@ npm install
 npm test
 ```
 
-Unit tests (180) use Node's built-in test runner. They cover the scoring engine, command matching and WAV encoding, the practice state machine with fake audio, the server API (including the family word-list endpoints), the practice content and levels, the sample family, child's name and consent record, and the progress and trend calculations, and the app language (which text is large, which prompts play, which language is heard).
+Unit tests (252) use Node's built-in test runner. They cover the scoring engine, command matching and WAV encoding, the practice state machine with fake audio, the server API (family tokens, consent deletion, score and WAV validation, the PIN lockout, the word-list endpoints), the practice content and levels, the sample family, child's name and consent record, the setup questions and their routing rules, the progress and trend calculations, the app language (which text is large, which prompts play, which language is heard), the URL routes, recovering a session cut short, and the Practise next card.
 
 End-to-end test (14 checks, about 2 minutes, needs Chrome or Edge installed):
 
@@ -222,12 +277,15 @@ To regenerate the voice prompts (optional; the MP3s are committed): install `edg
 ## Limitations
 
 - **Not clinically validated.** This prototype has not been used with children. The scores are a practice aid and do not diagnose anything. The scoring check in our pilot plan (agreement with a therapist on real recordings) has not been run yet.
-- **Adult versus child voices.** MFCC + DTW compares a small child's voice with an adult's. It can praise a wrong sound or miss a right one, especially for sounds that differ by a single consonant. The constants were calibrated on synthetic Tamil speech from several voices, not on children.
+- **Calibrated on synthetic speech only.** The scoring constants were fitted on Tamil text-to-speech voices, with pitch-raised voices standing in for children. No real child's recording has been scored yet.
+- **Near-miss errors.** MFCC + DTW compares a small child's voice with an adult's. It can praise a wrong sound or miss a right one, especially for sounds that differ by a single consonant: near-miss forms score 50+ in 51% of calibration attempts.
+- **The setup questions are a screening, not validated.** They are ported from the team's intake questionnaire, and the red flags follow the CDC's "act early" signs (lost skills, late words or phrases, not responding to sounds). A clinician still has to review the rules, and a native speaker the Tamil wording. The app never diagnoses.
 - **Pitch check.** The "parent talking over the child" check compares median pitch. It can be fooled by a high-pitched adult or a low-pitched child, which is why it can be switched off.
 - **Speech recognition depends on the browser.** Commands and transcripts need Chrome, an internet connection, and the browser vendor's speech service. Without them the app falls back to buttons, and notes are recorded without a transcript.
-- **Therapist access is a shared PIN.** There are no therapist accounts and no linking of families to a specific therapist.
-- **Consent is recorded on the device only.** The server does not hold a copy, and clearing site data removes it. A pilot also needs a written consent form and an ethics review with the partner clinic.
-- **One device per family.** Words and history live in that browser's IndexedDB. Clearing site data removes them.
+- **Therapist access is a single shared PIN.** There are no therapist accounts and no linking of families to a specific therapist.
+- **No offline install.** There is no service worker, so the app cannot be installed and opened without a network. Once the page has loaded, practice and scoring run on the phone, and unsent sessions wait and are retried.
+- **Consent is recorded on the device only.** The server does not hold a copy of the consent record, and clearing site data removes it. A pilot also needs a written consent form and an ethics review with the partner clinic.
+- **One device per family.** Words, history and the family token live in that browser. Clearing site data removes them, and a new phone starts as a new family.
 - **Tamil and English** prompts only. The scoring itself works in any language, because it compares the child's try with the parent's own recording.
 
 ## Credits
