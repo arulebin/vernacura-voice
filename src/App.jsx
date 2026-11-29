@@ -31,7 +31,8 @@ import './desktop.css';
 const SETTINGS_KEY = 'vernacura.settings';
 const FAMILY_KEY = 'vernacura.family';
 // lang: 'ta' (default) | 'en', the app language (src/data/lang.js).
-const DEFAULT_SETTINGS = { pitchCheck: true, showEnglish: true, lang: 'ta' };
+// showNumbers: the parent sees stars by default; on, the 0–100 score is shown next to them.
+const DEFAULT_SETTINGS = { pitchCheck: true, showEnglish: true, lang: 'ta', showNumbers: false };
 
 function loadSettings() {
   let s;

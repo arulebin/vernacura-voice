@@ -9,7 +9,8 @@ import { encodeWav, toBase64 } from '../audio/wav.js';
 import { say } from '../voice/speak.js';
 import { listenForCommand, dictate, speechSupported } from '../voice/commands.js';
 import * as voiceCommands from '../voice/commands.js';
-import { Phrase, LevelMeter, useLevel, useAnswer, stopListeningIfPossible, WordName } from './Practice.jsx';
+import { Phrase, LevelMeter, useLevel, useAnswer, stopListeningIfPossible, WordName, ScoreStars } from './Practice.jsx';
+import { TX } from '../data/ui-text-parent.js';
 import { T, t, label, useLang } from '../data/ui-text.js';
 import { wordById } from '../data/words.js';
 
@@ -208,7 +209,9 @@ export default function Summary({ session, family, settings, mic, ensureMic, onH
               </td>
               <td>{r.tries}</td>
               <td>
-                {r.best == null ? '—' : r.best}
+                {(r.best != null || !r.override) && (
+                  <ScoreStars score={r.best} showNumbers={Boolean(settings.showNumbers)} showEnglish={en} />
+                )}
                 {r.override && (
                   <span className="badge" title={label('youMarked', en)}>
                     ✓ <T k="you" showEnglish={en} />
@@ -220,7 +223,7 @@ export default function Summary({ session, family, settings, mic, ensureMic, onH
         </tbody>
       </table>
       <p className="hint">
-        <T k="scoresGuide" showEnglish={en} />
+        {settings.showNumbers ? <T k="scoresGuide" showEnglish={en} /> : <TX k="starsGuide" showEnglish={en} />}
       </p>
 
       <section className="note">

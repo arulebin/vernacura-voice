@@ -1720,3 +1720,45 @@ small .gloss,
     transform: scaleX(0);
   }
 }
+
+/* ---------- parent scores: stars and a band word (numbers only when switched on) ---------- */
+
+.score-stars {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  line-height: 1.1;
+  vertical-align: middle;
+}
+
+.stars-small {
+  gap: 2px;
+}
+
+.stars-small .star {
+  font-size: 1.15rem;
+  text-shadow: none;
+}
+
+.score-band {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink-2);
+  white-space: normal;
+  text-align: right;
+}
+
+.score-band .ui {
+  text-align: right;
+}
+
+.score-num {
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.score-3 .score-band {
+  color: var(--leaf);
+}

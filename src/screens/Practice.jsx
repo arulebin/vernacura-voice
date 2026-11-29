@@ -136,6 +136,30 @@ export function Stars({ n, size = 'big' }) {
   );
 }
 
+/** A 0–100 score as stars, the same bands as the spoken feedback: 75+ three, 50+ two, else one. */
+export const starsFor = (score) => (score == null ? 0 : score >= 75 ? 3 : score >= 50 ? 2 : 1);
+const BAND_KEY = { 3: 'bandGreat', 2: 'bandMid', 1: 'bandLow' };
+
+/**
+ * A score for the parent: stars and a one-word band by default; the number too when
+ * settings.showNumbers is on. null → a dash.
+ */
+export function ScoreStars({ score, showNumbers = false, showEnglish = false, band = true }) {
+  if (score == null) return <span className="score-none">—</span>;
+  const n = starsFor(score);
+  return (
+    <span className={`score-stars score-${n}`}>
+      <Stars n={n} size="small" />
+      {band && (
+        <span className="score-band">
+          <TX k={BAND_KEY[n]} showEnglish={showEnglish} />
+        </span>
+      )}
+      {showNumbers && <span className="score-num">{Math.round(score)}</span>}
+    </span>
+  );
+}
+
 const CONFETTI_COLORS = ['#f2b51c', '#d9572b', '#2f8f5b', '#2e7fb8', '#e86a9a'];
 export function Confetti({ burst }) {
   if (!burst) return null;

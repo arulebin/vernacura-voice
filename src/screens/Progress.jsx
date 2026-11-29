@@ -8,7 +8,8 @@ import { progressByWord, practiceDays, wordLabels } from '../store/db.js';
 import { getWordList } from '../api.js';
 import { WORDS } from '../data/words.js';
 import { T, Pair, useLang } from '../data/ui-text.js';
-import { WordName } from './Practice.jsx';
+import { WordName, ScoreStars, starsFor } from './Practice.jsx';
+import { TX, tx } from '../data/ui-text-parent.js';
 import { TP, tp, labelP, WEEKDAYS, MONTHS } from '../data/ui-text-progress.js';
 import { calendarWeeks, orderWithSuggested, sparklinePath, WEEKLY_GOAL } from './progress-lib.js';
 import './progress.css';
@@ -123,12 +124,18 @@ export default function Progress({ go, settings, family }) {
           )}
           <ul className="pg-cards">
             {cards.map((p) => (
-              <WordCard key={p.wordId} p={p} info={wordInfo(p.wordId, state.labels)} showEnglish={en} />
+              <WordCard
+                key={p.wordId}
+                p={p}
+                info={wordInfo(p.wordId, state.labels)}
+                showEnglish={en}
+                showNumbers={Boolean(settings?.showNumbers)}
+              />
             ))}
           </ul>
           {practisedAny && (
             <p className="hint">
-              <TP k="scoresGuide" showEnglish={en} />
+              {settings?.showNumbers ? <TP k="scoresGuide" showEnglish={en} /> : <TX k="starsGuide" showEnglish={en} />}
             </p>
           )}
         </section>
@@ -237,11 +244,16 @@ function band(score) {
   return 'low';
 }
 
-function WordCard({ p, info, showEnglish }) {
+const BAND_WORD = { 3: 'bandGreat', 2: 'bandMid', 1: 'bandLow' };
+
+function WordCard({ p, info, showEnglish, showNumbers }) {
   const en = showEnglish;
   const inEn = useLang() === 'en';
   const lang = en || inEn ? 'en' : 'ta';
-  const list = p.points.map((x) => Math.round(x.best)).join(', ') || tp('noScore', lang);
+  // Numbers only when the parent switched them on; otherwise each session's band.
+  const list =
+    p.points.map((x) => (showNumbers ? Math.round(x.best) : tx(BAND_WORD[starsFor(x.best)], lang))).join(', ') ||
+    tp('noScore', lang);
   const sparkLabel = tp('sparkLabel', lang, { w: info.label, list });
   return (
     <li className={`pg-card${p.suggested ? ' is-suggested' : ''}`}>
@@ -277,7 +289,7 @@ function WordCard({ p, info, showEnglish }) {
             <span className="pg-spark pg-spark--empty" aria-hidden="true" />
           )}
           <div className={`pg-best pg-best--${band(p.latestBest)}`}>
-            <strong>{p.latestBest == null ? '—' : Math.round(p.latestBest)}</strong>
+            <ScoreStars score={p.latestBest} showNumbers={showNumbers} showEnglish={en} />
             <small>
               <TP k="latestBest" showEnglish={en} />
             </small>

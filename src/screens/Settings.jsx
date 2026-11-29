@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { clearAll } from '../store/db.js';
 import { T, label } from '../data/ui-text.js';
 import LangToggle from './LangToggle.jsx';
+import { TX } from '../data/ui-text-parent.js';
 import {
   sampleIdsInUse,
   removeSampleFamily,
@@ -23,15 +24,15 @@ function formatDate(iso, en) {
   }
 }
 
-function Toggle({ checked, onChange, title, detail, showEnglish }) {
+function Toggle({ checked, onChange, title, detail, showEnglish, Text = T }) {
   return (
     <label className="toggle">
       <span className="toggle-text">
         <strong>
-          <T k={title} showEnglish={showEnglish} />
+          <Text k={title} showEnglish={showEnglish} />
         </strong>
         <small>
-          <T k={detail} showEnglish={showEnglish} />
+          <Text k={detail} showEnglish={showEnglish} />
         </small>
       </span>
       <input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} />
@@ -138,6 +139,14 @@ export default function Settings({
           title="pitchCheck"
           detail="pitchCheckDetail"
           showEnglish={en}
+        />
+        <Toggle
+          checked={Boolean(settings.showNumbers)}
+          onChange={(v) => onChange({ showNumbers: v })}
+          title="showNumbers"
+          detail="showNumbersDetail"
+          showEnglish={en}
+          Text={TX}
         />
         {settings.lang !== 'en' && (
           <Toggle
