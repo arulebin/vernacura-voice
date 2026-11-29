@@ -329,7 +329,6 @@ export async function runSession({
       if (!relisten) {
         if ((await noiseGate()) === 'paused') return pauseNow();
         emit({ phase: mode === 'full' ? 'model' : 'cue', tryNo: res.tries + 1, stars: 0, band: null });
-        if (mode !== 'full') await say('listen');
         await step(d.playRef(word, { mode }));
         if ((acted = honour())) return acted;
       }
@@ -383,7 +382,7 @@ export async function runSession({
       const score = sc.score ?? 0;
       res.scores.push(score);
       const attempt = { wordId: word.id, try: tryNo, score, override: false, ts: Date.now() };
-      if (sc.uncertain) attempt.uncertain = true; // near the 50 line: neutral feedback, flagged for the therapist
+      if (sc.uncertain) attempt.uncertain = true; // near the 50 line: neutral feedback; kept in the device's attempt history
       out.attempts.push(attempt);
       const clip = { score, override: false, pcm: sc.pcm || rec.pcm };
       scored.push(clip);
@@ -408,7 +407,11 @@ export async function runSession({
         stars = 2;
       } else if (b === 'good') {
         phrase = 'good';
-      } // 'cue': `listen` is spoken right before the cue on the next turn
+      } else if (b === 'cue') {
+        // Say "listen" straight away so the child is not left in silence through the
+        // command window; the cue itself plays at the start of the next turn.
+        phrase = 'listen';
+      }
 
       emit({ phase: 'feedback', band: shown, stars, score, tryNo });
       if (phrase) await say(phrase);

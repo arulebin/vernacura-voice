@@ -126,19 +126,20 @@ const COMMAND_BUTTONS = [
   { cmd: 'pause', ta: 'நிறுத்து', en: 'Pause', icon: '⏸' },
 ];
 
+// Status line under the picture: Tamil first, English gloss when showEnglish is on.
 const PHASE_TEXT = {
-  intro: 'Getting ready',
-  word: 'Look at the picture',
-  noise: 'Checking the room…',
-  noisy: 'Too noisy',
-  model: 'Listen to the word',
-  cue: 'A little help',
-  listening: 'Your turn, little one!',
-  scoring: '…',
-  feedback: '',
-  command: 'Listening for a command',
-  paused: 'Paused',
-  done: 'All done',
+  intro: { ta: 'தயாராகுது', en: 'Getting ready' },
+  word: { ta: 'படத்தைப் பாரு', en: 'Look at the picture' },
+  noise: { ta: 'சத்தம் பாக்குது…', en: 'Checking the room…' },
+  noisy: { ta: 'சத்தம் அதிகம்', en: 'Too noisy' },
+  model: { ta: 'வார்த்தையைக் கேளு', en: 'Listen to the word' },
+  cue: { ta: 'கொஞ்சம் உதவி', en: 'A little help' },
+  listening: { ta: 'இப்போ நீ சொல்லு!', en: 'Your turn, little one!' },
+  scoring: { ta: '…', en: '' },
+  feedback: { ta: '', en: '' },
+  command: { ta: 'அம்மா/அப்பா சொல்லலாம்', en: 'Listening for a command' },
+  paused: { ta: 'நிறுத்தியிருக்கு', en: 'Paused' },
+  done: { ta: 'முடிஞ்சது', en: 'All done' },
 };
 
 function median(values) {
@@ -337,7 +338,13 @@ export default function Practice({ words, mic, ensureMic, settings, onDone }) {
 
   const w = view.word;
   const ear = view.listening;
-  const phaseText = view.phase === 'feedback' ? '' : PHASE_TEXT[view.phase] || '';
+  const pt = view.phase === 'feedback' ? null : PHASE_TEXT[view.phase];
+  const phaseText = pt ? (
+    <>
+      <span lang="ta">{pt.ta}</span>
+      {settings.showEnglish && pt.en && <small className="gloss" lang="en"> {pt.en}</small>}
+    </>
+  ) : '';
 
   return (
     <main className={`screen practice phase-${view.phase} band-${view.band || 'none'}`}>
@@ -364,7 +371,7 @@ export default function Practice({ words, mic, ensureMic, settings, onDone }) {
             </span>
           )}
         </div>
-        <Stars n={view.phase === 'feedback' ? view.stars || 0 : 0} />
+        <Stars n={view.phase === 'feedback' || view.phase === 'command' ? view.stars || 0 : 0} />
         <p className="phase-text">
           {ear && (
             <span className="ear" role="img" aria-label="listening for a command">

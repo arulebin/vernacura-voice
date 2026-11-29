@@ -87,9 +87,9 @@ test('cue order: slow before try 2, first sound before try 3, then tried with no
   assert.deepEqual(out.results[0].scores, [20, 30, 40]);
   assert.equal(out.results[0].tries, 3);
   assert.equal(out.results[0].best, 40);
-  // `listen` comes right before each cue playback
-  const iSlow = m.log.indexOf('play:a:slow');
-  assert.equal(m.log[iSlow - 1], 'say:listen');
+  // `listen` is spoken straight after the low score, so the child isn't left in silence
+  const iScore = m.log.indexOf('score:20');
+  assert.equal(m.log[iScore + 1], 'say:listen');
 });
 
 test('a 50-74 try replays the full word, a later <50 try gets the first-sound cue', async () => {
@@ -210,7 +210,7 @@ test('command pause resolves with status paused and keeps the word tried so far'
   const m = mock({ scores: [40], commands: [{ command: 'pause', heard: 'நிறுத்து' }] });
   const out = await run([word('a'), word('b')], m);
   assert.equal(out.status, 'paused');
-  assert.deepEqual(m.says(), ['paused']);
+  assert.deepEqual(m.says(), ['listen', 'paused']); // a low score says "listen" before the command window
   assert.deepEqual(out.results.map((r) => r.wordId), ['a']);
 });
 
