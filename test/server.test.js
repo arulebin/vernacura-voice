@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { createApp } from '../server/index.js';
+import { createApp, rateLimiter } from '../server/index.js';
 
 const PIN = '4321';
 const FAMILY = '123456';
@@ -302,5 +302,38 @@ test('missing dist/index.html shows a build hint', async () => {
     assert.match(await res.text(), /npm run build/);
   } finally {
     await new Promise((resolve) => srv.close(resolve));
+  }
+});
+
+
+test('rateLimiter blocks after max hits within the window and resets after it', () => {
+  let t = 0;
+  const rl = rateLimiter({ max: 3, windowMs: 1000, now: () => t });
+  for (let i = 0; i < 3; i++) {
+    assert.equal(rl.blocked('a'), 0);
+    rl.hit('a');
+  }
+  assert.ok(rl.blocked('a') > 0, 'blocked after 3 hits');
+  assert.equal(rl.blocked('b'), 0, 'other clients unaffected');
+  t = 1000;
+  assert.equal(rl.blocked('a'), 0, 'window reset');
+});
+
+test('wrong PINs are locked out with 429 after 10 tries', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'vv-pin-'));
+  const app = createApp({ dataDir: dir, pin: '4321', distDir: dir, logRequests: false });
+  const server = app.listen(0);
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    for (let i = 0; i < 10; i++) {
+      const r = await fetch(`${base}/api/sessions`, { headers: { 'x-therapist-pin': '0000' } });
+      assert.equal(r.status, 401);
+    }
+    const locked = await fetch(`${base}/api/sessions`, { headers: { 'x-therapist-pin': '4321' } });
+    assert.equal(locked.status, 429, 'even the right PIN waits once locked out');
+    assert.ok(Number(locked.headers.get('retry-after')) > 0);
+  } finally {
+    server.close();
+    await fs.rm(dir, { recursive: true, force: true });
   }
 });

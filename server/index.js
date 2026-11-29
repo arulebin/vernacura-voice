@@ -131,6 +131,31 @@ const BUILD_MISSING = `<!doctype html><html lang="en"><head><meta charset="utf-8
 <h1>Vernacura voice</h1><p>The app has not been built yet. Run <code>npm run build</code>, then restart the server.</p>
 <p>The API is up at <a href="/api/health">/api/health</a>.</p></body></html>`;
 
+/**
+ * Fixed-window counter per key. hit(key) counts one event; blocked(key) returns
+ * the milliseconds left in the window once `max` events were counted, else 0.
+ */
+export function rateLimiter({ max, windowMs, now = () => Date.now() }) {
+  const hits = new Map();
+  const entry = (key) => {
+    const t = now();
+    let e = hits.get(key);
+    if (!e || t - e.start >= windowMs) {
+      e = { start: t, count: 0 };
+      hits.set(key, e);
+      if (hits.size > 10_000) for (const [k, v] of hits) if (t - v.start >= windowMs) hits.delete(k);
+    }
+    return e;
+  };
+  return {
+    hit: (key) => void entry(key).count++,
+    blocked: (key) => {
+      const e = entry(key);
+      return e.count >= max ? windowMs - (now() - e.start) : 0;
+    },
+  };
+}
+
 export function createApp({
   dataDir = process.env.DATA_DIR || path.resolve('data'),
   pin = process.env.THERAPIST_PIN || '1234',
@@ -160,15 +185,35 @@ export function createApp({
   const api = express.Router();
   api.use(express.json({ limit: '25mb' }));
 
+  // In-memory limits per client address. A prototype guard against guessing the
+  // PIN or a family code and against filling the disk; not a substitute for
+  // real accounts in production.
+  const failedPins = rateLimiter({ max: 10, windowMs: 10 * 60_000 });
+  const uploads = rateLimiter({ max: 30, windowMs: 60 * 60_000 });
+  const replyLookups = rateLimiter({ max: 120, windowMs: 60_000 });
+  const tooMany = (res, retryMs) =>
+    res.status(429).set('Retry-After', String(Math.ceil(retryMs / 1000))).json({ error: 'too many requests' });
+
   const requirePin = (req, res, next) => {
-    if (!pinMatches(req.get('x-therapist-pin'), pin)) return res.status(401).json({ error: 'pin' });
+    const blocked = failedPins.blocked(req.ip);
+    if (blocked) return tooMany(res, blocked);
+    if (!pinMatches(req.get('x-therapist-pin'), pin)) {
+      failedPins.hit(req.ip);
+      return res.status(401).json({ error: 'pin' });
+    }
+    next();
+  };
+  const limit = (limiter) => (req, res, next) => {
+    const blocked = limiter.blocked(req.ip);
+    if (blocked) return tooMany(res, blocked);
+    limiter.hit(req.ip);
     next();
   };
 
   api.get('/health', (req, res) => res.json({ ok: true }));
 
   // Parent uploads a finished session.
-  api.post('/sessions', h(async (req, res) => {
+  api.post('/sessions', limit(uploads), h(async (req, res) => {
     const { session, note, clips } = validateSessionBody(req.body);
     const id = await store.createSession(session, { note, clips });
     res.json({ id });
@@ -214,7 +259,7 @@ export function createApp({
   }));
 
   // Parent: replies for this family's sessions, unheard first.
-  api.get('/replies', h(async (req, res) => {
+  api.get('/replies', limit(replyLookups), h(async (req, res) => {
     const family = familyParam(req);
     res.set('Cache-Control', 'no-store');
     res.json(await store.listReplies(family));
@@ -228,12 +273,12 @@ export function createApp({
     return session;
   }
 
-  api.get('/replies/:id.wav', h(async (req, res) => {
+  api.get('/replies/:id.wav', limit(replyLookups), h(async (req, res) => {
     const session = await familySession(req);
     await sendWav(res, await store.replyPath(session.id));
   }));
 
-  api.post('/replies/:id/heard', h(async (req, res) => {
+  api.post('/replies/:id/heard', limit(replyLookups), h(async (req, res) => {
     const session = await familySession(req);
     await store.markHeard(session.id);
     res.json({ ok: true });
@@ -280,5 +325,8 @@ if (isMain) {
   const app = createApp();
   app.listen(port, () => {
     console.log(`Vernacura voice listening on http://localhost:${port}`);
+    if (!process.env.THERAPIST_PIN || process.env.THERAPIST_PIN === '1234') {
+      console.warn('THERAPIST_PIN is the demo default (1234). Set THERAPIST_PIN for anything beyond a demo.');
+    }
   });
 }
