@@ -213,13 +213,16 @@ function Sparkline({ points, label }) {
   );
   const mid = sparklinePath([50, 50], { width: W, height: H, pad: 5 });
   const last = pts[pts.length - 1];
+  // Colour the latest dot by its score band, the same bands the therapist chart uses.
+  const lastBest = points[points.length - 1]?.best ?? 0;
+  const lastBand = lastBest >= 75 ? 'good' : lastBest >= 50 ? 'mid' : 'low';
   return (
     <svg className="pg-spark" viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={label}>
       <title>{label}</title>
       <path d={mid.d} className="pg-spark__mid" />
       {pts.length > 1 && <path d={d} className="pg-spark__line" />}
       {pts.map((p) => (
-        <circle key={p.i} cx={p.x} cy={p.y} r={p === last ? 4 : 2.5} className={p === last ? 'pg-spark__last' : 'pg-spark__dot'} />
+        <circle key={p.i} cx={p.x} cy={p.y} r={p === last ? 4 : 2.5} className={p === last ? `pg-spark__last pg-spark__last--${lastBand}` : 'pg-spark__dot'} />
       ))}
     </svg>
   );

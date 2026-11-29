@@ -176,3 +176,8 @@
 @media (max-width: 380px) {
   .aw-tab [lang="ta"] { font-size: 0.78rem; }
 }
+
+/* The therapist badge stays one short line so it never covers the picture or the Tamil
+   letter of a sound tile; the English gloss is in the tile's accessible name instead. */
+.aw-badge { white-space: nowrap; text-overflow: ellipsis; }
+.aw-badge .gloss { display: none; }

@@ -290,3 +290,8 @@
     padding: 10px;
   }
 }
+
+/* Latest dot takes the score band colour (75+ green, 50-74 amber, under 50 terracotta). */
+.pg-spark__last--good { fill: var(--leaf, #2e7d4f); }
+.pg-spark__last--mid { fill: var(--turmeric, #d99a1e); }
+.pg-spark__last--low { fill: var(--terracotta); }
