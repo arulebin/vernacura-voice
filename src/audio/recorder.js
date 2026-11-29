@@ -346,15 +346,17 @@ export class Mic {
   /**
    * Free recording (parent note, therapist reply) until stop(), maxMs, or endSilenceMs of quiet
    * after some speech. If nobody speaks at all it gives up after max(endSilenceMs, 8 s).
-   * Pass endSilenceMs: 0 (or Infinity) to end only on stop()/maxMs. Returns 16 kHz PCM.
+   * Pass endSilenceMs: 0 (or Infinity) to end only on stop()/maxMs. minMs: quiet never ends
+   * the recording before this much time (a parent pausing to think is not done). Returns 16 kHz PCM.
    */
-  recordFree({ maxMs = 60000, endSilenceMs = 3000, onLevel } = {}) {
+  recordFree({ maxMs = 60000, endSilenceMs = 3000, minMs = 0, onLevel } = {}) {
     const threshold = this._threshold();
     const level = this._levelReporter(onLevel);
     const maxFrames = Math.ceil(maxMs / FRAME_MS);
     const autoEnd = Number.isFinite(endSilenceMs) && endSilenceMs > 0;
     const silenceFrames = autoEnd ? Math.ceil(endSilenceMs / FRAME_MS) : Infinity;
-    const noSpeechFrames = autoEnd ? Math.ceil(Math.max(endSilenceMs, 8000) / FRAME_MS) : Infinity;
+    const noSpeechFrames = autoEnd ? Math.ceil(Math.max(endSilenceMs, 8000, minMs) / FRAME_MS) : Infinity;
+    const minFrames = Math.ceil(Math.max(0, minMs) / FRAME_MS);
     const rate = this.sampleRate;
     const captured = this._ring.slice();
     return this._startJob((finish) => {
@@ -377,7 +379,7 @@ export class Mic {
           if (loudRun >= ONSET_FRAMES) heard = true;
           quiet = loud ? 0 : quiet + 1;
           if (frames >= maxFrames) return done();
-          if (heard ? quiet >= silenceFrames : frames >= noSpeechFrames) done();
+          if (frames >= minFrames && (heard ? quiet >= silenceFrames : frames >= noSpeechFrames)) done();
         },
         end: done,
       };

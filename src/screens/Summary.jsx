@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { weeklyGoal, markSessionSent } from '../store/db.js';
 import { postSession } from '../api.js';
 import { encodeWav, toBase64 } from '../audio/wav.js';
+import { playPcm, stopPlayback } from '../audio/player.js';
 import { say } from '../voice/speak.js';
 import { listenForCommand, dictate, speechSupported } from '../voice/commands.js';
 import * as voiceCommands from '../voice/commands.js';
@@ -16,6 +17,12 @@ import { wordById } from '../data/words.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const wavB64 = (pcm) => toBase64(encodeWav(pcm, 16000));
+// The note never ends on a pause before this: a parent stopping to think is not done.
+const NOTE_MIN_MS = 8000;
+const clock = (ms) => {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
 
 function stopDictationIfPossible() {
   try {
@@ -41,6 +48,40 @@ export default function Summary({ session, family, settings, mic, ensureMic, onH
   const alive = useRef(true);
   const started = useRef(false);
   const busy = useRef(false); // one note flow at a time (auto-start vs. a tap)
+  const noteBox = useRef(null);
+  const [recStart, setRecStart] = useState(0);
+  const [now, setNow] = useState(0);
+  const [playingNote, setPlayingNote] = useState(false);
+
+  // Recording: bring the note into view and run the timer.
+  useEffect(() => {
+    if (step !== 'recording' && step !== 'asking') return undefined;
+    try {
+      noteBox.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    } catch {
+      /* old browsers */
+    }
+    if (step !== 'recording') return undefined;
+    setNow(Date.now());
+    const id = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(id);
+  }, [step]);
+
+  const playNote = async () => {
+    if (playingNote) {
+      stopPlayback();
+      return;
+    }
+    if (!noteRef.current?.length) return;
+    stopListeningIfPossible(); // the spoken yes/no would hear the playback; the buttons stay
+    setPlayingNote(true);
+    try {
+      await playPcm(noteRef.current);
+    } catch {
+      /* ignore */
+    }
+    if (alive.current) setPlayingNote(false);
+  };
 
   useEffect(() => {
     weeklyGoal().then(setGoal).catch(() => {});
@@ -124,13 +165,14 @@ export default function Summary({ session, family, settings, mic, ensureMic, onH
     micRef.current = m;
     await speak('how_today');
     if (!alive.current) return;
+    setRecStart(Date.now());
     setStep('recording');
     setPartial('');
     let latest = '';
     const dictation = speechSupported()
       ? dictate({ maxMs: 60000, onPartial: (t) => setPartial((latest = t || '')) }).catch(() => '') // app language
       : Promise.resolve('');
-    const pcm = await m.recordFree({ maxMs: 60000, endSilenceMs: 3000, onLevel });
+    const pcm = await m.recordFree({ maxMs: 60000, endSilenceMs: 3000, minMs: NOTE_MIN_MS, onLevel });
     stopDictationIfPossible();
     const text = await Promise.race([dictation, sleep(2000).then(() => latest)]);
     if (!alive.current) return;
@@ -226,7 +268,7 @@ export default function Summary({ session, family, settings, mic, ensureMic, onH
         {settings.showNumbers ? <T k="scoresGuide" showEnglish={en} /> : <TX k="starsGuide" showEnglish={en} />}
       </p>
 
-      <section className="note">
+      <section className={`note${step === 'recording' ? ' is-recording' : ''}`} ref={noteBox}>
         <h2>
           <T k="voiceNote" showEnglish={en} />
         </h2>
@@ -234,6 +276,10 @@ export default function Summary({ session, family, settings, mic, ensureMic, onH
         {(step === 'recording' || step === 'asking') && <LevelMeter meterRef={meterRef} />}
         {step === 'recording' && (
           <>
+            <p className="rec-state" role="status">
+              <span className="rec-dot" aria-hidden="true" />
+              <TX k="recordingNow" showEnglish={en} vars={{ t: clock(now - recStart) }} />
+            </p>
             <p className="transcript live" lang={lang}>
               {partial || '…'}
             </p>
@@ -256,6 +302,12 @@ export default function Summary({ session, family, settings, mic, ensureMic, onH
               disabled={step === 'sending' || step === 'sent'}
             />
           </label>
+        )}
+        {['review', 'failed', 'skipped'].includes(step) && noteRef.current?.length > 0 && (
+          <button className="btn btn-quiet btn-play-note" onClick={playNote}>
+            <span aria-hidden="true">{playingNote ? '■' : '▶'}</span>{' '}
+            <TX k={playingNote ? 'stopNote' : 'playNote'} showEnglish={en} />
+          </button>
         )}
         {step === 'review' && (
           <div className="row yes-no">
@@ -301,7 +353,7 @@ export default function Summary({ session, family, settings, mic, ensureMic, onH
         )}
       </section>
 
-      <button className="btn btn-primary btn-wide" onClick={onHome}>
+      <button className="btn btn-secondary btn-wide btn-summary-done" onClick={onHome}>
         <T k="done" showEnglish={en} />
       </button>
     </main>

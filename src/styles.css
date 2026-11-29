@@ -1762,3 +1762,63 @@ small .gloss,
 .score-3 .score-band {
   color: var(--leaf);
 }
+
+/* ---------- summary: the voice note ---------- */
+
+.note {
+  scroll-margin: 16px;
+}
+
+.note.is-recording {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 4px rgba(179, 38, 30, 0.12);
+}
+
+.rec-state {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 800;
+  font-size: 1.15rem;
+  color: var(--danger);
+  font-variant-numeric: tabular-nums;
+}
+
+.rec-dot {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--danger);
+  animation: rec-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes rec-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.btn-play-note {
+  align-self: flex-start;
+}
+
+/* "Yes, send" is the one big action; "Don't send" stays smaller and quieter. */
+.note .yes-no .btn-yes {
+  flex: 2;
+}
+
+.note .yes-no .btn-no {
+  flex: 1;
+  font-size: 1rem;
+  min-height: 56px;
+  border-color: var(--line);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rec-dot,
+  .undo-timer {
+    animation: none;
+  }
+}
