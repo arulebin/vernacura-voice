@@ -13,6 +13,8 @@ function micMessage(err) {
   return `Could not record: ${(err && err.message) || 'unknown error'}.`;
 }
 
+const maxSeconds = Math.round(REPLY_MAX_MS / 1000);
+
 export default function ReplyRecorder({ sessionId, pin, onAuthFail, onSent }) {
   // idle | opening | recording | preview | sending | sent
   const [phase, setPhase] = useState('idle');
@@ -172,12 +174,30 @@ export default function ReplyRecorder({ sessionId, pin, onAuthFail, onSent }) {
         </>
       ) : null}
 
-      {phase === 'opening' ? <p className="th-muted">Starting the microphone…</p> : null}
+      {phase === 'opening' ? (
+        <p className="th-muted" role="status">
+          Starting the microphone…
+        </p>
+      ) : null}
 
       {phase === 'recording' ? (
-        <div className="th-rec" aria-live="polite">
+        <div className="th-rec">
           <div className="th-rec__status">
-            <span className="th-rec__dot" aria-hidden="true" /> Recording… {seconds}s / 60s
+            <span className="th-rec__dot" aria-hidden="true" /> <span role="status">Recording…</span>{' '}
+            <span aria-hidden="true">
+              {seconds}s / {maxSeconds}s
+            </span>
+          </div>
+          <div
+            className="th-rec__time"
+            role="progressbar"
+            aria-label="Recording time"
+            aria-valuemin={0}
+            aria-valuemax={maxSeconds}
+            aria-valuenow={Math.min(seconds, maxSeconds)}
+            aria-valuetext={`${seconds} of ${maxSeconds} seconds`}
+          >
+            <div className="th-rec__timefill" style={{ width: `${Math.min(100, (100 * seconds) / maxSeconds)}%` }} />
           </div>
           <div className="th-meter" aria-hidden="true">
             <div ref={meterRef} className="th-meter__fill" />

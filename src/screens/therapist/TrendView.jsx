@@ -11,6 +11,7 @@ import {
   isMatchedExtra,
   isOverride,
   isSampleResult,
+  plural,
   resultFor,
   SAMPLE_LABEL,
   wordInfo,
@@ -203,6 +204,53 @@ function WordTrend({ w, sessions, flagsAt, width, onOpen }) {
   const xAt = (i) => (n <= 1 ? W / 2 : pad + ((W - 2 * pad) * i) / (n - 1)); // same spacing as sparklinePath
   const overrideAt = sessions.map((_, i) => i).filter((i) => flagsAt(i).override);
   const matchedCount = points.filter((p) => p.matched).length;
+  const dayOf = (i) => fmtDay(sessions[i] && sessions[i].t);
+  const openOnKey = (e, id) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      onOpen(id);
+    }
+  };
+  // One mark per session: a dot (or a diamond when the best matched an approved attempt), and a
+  // ring on the top line where the parent marked a try correct. Each mark is a labelled button
+  // that opens its session; a ring beside a dot is folded into the dot's label.
+  const pointAt = new Map(points.map((p) => [p.i, p]));
+  const marks = [];
+  for (const i of overrideAt) {
+    const sp = sessions[i];
+    const alone = !pointAt.has(i);
+    marks.push({
+      key: `o${i}`,
+      sessionId: alone && sp ? sp.id : null,
+      label: `${dayOf(i)}: parent marked correct${alone ? ', no scored try' : ''}`,
+      shape: <circle cx={xAt(i)} cy={y(100)} r={4} className="th-chart__override th-trend__ring" />,
+      decorative: !alone,
+    });
+  }
+  for (const p of points) {
+    const sp = sessions[p.i];
+    const flags = [
+      p.override ? 'parent marked correct' : '',
+      p.matched ? 'matched an earlier approved attempt' : '',
+      p.sample ? 'sample voice (synthetic)' : '',
+    ].filter(Boolean);
+    const fill = p.sample ? '#ffffff' : BAND_COLOUR[bandOf(p.v)];
+    const stroke = p.sample ? BAND_COLOUR[bandOf(p.v)] : undefined;
+    const cls = `th-trend__dot${p.matched ? ' th-trend__dot--matched' : ''}${p.sample ? ' th-trend__dot--sample' : ''}`;
+    marks.push({
+      key: `p${p.i}`,
+      sessionId: sp ? sp.id : null,
+      label: `${dayOf(p.i)}: best ${Math.round(p.v)}${flags.length ? `, ${flags.join(', ')}` : ''}. Open the session`,
+      shape: p.matched ? (
+        <path d={diamond(p.x, p.y, p.i === lastI ? 6.5 : 5.5)} fill={fill} stroke={stroke} className={cls} />
+      ) : (
+        <circle cx={p.x} cy={p.y} r={p.i === lastI ? 5 : 4} fill={fill} stroke={stroke} className={cls} />
+      ),
+    });
+  }
+  const groupNote = points.length
+    ? `${plural(points.length, 'scored session')}; each one is a button that opens the session.`
+    : 'No scored session.';
 
   return (
     <li className="th-trend__row">
@@ -235,11 +283,16 @@ function WordTrend({ w, sessions, flagsAt, width, onOpen }) {
             className={`th-chip th-chip--${bandOf(latest)}${allSample ? ' th-chip--sample' : ''}`}
             title="Latest best score"
           >
+            <span className="th-sr">Latest best score </span>
             {latest == null ? '—' : Math.round(latest)}
           </span>
           {delta != null ? (
             <span className={`th-trend__delta${delta > 0 ? ' is-up' : delta < 0 ? ' is-down' : ''}`}>
-              {delta > 0 ? `▲ ${delta}` : delta < 0 ? `▼ ${-delta}` : '= 0'} since first
+              <span aria-hidden="true">{delta > 0 ? `▲ ${delta}` : delta < 0 ? `▼ ${-delta}` : '= 0'}</span>
+              <span className="th-sr">
+                {delta > 0 ? `up ${plural(delta, 'point')}` : delta < 0 ? `down ${plural(-delta, 'point')}` : 'no change'}
+              </span>{' '}
+              since first
             </span>
           ) : null}
           <span className="th-trend__count">
@@ -252,57 +305,45 @@ function WordTrend({ w, sessions, flagsAt, width, onOpen }) {
           width={W}
           height={H}
           viewBox={`0 0 ${W} ${H}`}
-          role="img"
-          aria-label={`${info.label}, best score per session. ${desc}`}
+          role="group"
+          aria-label={`${info.label}, best score per session, oldest first. ${groupNote}`}
         >
           <title>{`${info.label}, best score per session. ${desc}`}</title>
-          <line x1={0} x2={W} y1={y(75)} y2={y(75)} className="th-chart__threshold" />
-          <line x1={0} x2={W} y1={y(50)} y2={y(50)} className="th-chart__threshold" />
-          <text x={W} y={y(75) - 2} textAnchor="end" className="th-chart__tick">
-            75
-          </text>
-          <text x={W} y={y(50) - 2} textAnchor="end" className="th-chart__tick">
-            50
-          </text>
-          {used.length > 1 ? <path d={line} className={`th-trend__line${allSample ? ' th-trend__line--sample' : ''}`} /> : null}
-          {overrideAt.map((i) => (
-            <circle key={`o${i}`} cx={xAt(i)} cy={y(100)} r={4} className="th-chart__override th-trend__ring">
-              <title>{`${fmtDay(sessions[i] && sessions[i].t)}: parent marked correct`}</title>
-            </circle>
+          <g aria-hidden="true">
+            <line x1={0} x2={W} y1={y(75)} y2={y(75)} className="th-chart__threshold" />
+            <line x1={0} x2={W} y1={y(50)} y2={y(50)} className="th-chart__threshold" />
+            <text x={W} y={y(75) - 2} textAnchor="end" className="th-chart__tick">
+              75
+            </text>
+            <text x={W} y={y(50) - 2} textAnchor="end" className="th-chart__tick">
+              50
+            </text>
+            {used.length > 1 ? (
+              <path d={line} className={`th-trend__line${allSample ? ' th-trend__line--sample' : ''}`} />
+            ) : null}
+          </g>
+          {marks
+            .filter((m) => m.decorative)
+            .map((m) => (
+              <g key={m.key} aria-hidden="true">
+                <title>{m.label}</title>
+                {m.shape}
+              </g>
+            ))}
+          {marks.filter((m) => !m.decorative).map((m) => (
+            <g
+              key={m.key}
+              className="th-trend__mark"
+              role={m.sessionId ? 'button' : 'img'}
+              tabIndex={m.sessionId ? 0 : undefined}
+              aria-label={m.label}
+              onClick={m.sessionId ? () => onOpen(m.sessionId) : undefined}
+              onKeyDown={m.sessionId ? (e) => openOnKey(e, m.sessionId) : undefined}
+            >
+              <title>{m.label}</title>
+              {m.shape}
+            </g>
           ))}
-          {points.map((p) => {
-            const sp = sessions[p.i];
-            if (p.matched) {
-              return (
-                <path
-                  key={p.i}
-                  d={diamond(p.x, p.y, p.i === lastI ? 6.5 : 5.5)}
-                  fill={p.sample ? '#ffffff' : BAND_COLOUR[bandOf(p.v)]}
-                  stroke={p.sample ? BAND_COLOUR[bandOf(p.v)] : undefined}
-                  className={`th-trend__dot th-trend__dot--matched${p.sample ? ' th-trend__dot--sample' : ''}`}
-                  onClick={sp ? () => onOpen(sp.id) : undefined}
-                >
-                  <title>
-                    {`${fmtDay(sp && sp.t)}: ${Math.round(p.v)}, matched an earlier approved attempt${p.sample ? ', sample voice (synthetic)' : ''} (click to open the session)`}
-                  </title>
-                </path>
-              );
-            }
-            return (
-              <circle
-                key={p.i}
-                cx={p.x}
-                cy={p.y}
-                r={p.i === lastI ? 5 : 4}
-                fill={p.sample ? '#ffffff' : BAND_COLOUR[bandOf(p.v)]}
-                stroke={p.sample ? BAND_COLOUR[bandOf(p.v)] : undefined}
-                className={`th-trend__dot${p.sample ? ' th-trend__dot--sample' : ''}`}
-                onClick={sp ? () => onOpen(sp.id) : undefined}
-              >
-                <title>{`${fmtDay(sp && sp.t)}: ${Math.round(p.v)}${p.sample ? ', sample voice (synthetic)' : ''} (click to open the session)`}</title>
-              </circle>
-            );
-          })}
         </svg>
       </div>
     </li>

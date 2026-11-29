@@ -98,8 +98,9 @@ export function SessionRow({ session, onOpen }) {
             className={`th-score th-score--${bandOf(avg)}${sample === 'all' ? ' th-score--sample' : ''}`}
             title="Average best score"
           >
+            <span className="th-sr">Average best score </span>
             {avg == null ? '—' : avg}
-            <small>avg</small>
+            <small aria-hidden="true">avg</small>
           </span>
           <span className="th-badges">
             {session.hasNote ? <span className="th-badge th-badge--note">Note</span> : null}

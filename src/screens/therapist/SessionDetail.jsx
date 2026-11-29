@@ -78,8 +78,9 @@ export default function SessionDetail({ session, pin, onClose, onAllFamilies, on
           className={`th-score th-score--lg th-score--${bandOf(avg)}${sample === 'all' ? ' th-score--sample' : ''}`}
           title="Average best score"
         >
+          <span className="th-sr">Average best score </span>
           {avg == null ? '—' : avg}
-          <small>avg best</small>
+          <small aria-hidden="true">avg best</small>
         </div>
       </div>
 

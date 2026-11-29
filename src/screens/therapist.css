@@ -1133,6 +1133,36 @@
   margin-bottom: 14px;
 }
 
+/* trend marks are buttons: a visible focus ring for keyboard use */
+.th-trend__mark {
+  cursor: pointer;
+  outline: none;
+}
+.th-trend__mark[role='img'] {
+  cursor: default;
+}
+.th-trend__mark:focus-visible .th-trend__dot,
+.th-trend__mark:focus-visible .th-trend__ring {
+  stroke: var(--th-accent);
+  stroke-width: 3;
+  opacity: 1;
+}
+.th-trend__mark:hover .th-trend__dot {
+  stroke: var(--th-ink);
+}
+.th-rec__time {
+  width: 100%;
+  max-width: 320px;
+  height: 4px;
+  border-radius: 999px;
+  background: #f1eee9;
+  overflow: hidden;
+}
+.th-rec__timefill {
+  height: 100%;
+  background: var(--th-low);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .th-rec__dot {
     animation: none;
