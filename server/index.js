@@ -165,6 +165,8 @@ export function createApp({
   const store = createStore(dataDir);
   const app = express();
   app.disable('x-powered-by');
+  // Behind a reverse proxy or tunnel, set TRUST_PROXY (e.g. 1) so rate limits see the real client address.
+  if (process.env.TRUST_PROXY) app.set('trust proxy', /^\d+$/.test(process.env.TRUST_PROXY) ? Number(process.env.TRUST_PROXY) : process.env.TRUST_PROXY);
   app.set('store', store);
 
   app.use((req, res, next) => {

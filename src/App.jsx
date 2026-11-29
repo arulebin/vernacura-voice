@@ -29,7 +29,8 @@ function loadSettings() {
 const usesMic = (route) => route === 'practice' || route === 'summary' || route === 'words' || route.startsWith('add:');
 
 export function newFamilyCode() {
-  return String(Math.floor(Math.random() * 1e6)).padStart(6, '0');
+  const n = crypto.getRandomValues(new Uint32Array(1))[0] % 1e6;
+  return String(n).padStart(6, '0');
 }
 
 function loadFamily() {
