@@ -5,16 +5,16 @@ Vernacura voice is a single-page React app with a small Node/Express server. Eve
 ```
  Parent's phone / laptop (Chrome)                              Server (Docker, port 3000)
  ┌─────────────────────────────────────────────────────┐       ┌──────────────────────────┐
- │ Screens (React)                                      │       │ server/index.js (Express)│
- │  Home · AddWord · Practice · Summary · Settings      │       │  serves dist/ (SPA)      │
- │  Therapist (PIN)                                     │       │  /api/* routes           │
+ │ Screens (React), in DesktopShell at ≥ 1024 px        │       │ server/index.js (Express)│
+ │  Onboarding · Home · AddWord · Practice · Summary    │       │  serves dist/ (SPA)      │
+ │  Progress · Settings · Therapist (PIN)               │       │  /api/* routes           │
  │        │                                             │       │        │                 │
  │ session/runner.js  (practice state machine)          │ HTTP  │ server/store.js          │
  │   │        │            │             │              │◄─────►│  JSON + WAV files        │
  │ audio/     audio/       voice/        store/db.js    │  JSON │  in DATA_DIR             │
- │ recorder   score.js     speak.js      (IndexedDB)    │       └──────────────────────────┘
- │ player     mfcc, dtw    commands.js                  │
- │ wav        dsp                │                      │
+ │ recorder   score.js     speak.js      (IndexedDB)    │       │  sessions/, families/    │
+ │ player     mfcc, dtw    commands.js   data/sample.js │       └──────────────────────────┘
+ │ wav        dsp                │       (localStorage) │
  │                               ▼                      │
  │                   Web Speech API (browser vendor's   │
  │                   speech service: commands + notes)  │
@@ -27,31 +27,58 @@ Vernacura voice is a single-page React app with a small Node/Express server. Eve
 |---|---|---|
 | A. Scoring engine | `src/audio/dsp.js`, `mfcc.js`, `dtw.js`, `score.js`, `scripts/calibrate.mjs`, `scripts/gen_tts.py` | Resampling, silence trimming, RMS level, median pitch; MFCC features; DTW distance; distance to score; feedback band. Pure JS, runs in the browser and in Node tests. |
 | B. Audio I/O and voice | `src/audio/wav.js`, `recorder.js`, `player.js`, `src/voice/speak.js`, `commands.js`, `src/data/phrases.js`, `scripts/make-audio.mjs`, `public/audio/*.mp3` | Microphone with echo cancellation, noise suppression and auto gain all off; utterance detection; playback at a rate with pitch preserved; beep; Tamil prompts from MP3 with a `speechSynthesis` fallback; command matching; dictation. |
-| C. Server | `server/index.js`, `server/store.js` | Express on Node 22. Serves `dist/` with SPA fallback, JSON body limit 25 MB, stores sessions, notes, clips and replies as files in `DATA_DIR`. |
-| D. Parent UI | `index.html`, `src/main.jsx`, `src/App.jsx`, `src/styles.css`, `src/store/db.js`, `src/api.js`, `src/screens/{Home,AddWord,Practice,Summary,Settings}.jsx`, `src/session/runner.js` | App shell (routes by state, no router library), IndexedDB, the practice state machine, weekly goal and stickers. |
-| E. Therapist UI | `src/screens/Therapist.jsx`, `src/screens/therapist.css` | PIN entry, sessions grouped by family, per-word inline SVG bar chart, note and clip players, transcript, record and send a voice reply. |
-| F. Docs | `README.md`, `docs/*` | This file, the demo script and the pitch deck. |
+| C. Server | `server/index.js`, `server/store.js` | Express on Node 22. Serves `dist/` with SPA fallback, JSON body limit 25 MB, stores sessions, notes, clips and replies as files in `DATA_DIR`, and each family's therapist word list in `DATA_DIR/families/<family>.json`. Per-IP rate limits on uploads, parent lookups and wrong PINs. |
+| D. Parent UI | `index.html`, `src/main.jsx`, `src/App.jsx`, `src/styles.css`, `src/store/db.js`, `src/api.js`, `src/screens/{Home,AddWord,Practice,Summary,Settings}.jsx`, `src/screens/addword.css`, `src/session/runner.js`, `src/data/ui-text.js`, `src/data/ui-text-content.js` | App shell (routes by state, no router library), IndexedDB, the practice state machine, weekly goal and stickers. The word grid has three tabs with level chips and puts the therapist's suggested items first, with a badge. |
+| E. Therapist UI | `src/screens/Therapist.jsx`, `src/screens/therapist.css` | PIN entry, sessions grouped by family, per-word inline SVG bar chart, note and clip players, transcript, record and send a voice reply. Per family: a Trend view (sessions per week over 8 weeks, each word's best score session by session, the latest note) and a Word list picker (up to 80 items, saved with the PIN). |
+| F. Docs | `README.md`, `docs/*` | This file, the demo script, the pitch deck and the screenshots in `docs/img/`. |
+| G. First run and sample family | `src/screens/Onboarding.jsx`, `src/data/sample.js`, `src/data/phrases.js` (`welcome`, `ask_name`, `consent`, `consent_thanks`), `public/sample/*.wav`, `public/sample/NOTICE.md`, `scripts/make-sample.mjs` | Spoken setup: welcome, the child's name (dictation or typing, optional age), the parent's consent (spoken "சரி" or a tap on ✓), then record own words or load the sample family. The same component runs alone as the consent step (route `consent`). `sample.js` keeps the child, consent and sample state in `localStorage` and loads or removes the sample words. |
+| H. Content | `src/data/words.js` | 92 practice items: 16 sounds (`glyph` is the Tamil letter shown on the tile), 65 picture words, 11 little sentences, each with `category` and `level` (1 early, 2 harder). Helpers: `wordsBy(category, level)`, `categoryOf(w)`, `suggestedFirst(words, ids)`. |
+| I. Progress | `src/screens/Progress.jsx`, `src/screens/progress.css`, `src/screens/progress-lib.js`, `src/data/ui-text-progress.js` | Parent progress screen: 5-week practice calendar and one card per word with a sparkline, latest best, session count and unsure count. `progress-lib.js` is pure (no browser APIs) and also computes the therapist's family trend (`familyTrend`, `sessionsPerWeek`, `latestNote`, `sparklinePath`). |
+| J. Desktop layout | `src/screens/DesktopPanel.jsx`, `src/desktop.css` | At 1024 px and wider the app sits in a phone frame on the right and an explanatory panel on the left (three steps, a tip for the current screen, "Try a sample family" or "Start practice"). Below 1024 px the wrappers are `display: contents` and the panel is hidden. |
 
-The app shell routes by a state string: `home | words | add:<wordId> | practice | summary | settings | therapist`.
+The app shell routes by a state string: `onboarding | consent | home | words | add:<wordId> | practice | summary | progress | settings | therapist`.
+
+- The first visit opens `onboarding` until `vernacura.onboarded` is set (finished or skipped).
+- Recording routes (`words`, `add:*`, `practice`) need a consent record. Without one, `go()` opens `consent` and continues to the requested route once the parent agrees. Settings can also open `consent` directly; it then returns to Settings.
+- The microphone is open only on `words`, `add:*`, `practice` and `summary`; leaving them releases it.
 
 ## Data on the device
 
-- Family code: random 6 digits in `localStorage` key `vernacura.family`.
-- Settings: `localStorage` key `vernacura.settings`, `{ pitchCheck: true, showEnglish: true }`.
+`localStorage` keys:
+
+| Key | Value | Written by |
+|---|---|---|
+| `vernacura.family` | random 6-digit family code | `App.jsx` |
+| `vernacura.settings` | `{ pitchCheck: true, showEnglish: true }` | `App.jsx` (Settings) |
+| `vernacura.onboarded` | `'1'` once the first-run setup was finished or skipped | `sample.js` `markOnboarded` |
+| `vernacura.child` | `{ name, ageYears? }`; the name is cleaned of fillers ("அவன் பேரு ..."), at most 3 words and 30 characters | `sample.js` `saveChild` |
+| `vernacura.consent` | `{ at: ISO time, method: 'voice' or 'tap', version: 1 }`; ignored if the version does not match the current consent text | `sample.js` `saveConsent`, removed by `withdrawConsent` |
+| `vernacura.sample` | `'1'` while the sample recordings are loaded | `sample.js` `loadSampleFamily` |
+| `vernacura.sampleLens` | `{ wordId: samples in take 1 }`, so a word the parent re-records counts as their own and is never removed as a sample | `sample.js` `loadSampleFamily` |
+
+The therapist's PIN is kept in `sessionStorage` (`vernacura.pin`) for the open tab only. The child's name and the consent record never leave the device.
+
 - IndexedDB database `vernacura`, version 1:
   - `words`: `{ id, label, refs: [{ wav: ArrayBuffer }], createdAt }`
   - `attempts`: `{ auto id, sessionId, wordId, try, score, override, ts }`
   - `sessions`: `{ id, startedAt, endedAt, results, sent }`
+  - `attempts` rows may also carry `uncertain: true` (score within 8 points of 50).
+  - `words` refs carry `extra: true` for an attempt the parent marked correct (at most 3 kept per word).
 - Weekly goal: distinct days this week (Monday to Sunday) with at least one scored attempt; the goal is 5. Stickers count sessions, never correct answers.
+- IndexedDB helpers in `src/store/db.js`: `getWords`, `saveWord`, `renameWord`, `addRef`, `deleteWord`, `addAttempts`, `prevBest`, `saveSession`, `markSessionSent`, `listSessions`, `weeklyGoal`, `stickers`, `clearAll`, and the read-only progress queries `allAttempts()` (oldest first), `practiceDays(since)` (a Set of local `YYYY-MM-DD` keys), `progressByWord()` (each word's best per session, most recently practised first) and `wordLabels()` (id to the family's label, without decoding audio).
 
 ## Data flow
 
+0. **First run.** `Onboarding.jsx` plays `welcome`, asks `ask_name` and dictates the name (`dictate()`, or typing) → `saveChild`. It plays `consent`, then `listenForCommand(['yes','no'], { ms: 7000 })` or the ✓/✗ buttons → `saveConsent('voice' | 'tap')`. "Try a sample family" → `loadSampleFamily()` fetches `public/sample/<id>-1.wav` and `-2.wav` for அம்மா, அப்பா, பால், பூ, மீன் and saves them with `saveWord`, all or nothing.
 1. **Add a word.** `recorder.js` records two takes after a beep → `encodeWav` → stored as `refs` in IndexedDB `words`. `speak('ask_ok')` asks "சரியா இருக்கா?"; `listenForCommand(['yes','no'])` decides save or re-record.
 2. **Practice.** `runner.js` loads the word's refs → `prepareReference` (trim, MFCC, duration, pitch). For each turn: `Mic.measureNoise` → play the reference → `Mic.recordUtterance` → `scoreAttempt` → `band` → `say(<feedback id>)` → `listenForCommand([...], { ms: 4000 })`. Each attempt is written to `attempts`.
 3. **Summary.** Per-word tries and best scores are shown to the parent. `dictate()` transcribes the spoken note; the note itself is recorded with `Mic.recordFree`.
 4. **Send.** On yes, `api.js` POSTs `/api/sessions` with the results, transcript, note WAV and best-attempt clips (base64). The session is marked `sent`.
 5. **Therapist.** `Therapist.jsx` GETs `/api/sessions` with header `x-therapist-pin`, plays notes and clips from the WAV endpoints, records a reply with `Mic.recordFree` and POSTs it.
 6. **Reply.** The parent's Home screen checks `/api/replies?family=CODE`, shows the banner, plays `/api/replies/:sessionId.wav` and marks it heard.
+7. **Progress.** `Progress.jsx` reads `progressByWord()`, `practiceDays()` and `wordLabels()` from IndexedDB, and `getWordList(family)` to put suggested words first. Nothing is uploaded.
+8. **Word list.** The therapist's Word list picker GETs `/api/families/:family/words` and PUTs the ticked ids with the PIN. The parent's word grid and Progress screen GET the same list with the family code; offline they keep the plain order.
+9. **Trend.** The Trend view uses the session list the therapist screen already loaded (`GET /api/sessions`) and computes the charts with `familyTrend()` and `sessionsPerWeek()`; it needs no extra endpoint.
 
 ## API endpoints
 
@@ -69,9 +96,12 @@ POST /api/sessions/:id/reply      (PIN) body { wav: base64 } → { ok:true }
 GET  /api/replies?family=CODE           → [{ sessionId, createdAt, heard }]   (unheard first)
 GET  /api/replies/:sessionId.wav?family=CODE → audio/wav  (family must match)
 POST /api/replies/:sessionId/heard?family=CODE → { ok:true }
+GET  /api/families/:family/words        → { words:[wordId], updatedAt }   ({ words:[], updatedAt:null } if never set)
+PUT  /api/families/:family/words  (PIN) body { words:[wordId] }  (at most 80, each [a-z0-9_-]{1,40}, duplicates dropped)
+                                         → { words, updatedAt }
 ```
 
-Errors: 401 `{ error: 'pin' }` on a bad PIN, 400 on bad input, 404 when missing.
+Errors: 401 `{ error: 'pin' }` on a bad PIN, 400 on bad input, 404 when missing, 429 with `Retry-After` when one IP sends too many uploads, parent lookups or wrong PINs.
 
 ## Scoring engine
 
@@ -79,9 +109,10 @@ Errors: 401 `{ error: 'pin' }` on a bad PIN, 400 on bad input, 404 when missing.
 attempt (16 kHz) ─► trimSilence ─► duration check ─► MFCC c1–c8 at 6 vocal-tract warps (CMVN) ─► DTW vs each ref ─► min distance ─► score 0–100
                                      │
                                      ├─ < 0.15 s                → too_short
-                                     └─ > 3 × reference length  → too_long
+                                     └─ > 3 × max(0.5 s, longest reference) → too_long
 ```
 
+- Length check: the reference length counts as at least 0.5 s, so a parent's quick syllable (மா) does not make a child's stretched one "too long".
 - MFCC: pre-emphasis 0.97, 25 ms Hamming frames every 10 ms, 512-point FFT, 26 mel bands from 100 to 5,000 Hz, cepstra c1–c8 (c0 dropped), per-utterance mean and variance normalisation.
 - Vocal-tract-length warping: the attempt's filterbank is also computed with frequencies scaled by 1.1–1.5 (one FFT pass, six filterbanks), and the lowest DTW distance over warps and references counts. Scoring a 1.5 s clip against 2 references takes about 14 ms, and about 27 ms with a 19-word cohort (`timingMs` in `docs/calibration-summary.json`).
 - DTW: Euclidean frame distance, Sakoe-Chiba band, distance = total cost ÷ path steps.
