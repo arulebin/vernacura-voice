@@ -65,14 +65,16 @@ All scoring runs in the browser, in plain JavaScript written for this project (`
 
 1. Both recordings are resampled to 16 kHz and trimmed of leading and trailing silence.
 2. Each is turned into MFCC features: 25 ms frames every 10 ms, 26 mel bands from 100 to 5,000 Hz, cepstral coefficients c1 to c8 (c0, loudness, is dropped), then mean and variance normalised per recording. A quiet child and a loud parent are compared on the shape of the sound.
-   A child's shorter vocal tract puts every resonance higher than an adult's, so the attempt is also analysed with its frequency axis compressed by 1.1, 1.2, 1.3, 1.4 and 1.5 (vocal-tract-length warping) and the closest match counts. On the calibration set this raised the gap between same-word and different-word distances from 0.71 to 0.92.
+   A child's shorter vocal tract puts every resonance higher than an adult's, so the attempt is also analysed with its frequency axis compressed by 1.1, 1.2, 1.3, 1.4 and 1.5 (vocal-tract-length warping) and the closest match counts. On the calibration set this raised the separation between same-word and different-word distances (ROC AUC) from 0.71 to 0.92. Those child voices were made by the same uniform frequency scaling that the warp undoes, so the gain on real children will be smaller.
 3. Dynamic time warping lines the two sequences up frame by frame, so a child who says the word more slowly is not penalised for speed. The distance is the path cost divided by the number of path steps.
 4. The distance maps linearly to a score from 0 to 100 using two calibrated constants (`SCORING` in `src/audio/score.js`, tuned by `scripts/calibrate.mjs`). The attempt is compared with every reference for the word and the best match counts.
-5. When the parent says "கரெக்ட்" (correct), the attempt is stored as score 100 with an `override` flag, it is excluded from the word's best score, and it becomes an extra reference for that word.
+5. **Compared with the parent's other words.** With at least 8 other words recorded, the score is relative: how much closer the attempt is to the target word than to the three nearest of the parent's other words. A child's voice, the microphone and the room push all distances up together, and this margin cancels them out (held-out ROC AUC 0.92 → 0.95).
+6. **Unsure scores.** A score within 8 points of 50 is marked uncertain. The child hears encouragement instead of a corrective cue, and the attempt is flagged. A match that is almost exactly the parent's own take (same voice size, very small distance) is treated as the parent talking, like the pitch check.
+7. When the parent says "கரெக்ட்" (correct), the attempt is stored as score 100 with an `override` flag, it is excluded from the word's best score, and it becomes an extra reference for that word.
 
 No speech-to-text runs on the child. Kanyakumari pronunciation is the target because the target is the parent's own voice.
 
-**Measured accuracy (synthetic voices, not children).** `scripts/calibrate.mjs` generates the 20 starter words with Microsoft's two Tamil neural voice models (ta-IN Pallavi and Valluvar, used as the parent) and 14 other voices speaking Tamil (the ta-LK/MY/SG voices, which turn out to reuse the two ta-IN models, and 8 multilingual voices that speak Tamil with an accent), raises the "child" voices' pitch and formants by 35%, and scores every pair. With two parent references, the same word from a different speaker scores 50+ in 73% of attempts and 75+ in 48%. A different word scores 50+ in 12% and 75+ in 4% (7.5% and 1.4% when the speaker also differs). The most confusable starter pairs are ஆப்பிள்/பாட்டி, மாடு/பாட்டி and அப்பா/பாப்பா. Near-copy pairs (a ta-LK/MY/SG voice against its own ta-IN model) are excluded from these figures. The numbers are from one run of `node scripts/calibrate.mjs`; its output is committed as `docs/calibration-summary.json`. Real children will score lower; that check needs a speech therapist and real recordings, which is the first step of the pilot.
+**Calibration on synthetic speech (not children).** `scripts/calibrate.mjs` grades the scorer on synthetic Tamil text-to-speech. The parent is Microsoft's two ta-IN neural voices, two takes per word. The child is 14 other voices with pitch and formants raised 35%: six ta-LK/MY/SG voices that reuse the ta-IN models, and eight multilingual voices that speak Tamil with an accent. Constants are fitted on half the child voices and half the 20 starter words and tested on the other halves; pairs where a voice reuses the parent's own TTS model are excluded. When at least 8 other words are recorded, the attempt is also compared with them (see step 5). With the parent's other 19 words recorded, the same word scores 50+ in 78% of held-out attempts (73% when compared with the target word alone; 45% to 88% depending on the voice). A word the parent has not recorded scores 50+ in 8%, and 3% if it has been recorded. Near-miss forms a child might say (கார்→டார், பால்→பா, வலி/வழி and others) score 50+ in 51%, so the scorer cannot reliably catch near-misses yet. Full output is in `docs/calibration-summary.json`. Real children will score differently; that needs real recordings and a speech therapist, which is the first step of the pilot.
 
 ## Voice commands
 
@@ -126,7 +128,7 @@ npm install
 npm test
 ```
 
-Unit tests (82) use Node's built-in test runner. They cover the scoring engine, command matching and WAV encoding, the practice state machine with fake audio, and the server API.
+Unit tests (116) use Node's built-in test runner. They cover the scoring engine, command matching and WAV encoding, the practice state machine with fake audio, and the server API.
 
 End-to-end test (14 checks, about 2 minutes, needs Chrome or Edge installed):
 

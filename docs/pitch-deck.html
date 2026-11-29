@@ -496,8 +496,8 @@
   <h2>What we have measured, who pays, and what we need</h2>
   <div class="grid2" style="gap:28px;grid-template-columns:1.3fr 1fr">
     <div class="rows roomy">
-      <p>We have tested the scorer only on synthetic Tamil text-to-speech, and never on children. The calibration script generates the 20 starter words with Microsoft's two Tamil neural voices (ta-IN Pallavi and Valluvar) as the parent and 14 other voices speaking Tamil as the "child", with pitch and formants raised by 35%. With two parent references, the same word from a different speaker scores 50+ in 73% of attempts and 75+ in 48%. A different word scores 50+ in 12% and 75+ in 4% (7.5% and 1.4% when the speaker also differs). Real children will score lower.</p>
-      <p>The code has at least 84 unit tests and a 14-check end-to-end test that drives real Chrome by voice with a fake microphone. It runs locally and in Docker.</p>
+      <p>We have tested the scorer only on synthetic Tamil text-to-speech, and never on children. The calibration script generates the 20 starter words with Microsoft's two Tamil neural voices (ta-IN Pallavi and Valluvar) as the parent and 14 other voices speaking Tamil as the "child", with pitch and formants raised by 35%. Constants are fitted on half the voices and words and tested on the other half. With the parent's other words recorded, the same word scores 50+ in 78% of held-out attempts. A word the parent has not recorded scores 50+ in 8%, and 3% if it has been recorded. Near-misses a child might say, such as kaar to taar or paal to paa, still score 50+ in 51%, so the scorer cannot reliably catch them yet. Real children will score differently.</p>
+      <p>The code has 116 unit tests and a 14-check end-to-end test that drives real Chrome by voice with a fake microphone. It runs locally and in Docker.</p>
       <p>There are no real users yet, and no clinician has used it yet.</p>
     </div>
     <div class="rows roomy g">
