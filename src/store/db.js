@@ -1,5 +1,5 @@
 // IndexedDB store for the parent app (SPEC.md D). Database `vernacura` v1:
-//   words    { id, label, refs:[{ wav: ArrayBuffer }], createdAt }
+//   words    { id, label, refs:[{ wav: ArrayBuffer, extra? }], createdAt }
 //   attempts { id (auto), sessionId, wordId, try, score, override, ts }
 //   sessions { id, startedAt, endedAt, results, sent }
 // Recordings are stored as 16-bit WAV and come back out as Float32Array PCM.
@@ -8,6 +8,7 @@ import { encodeWav, decodeWav } from '../audio/wav.js';
 
 const DB_NAME = 'vernacura';
 const DB_VERSION = 1;
+const MAX_EXTRA_REFS = 3; // override references kept per word (newest), on top of the parent's own
 let dbPromise = null;
 
 function openDb() {
@@ -80,7 +81,7 @@ export async function saveWord(id, label, refsPcm) {
   const s = await store('words', 'readwrite');
   const existing = await done(s.get(id));
   const s2 = await store('words', 'readwrite');
-  const refs = refsPcm ? refsPcm.map((pcm) => ({ wav: toWavBuffer(pcm) })) : existing?.refs || [];
+  const refs = refsPcm ? refsPcm.map((pcm) => ({ wav: toWavBuffer(pcm), extra: false })) : existing?.refs || [];
   await done(s2.put({ id, label, refs, createdAt: existing?.createdAt ?? Date.now() }));
 }
 
@@ -93,17 +94,37 @@ export async function renameWord(id, label) {
   await done(s2.put({ ...existing, label }));
 }
 
-/** Adds one more reference (an attempt the parent marked correct). */
+// The parent's own recordings come first; overrides are flagged `extra` (older rows
+// have no flag, so anything after the first two counts as extra).
+const isExtra = (ref, i) => ref.extra === true || (ref.extra === undefined && i >= 2);
+
+/**
+ * Adds one more reference (an attempt the parent marked correct). Keeps at most
+ * MAX_EXTRA_REFS of these per word, the newest, so a few lucky overrides can't
+ * outweigh the parent's own recordings.
+ */
 export async function addRef(id, pcm) {
   const s = await store('words', 'readwrite');
   const existing = await done(s.get(id));
   if (!existing) return;
+  const all = [...(existing.refs || []), { wav: toWavBuffer(pcm), extra: true }];
+  const own = all.filter((r, i) => !isExtra(r, i));
+  const extras = all.filter((r, i) => isExtra(r, i)).slice(-MAX_EXTRA_REFS);
   const s2 = await store('words', 'readwrite');
-  await done(s2.put({ ...existing, refs: [...(existing.refs || []), { wav: toWavBuffer(pcm) }] }));
+  await done(s2.put({ ...existing, refs: [...own, ...extras] }));
 }
 
+/** Deletes a word's recordings and its attempts, so a re-recorded word starts with no previous best. */
 export async function deleteWord(id) {
-  await done((await store('words', 'readwrite')).delete(id));
+  const db = await openDb();
+  const tx = db.transaction(['words', 'attempts'], 'readwrite');
+  tx.objectStore('words').delete(id);
+  const attempts = tx.objectStore('attempts');
+  const keys = attempts.index('wordId').getAllKeys(id);
+  keys.onsuccess = () => {
+    for (const key of keys.result || []) attempts.delete(key);
+  };
+  await txDone(tx);
 }
 
 /** attempts: [{ sessionId, wordId, try, score, override, ts }] */
