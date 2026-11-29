@@ -12,16 +12,27 @@ Team: Ebin A, Akash Roshan S, Jeswin A H
 
 **Live demo:** https://vernacura-voice.onrender.com (open it in Chrome and allow the microphone; the therapist PIN for the live site is shared with the judges in the submission).
 
+## For reviewers (no Tamil needed)
+
+1. Switch the app to English: choose **English** on the first setup step, or tap **தமிழ் | EN** on the home screen or in Settings. The app then speaks English, shows English first, and listens for English commands (next, again, correct, stop, yes, no).
+2. Try the sample family: tap "Try it with a sample family", then Start practice, and say "amma", "appa" or "paal" back when a picture comes up. A sample session is 3 words. The parent voice check is off for sample words, so your own adult voice is scored.
+3. Or record any word in your own language as the parent (for example "apple", typed as your own word on the record screen), then say it back as the child.
+
+The scoring compares sounds, not words, so it works in any language. The therapist PIN is 1234 locally (the live site's PIN is in the submission). Chrome is recommended.
+
+![English mode on a laptop: the language switch, the tip for reviewers, and the home screen with the sample family](docs/img/20-english-mode.png)
+
 ## What it does
 
 A speech therapist gives a family words to practise at home. Most families in India see a therapist once a week or once a month, and in between nobody tells them whether the child is getting closer. Vernacura turns that practice into a short daily session that the parent runs by speaking Tamil, with both hands free to hold the child.
 
-**First visit.** A short setup, spoken in Tamil, runs once. "Skip" is on every step.
+**First visit.** A short setup, spoken in Tamil (or English), runs once. "Skip" is on every step.
 
-1. **Welcome.** The app says in Tamil what it does: practise at home in the parent's own voice, the phone checks the child's try, and the therapist hears the parent's notes.
-2. **The child's name.** The app asks "குழந்தையோட பேர் என்ன? சொல்லுங்க." (what is your child's name? say it). In Chrome the parent can say the name; it can also be typed. The age (2 to 7+) is optional. Home then greets the child by name.
-3. **Consent before any recording.** The app reads out what it records and that nothing goes to the therapist until the parent says yes, then asks "சரியா?" (is that okay?). The parent says "சரி" or taps ✓. The consent is stored on the device with the time and how it was given (voice or tap), and Settings shows it and can withdraw it. Until the parent agrees, the recording screens (add a word, practice) open this step first. India's Digital Personal Data Protection Act 2023 requires verifiable parental consent before a child's data is processed; this step is how the app records it.
-4. **Record or try.** The parent chooses to record their own words, or **"Try it with a sample family"**: five words (அம்மா, அப்பா, பால், பூ, மீன்) recorded in a synthetic sample voice, so a session can run straight away. These words are labelled "மாதிரி குரல்" (sample voice) on the home screen. Recording a word in the parent's own voice replaces its sample, and Settings can remove all of them.
+1. **Language.** Two big buttons, தமிழ் and English. English mode speaks English prompts, shows English first with the Tamil underneath, and listens in English; it is there for people who do not speak Tamil. **Home** and **Settings** have the same switch.
+2. **Welcome.** The app says in Tamil what it does: practise at home in the parent's own voice, the phone checks the child's try, and the therapist hears the parent's notes.
+3. **The child's name.** The app asks "குழந்தையோட பேர் என்ன? சொல்லுங்க." (what is your child's name? say it). In Chrome the parent can say the name; it can also be typed. The age (2 to 7+) is optional. Home then greets the child by name.
+4. **Consent before any recording.** The app reads out what it records and that nothing goes to the therapist until the parent says yes, then asks "சரியா?" (is that okay?). The parent says "சரி" or taps ✓. The consent is stored on the device with the time and how it was given (voice or tap), and Settings shows it and can withdraw it. Until the parent agrees, the recording screens (add a word, practice) open this step first. India's Digital Personal Data Protection Act 2023 requires verifiable parental consent before a child's data is processed; this step is how the app records it.
+5. **Record or try.** The parent chooses to record their own words, or **"Try it with a sample family"**: five words (அம்மா, அப்பா, பால், பூ, மீன்) recorded in a synthetic sample voice, so a session can run straight away. These words are labelled "மாதிரி குரல்" (sample voice) on the home screen. Recording a word in the parent's own voice replaces its sample, and Settings can remove all of them.
 
 The voice flow, step by step:
 
@@ -46,7 +57,7 @@ Hard cases are handled by rule, without asking the child to retry:
 
 - **Silence** (no voice in 6 s): the word is replayed once, without using a try. A second silence moves on with "பரவாயில்ல, அடுத்தது பாக்கலாம்" (that's okay, let's see the next one).
 - **Odd sounds** (shorter than 0.15 s, or more than 3 times the reference length, such as crying or babble): the word is skipped with "பரவாயில்ல". After two in one session, the session ends warmly. The reference length counts as at least 0.5 s, so a parent's quick syllable such as மா does not make a child's stretched one "too long".
-- **Parent talking over the child**: if the attempt's pitch is close to the parent's, it is not scored. The app says "குட்டி சொல்லட்டும்" (let the little one speak) and listens again. This check can be switched off in Settings.
+- **Parent talking over the child**: if the attempt's pitch is close to the parent's, it is not scored. The app says "குட்டி சொல்லட்டும்" (let the little one speak) and listens again. This check can be switched off in Settings. It is always off for the sample family's words, whose reference is a synthetic voice, not the parent's.
 
 **What there is to practise.** 92 items in three tabs, each with level chips (all, early sounds, harder sounds). A therapist should approve or replace the list (`src/data/words.js`).
 
@@ -127,7 +138,7 @@ No speech-to-text runs on the child. Kanyakumari pronunciation is the target bec
 
 ## Voice commands
 
-Commands are accepted only in the 4-second window after feedback, and only when the whole utterance is 3 words or fewer. Tamil speech recognition returns English words in Tamil script, so both forms are listed. The full word lists are in `LEXICON` in `src/voice/commands.js`.
+Commands are accepted only in the 4-second window after feedback, and only when the whole utterance is 3 words or fewer. Tamil speech recognition returns English words in Tamil script, so both forms are listed. In English mode the recogniser listens in English (`en-IN`) and the English words apply (also "yeah", "nope", "repeat", "one more time"). The full word lists are in `LEXICON` in `src/voice/commands.js`.
 
 | Command | Tamil | English | What it does |
 |---|---|---|---|
@@ -161,17 +172,17 @@ server/            Express API + static hosting of the built app
 src/
   audio/           dsp.js, mfcc.js, dtw.js, score.js (scoring engine)
                    wav.js, recorder.js, player.js (browser audio I/O)
-  voice/           speak.js (Tamil lines), commands.js (spoken commands)
+  voice/           speak.js (spoken lines, Tamil or English), commands.js (spoken commands)
   data/            words.js (92 sounds, words and little sentences, levels), phrases.js (spoken lines),
                    sample.js (sample family, child's name, consent record),
-                   ui-text*.js (Tamil and English screen text)
+                   ui-text*.js (Tamil and English screen text), lang.js (app language)
   session/         runner.js (practice state machine, UI-agnostic)
   store/           db.js (IndexedDB, progress queries)
   screens/         Onboarding (first-run setup + consent), Home, AddWord (tabs, levels, therapist badges),
                    Practice, Summary, Progress + progress-lib.js (calendar, sparklines, trends),
                    Settings, Therapist (sessions, Trend, Word list), DesktopPanel (laptop layout)
   App.jsx, main.jsx, api.js, styles.css, desktop.css
-public/audio/      pre-recorded Tamil voice prompts (MP3)
+public/audio/      pre-recorded Tamil voice prompts (MP3); en/ holds the English ones
 public/sample/     sample family recordings (synthetic voice, see NOTICE.md)
 scripts/           calibrate.mjs (scoring constants), gen_tts.py + make-audio.mjs (voice prompts),
                    make-sample.mjs (sample family recordings)
@@ -186,7 +197,7 @@ npm install
 npm test
 ```
 
-Unit tests (163) use Node's built-in test runner. They cover the scoring engine, command matching and WAV encoding, the practice state machine with fake audio, the server API (including the family word-list endpoints), the practice content and levels, the sample family, child's name and consent record, and the progress and trend calculations.
+Unit tests (180) use Node's built-in test runner. They cover the scoring engine, command matching and WAV encoding, the practice state machine with fake audio, the server API (including the family word-list endpoints), the practice content and levels, the sample family, child's name and consent record, and the progress and trend calculations, and the app language (which text is large, which prompts play, which language is heard).
 
 End-to-end test (14 checks, about 2 minutes, needs Chrome or Edge installed):
 
@@ -206,7 +217,7 @@ npm run dev    # Vite dev server on http://localhost:5173, forwards /api to port
 
 Run both in separate terminals and open http://localhost:5173. To build the app the way Docker does, run `npm run build` and then `npm start`; the server serves `dist/` on port 3000.
 
-To regenerate the Tamil voice prompts (optional; the MP3s are committed): install `edge-tts` with `pip install edge-tts`, then run `node scripts/make-audio.mjs`.
+To regenerate the voice prompts (optional; the MP3s are committed): install `edge-tts` with `pip install edge-tts`, then run `node scripts/make-audio.mjs` for Tamil and `node scripts/make-audio.mjs --lang en` for English (`public/audio/en/`).
 
 ## Limitations
 
@@ -217,11 +228,11 @@ To regenerate the Tamil voice prompts (optional; the MP3s are committed): instal
 - **Therapist access is a shared PIN.** There are no therapist accounts and no linking of families to a specific therapist.
 - **Consent is recorded on the device only.** The server does not hold a copy, and clearing site data removes it. A pilot also needs a written consent form and an ethics review with the partner clinic.
 - **One device per family.** Words and history live in that browser's IndexedDB. Clearing site data removes them.
-- **Tamil only** for now, with an English text toggle.
+- **Tamil and English** prompts only. The scoring itself works in any language, because it compares the child's try with the parent's own recording.
 
 ## Credits
 
-- Tamil voice prompts (`public/audio/`), the sample family's recordings (`public/sample/`) and the end-to-end test audio (`e2e/fixtures/`) were generated with Microsoft Edge neural text-to-speech through the open-source [edge-tts](https://github.com/rany2/edge-tts) tool. They are not covered by the MIT licence; see `public/audio/NOTICE.md` and `public/sample/NOTICE.md`. We plan to replace the prompts with recordings by a Tamil-speaking team member.
+- Tamil and English voice prompts (`public/audio/`, `public/audio/en/`), the sample family's recordings (`public/sample/`) and the end-to-end test audio (`e2e/fixtures/`) were generated with Microsoft Edge neural text-to-speech through the open-source [edge-tts](https://github.com/rany2/edge-tts) tool. They are not covered by the MIT licence; see `public/audio/NOTICE.md` and `public/sample/NOTICE.md`. We plan to replace the prompts with recordings by a Tamil-speaking team member.
 - Built with React, Vite, Express and Node.js.
 - Statistics in the pitch deck: Indian Speech and Hearing Association (2015 estimate, via Mohan, Anjum and Rao 2017), Rehabilitation Council of India (2022, via Ramkumar et al.), Sidhu, Malhi and Jerath (2013), and Census of India 2011.
 
