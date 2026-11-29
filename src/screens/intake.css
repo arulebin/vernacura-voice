@@ -1,0 +1,348 @@
+/* The first-run setup's intake screening (Intake.jsx) and onboarding layout fixes
+   (Onboarding.jsx). Colours and fonts come from the :root tokens in styles.css. */
+
+/* ---------- onboarding: primary buttons stay in view ---------- */
+
+/* The main button of each step sticks to the bottom of the screen (or of the desktop
+   phone frame) when the step is taller than the screen, so it never needs a scroll. */
+.ob .ob-next,
+.ob .ob-actions,
+.ob .ob-yes-no {
+  position: sticky;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 2;
+}
+
+.ob .ob-next {
+  box-shadow:
+    0 3px 0 var(--terracotta-2),
+    0 0 0 6px var(--paper);
+}
+
+.ob .ob-yes-no {
+  padding: 8px 0 4px;
+  background: linear-gradient(to bottom, transparent, var(--paper) 10px);
+}
+
+.ob-actions {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  background: linear-gradient(to bottom, transparent, var(--paper) 14px);
+}
+
+/* Inside the desktop phone frame the screen fills the frame, not the window: with
+   100dvh the step was taller than the frame and its button sat below the fold. */
+@media (min-width: 1024px) {
+  .dk-app .ob {
+    min-height: var(--dk-inner-h);
+  }
+}
+
+/* A phone at 390 × 844, or the frame on a 1440 × 900 laptop: tighter hero and gaps. */
+@media (max-height: 900px) {
+  .ob .ob-body {
+    gap: 12px;
+  }
+  .ob .ob-hero {
+    font-size: 3.2rem;
+  }
+  .ob .ob-points li {
+    padding: 10px 14px;
+  }
+  .ob .ob-age {
+    min-height: 48px;
+  }
+}
+
+@media (max-height: 900px) {
+  /* The last step: the suggestion and both choices before any picture. */
+  .ob-choose .ob-hero {
+    display: none;
+  }
+  .ob-choose .ob-choice {
+    min-height: 0;
+    padding: 12px 14px;
+  }
+  .ob-choose .ob-choice-icon {
+    font-size: 2rem;
+  }
+}
+
+@media (max-height: 700px) {
+  .ob .ob-hero {
+    display: none;
+  }
+}
+
+.ob-mic-row {
+  flex-wrap: wrap;
+}
+
+.ob-mic-why {
+  margin: 0;
+  flex: 1 1 12rem;
+  min-width: 0;
+  color: var(--ink-2);
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.ob-mic-why small {
+  display: block;
+}
+
+.ob-suggest {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--paper-2);
+  border: 2px solid var(--line);
+  font-weight: 700;
+  text-align: center;
+}
+
+.ob-suggest small {
+  display: block;
+  font-weight: 500;
+}
+
+/* ---------- intake ---------- */
+
+.in {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+}
+
+.in-body {
+  gap: 12px;
+}
+
+.in-note {
+  margin: 0;
+  text-align: center;
+}
+
+.in-again {
+  align-self: center;
+}
+
+.in-skip {
+  min-height: 48px;
+}
+
+.in-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.in-progress-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.in-count {
+  margin: 0;
+  font-weight: 700;
+  color: var(--ink-2);
+}
+
+.in-count small {
+  margin-left: 6px;
+}
+
+.in-bar {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--star-off);
+  overflow: hidden;
+}
+
+.in-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--leaf);
+  transition: width 0.25s ease;
+}
+
+.screen .in-again-icon {
+  flex: none;
+  width: 52px;
+  min-height: 52px;
+  padding: 0;
+  font-size: 1.4rem;
+}
+
+.screen h1.in-q {
+  font-size: clamp(1.1rem, 4.4vw, 1.3rem);
+  line-height: 1.4;
+}
+
+.in-q-main {
+  display: block;
+}
+
+.in-q-sub {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+.in-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.screen .in-option {
+  min-height: 52px;
+  padding: 8px 14px;
+  border-radius: 16px;
+  border: 2px solid var(--ink);
+  background: var(--card);
+  text-align: left;
+  font-weight: 700;
+  font-size: 1.05rem;
+  line-height: 1.3;
+  box-shadow: 0 2px 0 var(--line);
+}
+
+.in-option .ui {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.in-option .gloss {
+  font-weight: 500;
+  font-size: 0.85rem;
+  color: var(--ink-2);
+}
+
+.in-option.is-on {
+  background: var(--turmeric);
+  border-color: var(--turmeric);
+  color: var(--turmeric-ink);
+}
+
+.in-option:active {
+  transform: translateY(2px);
+}
+
+.in-options.is-many {
+  gap: 6px;
+}
+
+.in-options.is-many .in-option {
+  min-height: 48px;
+  padding-block: 6px;
+}
+
+.in-prompt {
+  margin: 0;
+  text-align: center;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.in-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.screen .in-foot .btn {
+  min-height: 48px;
+  padding: 6px 12px;
+  font-size: 0.95rem;
+}
+
+.in-foot .ob-back {
+  flex: none;
+  white-space: nowrap;
+}
+
+.screen .in-skip-q {
+  margin-left: auto;
+  min-height: 48px;
+}
+
+.in-result-title.is-doctor {
+  color: var(--danger);
+}
+
+.in-advice {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.in-advice li {
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  border: 2px solid var(--line);
+  background: var(--card);
+  font-weight: 600;
+}
+
+.in-advice.is-doctor li:first-child {
+  border-color: var(--danger);
+}
+
+.in-advice .ui {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.in-also {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 0.9rem;
+  color: var(--ink-2);
+}
+
+.in-start {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--paper-2);
+  font-weight: 800;
+  font-size: 1.1rem;
+  text-align: center;
+}
+
+.in-start small {
+  display: block;
+  font-weight: 500;
+}
+
+@media (max-height: 900px) {
+  .in .in-hero {
+    font-size: 2.6rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .in-bar span {
+    transition: none;
+  }
+  .in-option:active {
+    transform: none;
+  }
+}

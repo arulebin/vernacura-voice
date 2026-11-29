@@ -4,9 +4,12 @@
 //   2 the child's name: asked aloud, heard by dictation (Chrome), or typed
 //   3 consent: read aloud; the parent says "சரி" or taps ✓ (India's DPDP Act asks for a
 //     parent's verifiable consent before a child's data is processed)
-//   4 start: record our own words, or try the sample family
+//   4 intake: a short spoken screening about the child (Intake.jsx, src/data/intake.js),
+//     which may say "see a doctor first" or "get a hearing test" and suggests a start
+//   5 start: record our own words, or try the sample family, with the suggested start
 // Skip is always on screen. mode="consent" shows only step 3; App opens it when a
 // recording screen is asked for without consent, and continues there on a yes.
+// The step reached is kept in sessionStorage, so a reload comes back to it.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { say } from '../voice/speak.js';
@@ -15,9 +18,45 @@ import { dictate, stopDictation, listenForCommand, stopListening, speechSupporte
 import { PHRASES } from '../data/phrases.js';
 import { T, t, label, Pair, useLang } from '../data/ui-text.js';
 import { cleanName, saveChild, saveConsent } from '../data/sample.js';
+import { getIntake, intakeSummary } from '../data/intake.js';
+import Intake, { clearIntakeDraft } from './Intake.jsx';
+import './intake.css';
 
-const FULL_STEPS = ['lang', 'welcome', 'name', 'consent', 'choose'];
+const FULL_STEPS = ['lang', 'welcome', 'name', 'consent', 'intake', 'choose'];
 const AGES = [2, 3, 4, 5, 6, 7];
+const STEP_KEY = 'vernacura.onboardingStep';
+
+// Setup-only lines not in ui-text.js.
+const OB_TEXT = {
+  noDictation: {
+    ta: 'பேர டைப் பண்ணுங்க: குரல்ல சொல்ல Chrome-ம் இன்டர்நெட்டும் வேணும்.', // check
+    en: 'Type the name: voice input needs Chrome online.',
+  },
+};
+
+function readStep(steps) {
+  try {
+    const s = globalThis.sessionStorage?.getItem(STEP_KEY);
+    return steps.includes(s) ? s : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeStep(step) {
+  try {
+    if (step) globalThis.sessionStorage?.setItem(STEP_KEY, step);
+    else globalThis.sessionStorage?.removeItem(STEP_KEY);
+  } catch {
+    /* storage blocked: a reload starts the setup again */
+  }
+}
+
+/** Voice input for the name: the Web Speech recogniser (Chrome) needs to be online. */
+function dictationAvailable() {
+  const online = typeof navigator === 'undefined' || navigator.onLine !== false;
+  return speechSupported() && online;
+}
 
 function useAlive() {
   const alive = useRef(true);
@@ -163,7 +202,7 @@ function NameStep({ en, initial, onNext }) {
   const [speaking, setSpeaking] = useState(false);
   const alive = useAlive();
   const typed = useRef(false); // once the parent types, dictation stops overwriting
-  const canDictate = speechSupported();
+  const canDictate = dictationAvailable();
 
   const listen = useCallback(async () => {
     if (!canDictate || !alive.current) return;
@@ -236,19 +275,28 @@ function NameStep({ en, initial, onNext }) {
           <T k="obNameHint" showEnglish={en} />
         </small>
       </label>
-      {canDictate && (
-        <div className="row">
-          <button
-            type="button"
-            className={`btn btn-secondary ob-mic${listening ? ' is-listening' : ''}`}
-            onClick={listening ? stopDictation : ask}
-            disabled={speaking}
-            aria-pressed={listening}
-          >
-            <span aria-hidden="true">🎙️</span> <T k={listening ? 'obListening' : 'obSayName'} showEnglish={en} />
-          </button>
-        </div>
-      )}
+      <div className="row ob-mic-row">
+        <button
+          type="button"
+          className={`btn btn-secondary ob-mic${listening ? ' is-listening' : ''}`}
+          onClick={listening ? stopDictation : ask}
+          disabled={speaking || !canDictate}
+          aria-pressed={listening}
+          aria-describedby={canDictate ? undefined : 'ob-no-dictation'}
+        >
+          <span aria-hidden="true">🎙️</span> <T k={listening ? 'obListening' : 'obSayName'} showEnglish={en} />
+        </button>
+        {!canDictate && (
+          <Pair
+            as="p"
+            id="ob-no-dictation"
+            className="ob-mic-why"
+            ta={OB_TEXT.noDictation.ta}
+            en={OB_TEXT.noDictation.en}
+            showEnglish={en}
+          />
+        )}
+      </div>
       <fieldset className="ob-ages">
         <legend>
           <T k="obAge" showEnglish={en} />
@@ -279,6 +327,7 @@ function ConsentStep({ en, mode, onAgree, onSkipForNow }) {
   const [phase, setPhase] = useState('speaking'); // speaking | listening | waiting | thanks | declined
   const alive = useAlive();
   const decided = useRef(false);
+  const keepThanks = useRef(false); // the thank-you line plays on into the next step
 
   const decide = useCallback(
     async (answer, method) => {
@@ -290,11 +339,17 @@ function ConsentStep({ en, mode, onAgree, onSkipForNow }) {
         return;
       }
       saveConsent(method);
+      if (mode !== 'consent') {
+        // Full setup: go straight on; the next step waits for the thank-you to finish.
+        keepThanks.current = true;
+        onAgree(method, say('consent_thanks'));
+        return;
+      }
       setPhase('thanks');
       await say('consent_thanks');
       if (alive.current) onAgree(method);
     },
-    [alive, onAgree],
+    [alive, mode, onAgree],
   );
 
   const ask = useCallback(async () => {
@@ -314,7 +369,16 @@ function ConsentStep({ en, mode, onAgree, onSkipForNow }) {
     ask();
     return () => {
       decided.current = true;
-      stopVoice();
+      if (!keepThanks.current) {
+        stopVoice();
+        return;
+      }
+      try {
+        stopDictation();
+        stopListening();
+      } catch {
+        /* ignore */
+      }
     };
   }, [ask]);
 
@@ -389,6 +453,7 @@ function ConsentStep({ en, mode, onAgree, onSkipForNow }) {
 function ChooseStep({ en, onOwn, onSample }) {
   const lang = useLang();
   const [state, setState] = useState('idle'); // idle | loading | failed
+  const [summary] = useState(() => intakeSummary(getIntake()));
   const alive = useAlive();
   const sample = async () => {
     if (state === 'loading') return;
@@ -407,6 +472,7 @@ function ChooseStep({ en, onOwn, onSample }) {
       <h1 className="ob-title">
         <T k="obChooseTitle" showEnglish={en} />
       </h1>
+      {summary && <Pair as="p" className="ob-suggest" ta={summary.ta} en={summary.en} showEnglish={en} />}
       <button type="button" className="ob-choice ob-choice-own" onClick={onOwn}>
         <span className="ob-choice-icon" aria-hidden="true">
           🎙️
@@ -463,15 +529,27 @@ export default function Onboarding({
   onCancel,
 }) {
   const steps = mode === 'consent' ? ['consent'] : FULL_STEPS;
-  const [step, setStep] = useState(steps[0]);
+  const full = mode !== 'consent';
+  const [step, setStep] = useState(() => (full && readStep(steps)) || steps[0]);
   const en = settings.showEnglish;
   const index = steps.indexOf(step);
   const nextStep = () => setStep(steps[Math.min(index + 1, steps.length - 1)]);
+  const thanks = useRef(null); // the consent thank-you, still playing as the next step opens
+
+  useEffect(() => {
+    if (full) writeStep(step);
+  }, [full, step]);
+
+  const finish = (next) => {
+    writeStep(null);
+    clearIntakeDraft();
+    onFinish(next);
+  };
 
   const skip = () => {
     stopVoice();
     if (mode === 'consent') onCancel();
-    else onFinish('home');
+    else finish('home');
   };
 
   let body;
@@ -504,10 +582,13 @@ export default function Onboarding({
       <ConsentStep
         en={en}
         mode={mode}
-        onAgree={() => {
+        onAgree={(method, thanksLine) => {
           onProfile();
           if (mode === 'consent') onConsented();
-          else nextStep();
+          else {
+            thanks.current = thanksLine || null;
+            nextStep();
+          }
         }}
         onSkipForNow={() => {
           if (mode === 'consent') onCancel();
@@ -515,14 +596,25 @@ export default function Onboarding({
         }}
       />
     );
+  } else if (step === 'intake') {
+    body = (
+      <Intake
+        en={en}
+        ageYears={child?.ageYears}
+        after={thanks.current}
+        onDone={nextStep}
+        onSkip={nextStep}
+        onBack={() => setStep(steps[index - 1])}
+      />
+    );
   } else {
     body = (
       <ChooseStep
         en={en}
-        onOwn={() => onFinish('words')}
+        onOwn={() => finish('words')}
         onSample={async () => {
           await onLoadSample();
-          onFinish('home');
+          finish('home');
         }}
       />
     );
@@ -547,10 +639,14 @@ export default function Onboarding({
           <T k={mode === 'consent' ? 'obSkipForNow' : 'obSkip'} showEnglish={en} />
         </button>
       </header>
-      <section className="ob-body" key={step}>
-        {body}
-      </section>
-      {index > 0 && step !== 'choose' && mode !== 'consent' && (
+      {step === 'intake' ? (
+        body
+      ) : (
+        <section className="ob-body" key={step}>
+          {body}
+        </section>
+      )}
+      {index > 0 && step !== 'choose' && step !== 'intake' && mode !== 'consent' && (
         <button type="button" className="btn btn-quiet ob-back" onClick={() => setStep(steps[index - 1])}>
           <T k="obBack" showEnglish={en} />
         </button>
