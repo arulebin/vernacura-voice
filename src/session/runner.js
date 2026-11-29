@@ -1,0 +1,382 @@
+// The practice session state machine: plain async JS, no React, no browser APIs.
+// Every side effect (speaking, playing, recording, scoring, listening) comes in
+// through `deps`, so the whole flow runs under node:test with mocks.
+// The rules implemented here are SPEC.md "Rules for feedback".
+
+import { band as scoreBand } from '../audio/score.js';
+
+export const RULES = {
+  wordsPerSession: 5,
+  maxTries: 3, // scored tries per word
+  hardMaxTries: 5, // "again" can add tries, but never beyond this
+  micDelayMs: 300, // mic opens this long after the model finishes
+  noiseDb: -35, // above this the room is too loud
+  noiseMeasureMs: 1000,
+  noiseRecheckMs: 5000,
+  noiseRechecks: 3,
+  commandMs: 4000,
+  commandMaxWords: 3,
+  maxOverlapsPerWord: 3, // parent keeps talking over the child: move on kindly
+  oddSoundsToEnd: 2,
+};
+
+export const SESSION_COMMANDS = ['next', 'again', 'correct', 'pause'];
+
+const ABORT = Symbol('aborted');
+
+const hasRefs = (w) => Array.isArray(w.refs) && w.refs.length > 0;
+
+function median(values) {
+  const v = values.filter((x) => x > 0).sort((a, b) => a - b);
+  if (!v.length) return 0;
+  const mid = Math.floor(v.length / 2);
+  return v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2;
+}
+
+/**
+ * Picks the session's words. First and last come from the easiest level (start
+ * and end on something the child can do); the ones in between are those with
+ * the lowest best score from earlier sessions. Never-practised words come before
+ * practised ones of the same level. Fewer recorded words than `n` → use them all.
+ * @param words word objects with `refs` (only recorded words are eligible)
+ * @param bests Map wordId → previous best score or null
+ */
+export function selectWords(words, bests, n = RULES.wordsPerSession) {
+  const pool = words.filter(hasRefs).map((w, i) => ({
+    w,
+    i,
+    level: w.level ?? 1,
+    best: bests.get(w.id) ?? null,
+  }));
+  if (pool.length === 0) return [];
+  const practised = (p) => (p.best == null ? 0 : 1);
+  const easiest = [...pool].sort(
+    (a, b) => a.level - b.level || practised(a) - practised(b) || a.i - b.i,
+  );
+  const first = easiest[0];
+  const last = pool.length > 1 ? easiest[1] : null;
+  const middle = pool
+    .filter((p) => p !== first && p !== last)
+    .sort((a, b) => (a.best ?? -1) - (b.best ?? -1) || a.level - b.level || a.i - b.i)
+    .slice(0, Math.max(0, n - 2));
+  return [first, ...middle, ...(last ? [last] : [])].map((p) => p.w);
+}
+
+/**
+ * Runs one practice session.
+ * @param words recorded words: { id, label, emoji, level, refs:[prepareReference()], parentPitch? }
+ * @param deps { say, playRef, beep, measureNoise, record, score, listenForCommand, looksLikeParent,
+ *               prevBest, sleep, takeCommand?, prepareRef? }
+ * @param settings { pitchCheck, skipIntro? }
+ * @param preselected true = use `words` as given (resume after a pause), skip selection
+ */
+export async function runSession({
+  words,
+  deps,
+  settings = {},
+  signal,
+  onState = () => {},
+  preselected = false,
+}) {
+  const d = deps;
+  const out = {
+    status: 'done',
+    results: [],
+    attempts: [],
+    newRefs: {},
+    bestClips: {},
+    selected: [],
+  };
+
+  let state = {
+    phase: 'intro',
+    word: null,
+    tryNo: 0,
+    stars: 0,
+    band: null,
+    phraseId: null,
+    level: null,
+    score: null,
+    listening: false,
+    index: 0,
+    total: 0,
+  };
+  const emit = (patch) => {
+    state = { ...state, ...patch };
+    try {
+      onState({ ...state });
+    } catch {
+      /* a UI error must not stop the session */
+    }
+  };
+  const check = () => {
+    if (signal?.aborted) throw ABORT;
+  };
+  const step = async (p) => {
+    const v = await p;
+    check();
+    return v;
+  };
+  const say = async (id, patch = {}) => {
+    emit({ ...patch, phraseId: id });
+    await step(d.say(id));
+  };
+  const sleep = (ms) => step(d.sleep ? d.sleep(ms) : new Promise((r) => setTimeout(r, ms)));
+  const takeCommand = () => (d.takeCommand ? d.takeCommand() : null);
+
+  let oddSounds = 0;
+  let bests = new Map();
+
+  // 1 s noise check; while loud, say `noisy` and recheck every 5 s up to 3 times.
+  async function noiseGate() {
+    if (!d.measureNoise) return 'ok';
+    emit({ phase: 'noise' });
+    let db = await step(d.measureNoise(RULES.noiseMeasureMs));
+    emit({ level: db });
+    if (!(db > RULES.noiseDb)) return 'ok';
+    for (let i = 0; i < RULES.noiseRechecks; i++) {
+      await say('noisy', { phase: 'noisy' });
+      await sleep(RULES.noiseRecheckMs);
+      db = await step(d.measureNoise(RULES.noiseMeasureMs));
+      emit({ level: db });
+      if (!(db > RULES.noiseDb)) return 'ok';
+    }
+    return 'paused';
+  }
+
+  // The 4 s window after feedback. Whole utterance must be ≤ 3 words.
+  async function commandWindow() {
+    emit({ phase: 'command', listening: true });
+    try {
+      for (let round = 0; round < 2; round++) {
+        const r = (await step(d.listenForCommand(SESSION_COMMANDS, { ms: RULES.commandMs }))) || {};
+        const heard = String(r.heard || '').trim();
+        const nWords = heard ? heard.split(/\s+/).length : 0;
+        if (r.command && SESSION_COMMANDS.includes(r.command) && nWords <= RULES.commandMaxWords) {
+          return r.command;
+        }
+        // Something short was said but not understood: ask once, listen once more.
+        if (round === 0 && heard && nWords <= RULES.commandMaxWords) {
+          emit({ listening: false });
+          await say('didnt_get');
+          emit({ listening: true });
+          continue;
+        }
+        return null;
+      }
+      return null;
+    } finally {
+      emit({ listening: false });
+    }
+  }
+
+  async function practiseWord(word, index) {
+    const prev = bests.get(word.id) ?? null;
+    const refs = [...word.refs];
+    const parentPitch = word.parentPitch ?? median(refs.map((r) => r.pitch || 0));
+    const res = {
+      wordId: word.id,
+      label: word.label ?? word.ta ?? word.id,
+      emoji: word.emoji ?? '',
+      tries: 0,
+      scores: [],
+      best: null,
+      override: false,
+    };
+    const scored = []; // { score, override, pcm }
+    let mode = 'full';
+    let silences = 0;
+    let overlaps = 0;
+    let maxTries = RULES.maxTries;
+    let relisten = false; // after `child_speak`: open the mic again, no model replay
+
+    const finish = (outcome) => {
+      const real = scored.filter((a) => !a.override).map((a) => a.score);
+      res.best = real.length ? Math.max(...real) : null;
+      out.results.push(res);
+      const top = [...scored].sort((a, b) => b.score - a.score)[0];
+      if (top?.pcm) out.bestClips[word.id] = top.pcm;
+      return outcome;
+    };
+    const pauseNow = async () => {
+      if (res.tries > 0) finish();
+      await say('paused', { phase: 'paused' });
+      return 'paused';
+    };
+
+    emit({
+      phase: 'word',
+      word: { id: word.id, label: res.label, emoji: res.emoji, ta: word.ta, en: word.en },
+      index,
+      tryNo: 1,
+      stars: 0,
+      band: null,
+      score: null,
+      phraseId: null,
+    });
+
+    for (;;) {
+      const pending = takeCommand();
+      if (pending === 'pause') return pauseNow();
+      if (pending === 'next') return finish('next');
+
+      if (!relisten) {
+        if ((await noiseGate()) === 'paused') return pauseNow();
+        emit({ phase: mode === 'full' ? 'model' : 'cue', tryNo: res.tries + 1, stars: 0, band: null });
+        if (mode !== 'full') await say('listen');
+        await step(d.playRef(word, { mode }));
+      }
+      relisten = false;
+      await sleep(RULES.micDelayMs);
+
+      emit({ phase: 'listening', tryNo: res.tries + 1 });
+      const rec = (await step(d.record())) || { status: 'silence' };
+      const after = takeCommand();
+      if (after === 'pause') return pauseNow();
+      if (after === 'next') return finish('next');
+
+      // Silence: replay once (no try used); second silence moves on.
+      if (rec.status !== 'ok' || !rec.pcm) {
+        silences++;
+        if (silences >= 2) {
+          await say('okay_next', { phase: 'feedback', stars: 0, band: null });
+          return finish('next');
+        }
+        continue;
+      }
+      silences = 0;
+
+      emit({ phase: 'scoring' });
+      const sc = (await step(d.score(rec.pcm, refs))) || { status: 'too_short' };
+
+      // Parent talking over the child: no try used, listen again.
+      if (settings.pitchCheck !== false && d.looksLikeParent(sc.pitch, parentPitch)) {
+        overlaps++;
+        await say('child_speak', { phase: 'feedback', stars: 0, band: null });
+        if (overlaps >= RULES.maxOverlapsPerWord) {
+          await say('okay_next');
+          return finish('next');
+        }
+        relisten = true;
+        continue;
+      }
+
+      // Odd sound: never ask for a retry. Two in a session end it warmly.
+      if (sc.status === 'too_short' || sc.status === 'too_long') {
+        oddSounds++;
+        await say('okay', { phase: 'feedback', stars: 0, band: null });
+        finish();
+        return oddSounds >= RULES.oddSoundsToEnd ? 'end' : 'next';
+      }
+
+      res.tries++;
+      const tryNo = res.tries;
+      const score = sc.score ?? 0;
+      res.scores.push(score);
+      const attempt = { wordId: word.id, try: tryNo, score, override: false, ts: Date.now() };
+      out.attempts.push(attempt);
+      const clip = { score, override: false, pcm: sc.pcm || rec.pcm };
+      scored.push(clip);
+
+      const b = scoreBand(score, prev);
+      const lastTry = tryNo >= maxTries;
+      let phrase = null;
+      let stars = 1;
+      let endWord = false;
+      let shown = b;
+      if (b === 'great') {
+        phrase = 'great';
+        stars = 3;
+        endWord = true;
+      } else if (lastTry) {
+        phrase = 'tried';
+        shown = 'tried';
+        endWord = true;
+      } else if (b === 'better') {
+        phrase = 'better';
+        stars = 2;
+      } else if (b === 'good') {
+        phrase = 'good';
+      } // 'cue': `listen` is spoken right before the cue on the next turn
+
+      emit({ phase: 'feedback', band: shown, stars, score, tryNo });
+      if (phrase) await say(phrase);
+
+      const cmd = await commandWindow();
+      if (cmd === 'pause') return pauseNow();
+      if (cmd === 'next') return finish('next');
+      if (cmd === 'correct') {
+        // Parent override: 100, flagged, kept out of "best", and the attempt
+        // becomes an extra reference for this word.
+        attempt.score = 100;
+        attempt.override = true;
+        attempt.rawScore = score;
+        res.scores[res.scores.length - 1] = 100;
+        res.override = true;
+        clip.score = 100;
+        clip.override = true;
+        (out.newRefs[word.id] ||= []).push(rec.pcm);
+        if (d.prepareRef) {
+          try {
+            refs.push(d.prepareRef(rec.pcm));
+          } catch {
+            /* scoring keeps the old refs */
+          }
+        }
+        emit({ phase: 'feedback', band: 'great', stars: 3, score: 100 });
+        await say('great');
+        return finish('next');
+      }
+      if (cmd === 'again') {
+        mode = 'full';
+        if (res.tries >= maxTries) maxTries = Math.min(RULES.hardMaxTries, res.tries + 1);
+        if (res.tries >= maxTries) return finish('next');
+        continue;
+      }
+      if (endWord) return finish('next');
+      mode = b === 'cue' ? (tryNo + 1 === 2 ? 'slow' : 'first') : 'full';
+    }
+  }
+
+  try {
+    check();
+    const recorded = words.filter(hasRefs);
+    const prevs = await step(Promise.all(recorded.map((w) => d.prevBest(w.id))));
+    bests = new Map(recorded.map((w, i) => [w.id, prevs[i] ?? null]));
+    const selected = preselected ? recorded : selectWords(recorded, bests);
+    out.selected = selected.map((w) => w.id);
+    emit({ total: selected.length });
+    if (selected.length === 0) {
+      out.status = 'done';
+      return out;
+    }
+
+    if (!settings.skipIntro) {
+      await say('rules', { phase: 'intro' });
+      await say('start', { phase: 'intro' });
+    }
+
+    for (let i = 0; i < selected.length; i++) {
+      const outcome = await practiseWord(selected[i], i);
+      if (outcome === 'paused') {
+        out.status = 'paused';
+        return out;
+      }
+      if (outcome === 'end') {
+        out.status = 'ended_early';
+        await say('done_session', { phase: 'done' });
+        return out;
+      }
+    }
+    out.status = 'done';
+    await say('done_session', { phase: 'done' });
+    return out;
+  } catch (e) {
+    if (e === ABORT) {
+      out.status = 'ended_early';
+      emit({ phase: 'done', listening: false });
+      return out;
+    }
+    throw e;
+  }
+}

@@ -1,0 +1,300 @@
+// Practice state machine, fully mocked: no browser, no audio, no scoring engine.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { runSession, selectWords } from '../src/session/runner.js';
+
+const ref = { pitch: 220, duration: 0.5 };
+const word = (id, level = 1, extra = {}) => ({ id, label: id, emoji: '🙂', level, refs: [ref], ...extra });
+
+/**
+ * Builds mocked deps. `records` and `scores` are queues; a score entry is a number
+ * (→ ok) or a full scoreAttempt-like object. `commands` queues listenForCommand results.
+ */
+function mock({ records = [], scores = [], commands = [], noise = [], prev = {}, parentAt = null } = {}) {
+  const log = [];
+  let ri = 0;
+  let si = 0;
+  let ci = 0;
+  let ni = 0;
+  const deps = {
+    say: async (id) => void log.push(`say:${id}`),
+    playRef: async (w, { mode }) => void log.push(`play:${w.id}:${mode}`),
+    beep: async () => {},
+    measureNoise: async () => {
+      const v = noise[ni++] ?? -60;
+      log.push(`noise:${v}`);
+      return v;
+    },
+    record: async () => {
+      const status = records[ri++] ?? 'ok';
+      log.push(`rec:${status}`);
+      return { status, pcm: new Float32Array(160) };
+    },
+    score: (pcm) => {
+      const s = scores[si++] ?? 0;
+      log.push(`score:${typeof s === 'number' ? s : s.status}`);
+      return typeof s === 'number' ? { status: 'ok', score: s, pitch: 300, pcm } : { pitch: 300, ...s };
+    },
+    listenForCommand: async (allowed, opts) => {
+      log.push(`listen:${allowed.join(',')}:${opts.ms}`);
+      return commands[ci++] ?? { command: null, heard: '' };
+    },
+    looksLikeParent: (pitch) => parentAt != null && pitch === parentAt,
+    prevBest: async (id) => prev[id] ?? null,
+    sleep: async () => {},
+  };
+  return { deps, log, says: () => log.filter((l) => l.startsWith('say:')).map((l) => l.slice(4)) };
+}
+
+const run = (words, m, settings = { pitchCheck: true, skipIntro: true }, extra = {}) =>
+  runSession({ words, deps: m.deps, settings, ...extra });
+
+test('great on the first try moves to the next word', async () => {
+  const m = mock({ scores: [90, 88] });
+  const out = await run([word('a'), word('b')], m);
+  assert.equal(out.status, 'done');
+  assert.deepEqual(out.results.map((r) => [r.wordId, r.tries, r.best]), [['a', 1, 90], ['b', 1, 88]]);
+  assert.deepEqual(m.says(), ['great', 'great', 'done_session']);
+  assert.equal(m.log.filter((l) => l.startsWith('play:a')).length, 1);
+  assert.ok(out.bestClips.a instanceof Float32Array);
+});
+
+test('better vs good depends on the best from earlier sessions', async () => {
+  const cases = [
+    { prev: 55, score: 60, said: 'better', stars: 2 }, // above earlier best
+    { prev: 70, score: 60, said: 'good', stars: 1 }, // below earlier best
+    { prev: 60, score: 60, said: 'good', stars: 1 }, // equal is not better
+    { prev: null, score: 60, said: 'good', stars: 1 }, // never practised
+  ];
+  for (const c of cases) {
+    const states = [];
+    const m = mock({ scores: [c.score, 90], prev: { a: c.prev } });
+    const out = await run([word('a')], m, undefined, { onState: (s) => states.push(s) });
+    assert.deepEqual(m.says(), [c.said, 'great', 'done_session'], `prev ${c.prev}`);
+    const fb = states.find((s) => s.phase === 'feedback' && s.band);
+    assert.deepEqual([fb.band, fb.stars], [c.said, c.stars]);
+    assert.deepEqual(out.results[0].scores, [c.score, 90], 'next try on the same word');
+    assert.deepEqual(m.log.filter((l) => l.startsWith('play:')), ['play:a:full', 'play:a:full']);
+  }
+});
+
+test('cue order: slow before try 2, first sound before try 3, then tried with no cue', async () => {
+  const m = mock({ scores: [20, 30, 40] });
+  const out = await run([word('a')], m);
+  const plays = m.log.filter((l) => l.startsWith('play:'));
+  assert.deepEqual(plays, ['play:a:full', 'play:a:slow', 'play:a:first']);
+  assert.deepEqual(m.says(), ['listen', 'listen', 'tried', 'done_session']);
+  assert.deepEqual(out.results[0].scores, [20, 30, 40]);
+  assert.equal(out.results[0].tries, 3);
+  assert.equal(out.results[0].best, 40);
+  // `listen` comes right before each cue playback
+  const iSlow = m.log.indexOf('play:a:slow');
+  assert.equal(m.log[iSlow - 1], 'say:listen');
+});
+
+test('a 50-74 try replays the full word, a later <50 try gets the first-sound cue', async () => {
+  const m = mock({ scores: [60, 30, 30] });
+  await run([word('a')], m);
+  assert.deepEqual(m.log.filter((l) => l.startsWith('play:')), ['play:a:full', 'play:a:full', 'play:a:first']);
+});
+
+test('silence replays the word once, second silence says okay_next without using a try', async () => {
+  const m = mock({ records: ['silence', 'silence'] });
+  const out = await run([word('a')], m);
+  assert.deepEqual(m.log.filter((l) => l.startsWith('play:')), ['play:a:full', 'play:a:full']);
+  assert.deepEqual(m.says(), ['okay_next', 'done_session']);
+  assert.equal(out.results[0].tries, 0);
+  assert.equal(out.attempts.length, 0);
+  assert.equal(m.log.filter((l) => l.startsWith('score:')).length, 0);
+});
+
+test('one silence then a word: the try still counts as try 1', async () => {
+  const m = mock({ records: ['silence', 'ok'], scores: [80] });
+  const out = await run([word('a')], m);
+  assert.equal(out.results[0].tries, 1);
+  assert.deepEqual(m.says(), ['great', 'done_session']);
+});
+
+test('odd sound says okay and skips the word; two odd sounds end the session early', async () => {
+  const m = mock({ scores: [{ status: 'too_long' }, { status: 'too_short' }, 90] });
+  const out = await run([word('a'), word('b'), word('c')], m);
+  assert.equal(out.status, 'ended_early');
+  assert.deepEqual(m.says(), ['okay', 'okay', 'done_session']);
+  assert.equal(out.results.length, 2);
+  assert.ok(out.results.every((r) => r.tries === 0));
+  assert.ok(!m.log.includes(`play:${out.selected[2]}:full`), 'third word never starts');
+});
+
+test('a single odd sound skips only that word', async () => {
+  const m = mock({ scores: [{ status: 'too_short' }, 85] });
+  const out = await run([word('a'), word('b')], m);
+  assert.equal(out.status, 'done');
+  assert.deepEqual(m.says(), ['okay', 'great', 'done_session']);
+  assert.equal(m.log.filter((l) => l.startsWith('play:a')).length, 1, 'no retry asked');
+});
+
+test('parent overlap says child_speak, listens again, no try used', async () => {
+  const m = mock({ scores: [{ status: 'ok', score: 90, pitch: 150 }, 80], parentAt: 150 });
+  const out = await run([word('a')], m);
+  assert.deepEqual(m.says(), ['child_speak', 'great', 'done_session']);
+  assert.equal(out.results[0].tries, 1);
+  assert.deepEqual(out.results[0].scores, [80]);
+  assert.equal(m.log.filter((l) => l.startsWith('play:')).length, 1, 'no model replay on relisten');
+  assert.equal(m.log.filter((l) => l.startsWith('rec:')).length, 2);
+});
+
+test('pitch check off in settings: parent-like pitch is scored normally', async () => {
+  const m = mock({ scores: [{ status: 'ok', score: 90, pitch: 150 }], parentAt: 150 });
+  const out = await run([word('a')], m, { pitchCheck: false, skipIntro: true });
+  assert.deepEqual(m.says(), ['great', 'done_session']);
+  assert.equal(out.results[0].best, 90);
+});
+
+test('noise above -35 dBFS: noisy, recheck every 5 s up to 3 times, then pause', async () => {
+  const m = mock({ noise: [-20, -20, -30, -25] });
+  const out = await run([word('a')], m);
+  assert.equal(out.status, 'paused');
+  assert.equal(m.log.filter((l) => l.startsWith('noise:')).length, 4);
+  assert.deepEqual(m.says(), ['noisy', 'noisy', 'noisy', 'paused']);
+  assert.ok(!m.log.some((l) => l.startsWith('play:')), 'nothing played into a noisy room');
+  assert.equal(out.results.length, 0);
+});
+
+test('noise that settles on a recheck lets the turn continue', async () => {
+  const m = mock({ noise: [-20, -50], scores: [90] });
+  const out = await run([word('a')], m);
+  assert.equal(out.status, 'done');
+  assert.deepEqual(m.says(), ['noisy', 'great', 'done_session']);
+});
+
+test('command window: 4 s, only the four session commands', async () => {
+  const m = mock({ scores: [90] });
+  await run([word('a')], m);
+  assert.ok(m.log.includes('listen:next,again,correct,pause:4000'));
+});
+
+test('command next skips the remaining tries', async () => {
+  const m = mock({ scores: [30, 90], commands: [{ command: 'next', heard: 'அடுத்தது' }] });
+  const out = await run([word('a'), word('b')], m);
+  assert.deepEqual(out.results.map((r) => [r.wordId, r.tries]), [['a', 1], ['b', 1]]);
+  assert.ok(!m.log.includes('play:a:slow'));
+});
+
+test('command again gives another full try, even after great', async () => {
+  const m = mock({ scores: [90, 95], commands: [{ command: 'again', heard: 'again' }] });
+  const out = await run([word('a')], m);
+  assert.deepEqual(m.log.filter((l) => l.startsWith('play:')), ['play:a:full', 'play:a:full']);
+  assert.deepEqual(out.results[0].scores, [90, 95]);
+  assert.equal(out.results[0].best, 95);
+});
+
+test('command correct stores override 100, keeps it out of best, adds a reference', async () => {
+  const prepared = [];
+  const m = mock({ scores: [60], commands: [{ command: 'correct', heard: 'correct' }] });
+  m.deps.prepareRef = (pcm) => (prepared.push(pcm), { pitch: 220, duration: 0.5 });
+  const out = await run([word('a')], m);
+  const r = out.results[0];
+  assert.equal(r.override, true);
+  assert.deepEqual(r.scores, [100]);
+  assert.equal(r.best, null, 'override is excluded from best');
+  assert.equal(out.attempts[0].score, 100);
+  assert.equal(out.attempts[0].override, true);
+  assert.equal(out.attempts[0].rawScore, 60);
+  assert.equal(out.newRefs.a.length, 1);
+  assert.ok(out.newRefs.a[0] instanceof Float32Array);
+  assert.equal(prepared.length, 1);
+  assert.deepEqual(m.says(), ['good', 'great', 'done_session']);
+});
+
+test('command pause resolves with status paused and keeps the word tried so far', async () => {
+  const m = mock({ scores: [40], commands: [{ command: 'pause', heard: 'நிறுத்து' }] });
+  const out = await run([word('a'), word('b')], m);
+  assert.equal(out.status, 'paused');
+  assert.deepEqual(m.says(), ['paused']);
+  assert.deepEqual(out.results.map((r) => r.wordId), ['a']);
+});
+
+test('a command inside a long utterance (> 3 words) is ignored', async () => {
+  const m = mock({ scores: [90], commands: [{ command: 'pause', heard: 'one two three four pause' }] });
+  const out = await run([word('a')], m);
+  assert.equal(out.status, 'done');
+});
+
+test('a button press (takeCommand) between turns pauses the session', async () => {
+  const m = mock({ scores: [30] });
+  let pending = null;
+  m.deps.takeCommand = () => {
+    const c = pending;
+    pending = null;
+    return c;
+  };
+  const origRecord = m.deps.record;
+  m.deps.record = async () => {
+    pending = 'pause';
+    return origRecord();
+  };
+  const out = await run([word('a')], m);
+  assert.equal(out.status, 'paused');
+});
+
+test('abort signal ends the session early', async () => {
+  const ctl = new AbortController();
+  const m = mock({ scores: [30, 30, 30] });
+  const origPlay = m.deps.playRef;
+  m.deps.playRef = async (...a) => {
+    ctl.abort();
+    return origPlay(...a);
+  };
+  const out = await run([word('a')], m, undefined, { signal: ctl.signal });
+  assert.equal(out.status, 'ended_early');
+  assert.equal(out.attempts.length, 0);
+});
+
+test('intro: rules then start before the first word', async () => {
+  const m = mock({ scores: [90] });
+  await run([word('a')], m, { pitchCheck: true });
+  assert.deepEqual(m.says().slice(0, 2), ['rules', 'start']);
+});
+
+test('word selection: easiest first and last, lowest best in between, new before practised', () => {
+  const words = [
+    word('l2a', 2),
+    word('l1a', 1),
+    word('l1b', 1),
+    word('l2b', 2),
+    word('l1c', 1),
+    word('l2c', 2),
+    word('l2d', 2),
+    word('norec', 1, { refs: [] }),
+  ];
+  const bests = new Map([
+    ['l1a', 80], // practised
+    ['l1b', null], // never
+    ['l1c', 40],
+    ['l2a', 90],
+    ['l2b', 30],
+    ['l2c', null],
+    ['l2d', 60],
+  ]);
+  const picked = selectWords(words, bests).map((w) => w.id);
+  assert.equal(picked.length, 5);
+  assert.equal(picked[0], 'l1b', 'easiest level, never practised first');
+  assert.equal(picked[4], 'l1a', 'easiest level last');
+  assert.deepEqual(picked.slice(1, 4), ['l2c', 'l2b', 'l1c'], 'never-practised, then lowest best');
+  assert.ok(!picked.includes('norec'));
+});
+
+test('word selection: fewer than 5 recorded words uses them all', () => {
+  const words = [word('x', 2), word('y', 1), word('z', 1, { refs: [] })];
+  const picked = selectWords(words, new Map()).map((w) => w.id);
+  assert.deepEqual(picked.sort(), ['x', 'y']);
+  assert.equal(selectWords([word('only')], new Map()).length, 1);
+  assert.equal(selectWords([], new Map()).length, 0);
+});
+
+test('runSession uses the selection order and prevBest from deps', async () => {
+  const m = mock({ scores: [90, 90, 90], prev: { a: 50, b: null, c: 20 } });
+  const out = await run([word('a', 1), word('b', 1), word('c', 2)], m);
+  assert.deepEqual(out.selected, ['b', 'c', 'a']);
+  assert.deepEqual(out.results.map((r) => r.wordId), ['b', 'c', 'a']);
+});
