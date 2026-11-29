@@ -46,13 +46,14 @@ function WordGrid({ words, go }) {
 
 function Recorder({ word, settings, mic, ensureMic, onSaved, go }) {
   const [label, setLabel] = useState(word.label);
-  const [step, setStep] = useState('ready'); // ready | take1 | take2 | review | ask | saving | saved | error
+  const [step, setStep] = useState('ready'); // ready | opening | take1 | take2 | review | ask | saving | saved | error
   const [phrase, setPhrase] = useState(null);
   const [msg, setMsg] = useState('');
   const [meterRef, onLevel] = useLevel();
   const [waitTap, answer] = useAnswer();
   const micRef = useRef(mic);
   const alive = useRef(true);
+  const busyRef = useRef(false); // one record flow at a time, even for a double tap
   const labelRef = useRef(label);
   labelRef.current = label;
 
@@ -85,8 +86,20 @@ function Recorder({ word, settings, mic, ensureMic, onSaved, go }) {
   };
 
   const flow = async () => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    try {
+      await recordFlow();
+    } finally {
+      busyRef.current = false;
+    }
+  };
+
+  const recordFlow = async () => {
     setMsg('');
+    setStep('opening'); // hides the start button while the mic opens
     const m = micRef.current || (await ensureMic());
+    if (!alive.current) return;
     if (!m) {
       setStep('error');
       setMsg('The microphone is blocked. Allow it in the browser and try again.');
@@ -138,7 +151,7 @@ function Recorder({ word, settings, mic, ensureMic, onSaved, go }) {
     go('words');
   };
 
-  const busy = ['take1', 'take2', 'review', 'ask', 'saving'].includes(step);
+  const busy = ['opening', 'take1', 'take2', 'review', 'ask', 'saving'].includes(step);
   const recorded = word.refs.length > 0;
 
   return (

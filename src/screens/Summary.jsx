@@ -36,6 +36,7 @@ export default function Summary({ session, family, settings, mic, ensureMic, onH
   const noteRef = useRef(null);
   const alive = useRef(true);
   const started = useRef(false);
+  const busy = useRef(false); // one note flow at a time (auto-start vs. a tap)
 
   useEffect(() => {
     weeklyGoal().then(setGoal).catch(() => {});
@@ -98,10 +99,24 @@ export default function Summary({ session, family, settings, mic, ensureMic, onH
   };
 
   const recordNote = async () => {
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      await recordNoteFlow();
+    } finally {
+      busy.current = false;
+    }
+  };
+
+  const recordNoteFlow = async () => {
+    setStep('asking'); // hides "Record a note" before the mic is even open
     const m = micRef.current || (await ensureMic());
-    if (!m || !alive.current) return;
+    if (!alive.current) return;
+    if (!m) {
+      setStep('idle');
+      return;
+    }
     micRef.current = m;
-    setStep('asking');
     await speak('how_today');
     if (!alive.current) return;
     setStep('recording');
