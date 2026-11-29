@@ -16,6 +16,7 @@ import { TC, labelC } from '../data/ui-text-content.js';
 import { CATEGORIES, LEVELS, categoryOf, suggestedFirst } from '../data/words.js';
 import * as api from '../api.js';
 import { TX, labelX } from '../data/ui-text-parent.js';
+import { askPersistentStorage } from '../store/persist.js';
 import './addword.css';
 
 const FAMILY_KEY = 'vernacura.family';
@@ -289,6 +290,7 @@ function Recorder({ word, settings, mic, ensureMic, onSaved, go }) {
         if (choice === 'yes') {
           setStep('saving');
           await saveWord(word.id, labelRef.current.trim() || word.ta, [take1, take2]);
+          askPersistentStorage(); // once, after the first recording
           await onSaved();
           setStep('saved');
           setPhrase(null);

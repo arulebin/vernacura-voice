@@ -25,6 +25,7 @@ import { getWords } from './store/db.js';
 import { isOnboarded, markOnboarded, readChild, readConsent, hasConsent, loadSampleFamily } from './data/sample.js';
 import { normaliseLang, setAppLang } from './data/lang.js';
 import { hashFor, routeFromHash, landingRoute } from './route.js';
+import { askPersistentStorage } from './store/persist.js';
 import { LangContext } from './data/ui-text.js';
 import './desktop.css';
 
@@ -265,6 +266,7 @@ export default function App() {
     (next = 'home') => {
       markOnboarded();
       refreshProfile();
+      if (hasConsent()) askPersistentStorage();
       go(next);
     },
     [go, refreshProfile],
@@ -273,6 +275,7 @@ export default function App() {
   // The parent agreed on the consent step: carry on to what they asked for.
   const consented = useCallback(async () => {
     refreshProfile();
+    askPersistentStorage(); // once: keep the recordings when the phone is low on space
     const next = afterConsent.current || 'home';
     afterConsent.current = 'home';
     if (next === 'practice') {
