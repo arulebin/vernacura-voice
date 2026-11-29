@@ -6,6 +6,8 @@ Built for the Scaler x Wispr hackathon, Round 2 ("build voice-first tools for In
 
 Team: Ebin A, Akash Roshan S, Jeswin A H
 
+**Live demo:** https://vernacura-voice.onrender.com (open it in Chrome and allow the microphone; the therapist PIN for the live site is shared with the judges in the submission).
+
 ## What it does
 
 A speech therapist gives a family words to practise at home. Most families in India see a therapist once a week or once a month, and in between nobody tells them whether the child is getting closer. Vernacura turns that practice into a short daily session that the parent runs by speaking Tamil, with both hands free to hold the child.
