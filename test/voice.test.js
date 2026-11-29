@@ -232,7 +232,9 @@ test('every SPEC phrase is present with exact Tamil and an English gloss', () =>
     assert.equal(PHRASES[id].ta, ta, id);
     assert.ok(typeof PHRASES[id].en === 'string' && PHRASES[id].en.trim(), `${id} en`);
   }
-  assert.deepEqual(Object.keys(PHRASES).sort(), Object.keys(SPEC_PHRASES).sort());
+  // The intake screening's lines (intake_*) are not in SPEC.md; test/intake.test.js covers them.
+  const spoken = Object.keys(PHRASES).filter((id) => !id.startsWith('intake_'));
+  assert.deepEqual(spoken.sort(), Object.keys(SPEC_PHRASES).sort());
 });
 
 test('every phrase has a non-empty mp3 in public/audio', () => {
