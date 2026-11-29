@@ -1,0 +1,27 @@
+# Render Blueprint: deploys the same Docker image that `docker compose up` builds.
+# One click: https://render.com/deploy?repo=https://github.com/arulebin/vernacura-voice
+services:
+  - type: web
+    name: vernacura-voice
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    # A persistent disk needs a paid instance. For a free demo, set plan: free and delete the
+    # disk block below; sessions and replies are then lost whenever the service restarts.
+    plan: starter
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATA_DIR
+        value: /app/data
+      # Render's proxy sits in front of the app; this makes rate limits see real client addresses.
+      - key: TRUST_PROXY
+        value: "1"
+      # Render asks for this when the Blueprint is created. Use a PIN that is not 1234.
+      - key: THERAPIST_PIN
+        sync: false
+    disk:
+      name: vernacura-data
+      mountPath: /app/data
+      sizeGB: 1

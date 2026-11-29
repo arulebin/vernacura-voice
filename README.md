@@ -59,6 +59,12 @@ Then open **http://localhost:3000** in Chrome and allow the microphone when aske
 - Chrome is recommended. Spoken commands and note transcription use the browser's Web Speech API, which Chrome supports for Tamil (`ta-IN`). In other browsers the app still works with on-screen buttons, and notes are recorded without a transcript.
 - Microphone access needs `localhost` or HTTPS. To try it on a phone, serve it over HTTPS (for example behind a tunnel or a reverse proxy).
 
+## Deploy
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/arulebin/vernacura-voice)
+
+`render.yaml` deploys the same Docker image as `docker compose up`, over HTTPS (which the microphone needs), with a 1 GB disk at `/app/data` for sessions and replies. Render asks for `THERAPIST_PIN` when you create it; use something other than 1234. A persistent disk needs a paid instance; for a free demo, set `plan: free` and remove the `disk` block, and the data then resets whenever the service restarts.
+
 ## How scoring works
 
 All scoring runs in the browser, in plain JavaScript written for this project (`src/audio/`). There is no model, no key and no server call.

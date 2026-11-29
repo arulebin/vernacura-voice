@@ -25,7 +25,7 @@ const PORT = Number(process.env.E2E_PORT || 3100);
 // instead of starting a local server. It expects an empty data volume.
 const EXTERNAL = process.env.E2E_BASE;
 const BASE = EXTERNAL || `http://localhost:${PORT}`;
-const PIN = '1234';
+const PIN = process.env.E2E_PIN || '1234'; // set E2E_PIN when testing a deployment with its own PIN
 const SHOTS = path.join(root, 'e2e', 'screenshots');
 const CHROME = [
   process.env.CHROME_PATH,
