@@ -55,7 +55,7 @@ export default function PinForm({ busy, error, onSubmit }) {
         </p>
       ) : null}
       <button type="submit" className="th-btn th-btn--primary th-btn--wide" disabled={!value || busy}>
-        {busy ? 'Checking…' : 'Open sessions'}
+        {busy ? 'Checking…' : 'Unlock'}
       </button>
       {demoPin ? (
         <p id="th-pin-demo" className="th-pin__note">

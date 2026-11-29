@@ -22,7 +22,7 @@ import ReplyRecorder from './ReplyRecorder.jsx';
 
 const MATCHED_HINT = 'Best score came from an earlier approved attempt, not the parent recording';
 
-export default function SessionDetail({ session, pin, onClose, onAuthFail, onReplied }) {
+export default function SessionDetail({ session, pin, onClose, onAllFamilies, onAuthFail, onReplied }) {
   const results = resultsOf(session);
   const avg = averageBest(results);
   const clips = new Set(Array.isArray(session.clips) ? session.clips : []);
@@ -39,8 +39,23 @@ export default function SessionDetail({ session, pin, onClose, onAuthFail, onRep
     <section className="th-detail">
       <div className="th-toolbar">
         <button type="button" className="th-btn" onClick={onClose}>
-          ← All sessions
+          ← Family
         </button>
+        <nav className="th-crumbs" aria-label="You are here">
+          {onAllFamilies ? (
+            <>
+              <button type="button" className="th-link" onClick={onAllFamilies}>
+                All families
+              </button>
+              <span aria-hidden="true"> › </span>
+            </>
+          ) : null}
+          <button type="button" className="th-link" onClick={onClose}>
+            Family {session.family || '—'}
+          </button>
+          <span aria-hidden="true"> › </span>
+          <span aria-current="page">Session</span>
+        </nav>
       </div>
 
       <SampleBanner state={sample} />

@@ -4,7 +4,7 @@
 // week, latest note) and a Word list picker (the words suggested to that family).
 // Talks to the server API directly with fetch; every PIN-protected call sends x-therapist-pin.
 // The parts live in ./therapist/.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch, AuthError, networkMessage, readPin, writePin } from './therapist/lib.js';
 import ThBoundary from './therapist/ThBoundary.jsx';
 import PinForm from './therapist/PinForm.jsx';
@@ -12,6 +12,8 @@ import FamilyList from './therapist/FamilyList.jsx';
 import SessionDetail from './therapist/SessionDetail.jsx';
 import FamilyPanel from './therapist/FamilyPanel.jsx';
 import './therapist.css';
+
+const familyOf = (s) => String((s && s.family) || 'unknown');
 
 export default function Therapist({ onBack }) {
   const [pin, setPin] = useState(''); // only set after the server accepted it
@@ -91,6 +93,29 @@ export default function Therapist({ onBack }) {
 
   const selected = selectedId ? sessions.find((s) => s && s.id === selectedId) : null;
 
+  // Opening a session from the list puts its family underneath, so "← Family" leads there.
+  const openSession = useCallback(
+    (id) => {
+      const s = sessions.find((x) => x && x.id === id);
+      if (!s) return;
+      setFamilyView((v) => (v && v.family === familyOf(s) ? v : { family: familyOf(s), tab: 'sessions' }));
+      setSelectedId(id);
+    },
+    [sessions],
+  );
+  const allFamilies = useCallback(() => {
+    setSelectedId(null);
+    setFamilyView(null);
+  }, []);
+
+  // A new view starts at its top, not wherever the last one was scrolled to.
+  const rootRef = useRef(null);
+  const viewKey = `${pin ? 1 : 0}|${selectedId || ''}|${familyView ? familyView.family : ''}`;
+  useEffect(() => {
+    const el = rootRef.current;
+    if (el && el.getBoundingClientRect().top < 0 && el.scrollIntoView) el.scrollIntoView({ block: 'start' });
+  }, [viewKey]);
+
   let body;
   if (!pin) {
     body = booting ? (
@@ -107,6 +132,7 @@ export default function Therapist({ onBack }) {
           session={selected}
           pin={pin}
           onClose={() => setSelectedId(null)}
+          onAllFamilies={allFamilies}
           onAuthFail={onAuthFail}
           onReplied={markReplied}
         />
@@ -118,11 +144,11 @@ export default function Therapist({ onBack }) {
         <FamilyPanel
           family={familyView.family}
           tab={familyView.tab}
-          sessions={sessions.filter((s) => s && String(s.family || 'unknown') === familyView.family)}
+          sessions={sessions.filter((s) => s && familyOf(s) === familyView.family)}
           pin={pin}
           onTab={(tab) => setFamilyView((v) => (v ? { ...v, tab } : v))}
-          onClose={() => setFamilyView(null)}
-          onOpen={setSelectedId}
+          onClose={allFamilies}
+          onOpen={openSession}
           onAuthFail={onAuthFail}
         />
       </ThBoundary>
@@ -135,7 +161,7 @@ export default function Therapist({ onBack }) {
           loading={loading}
           error={listError}
           onRefresh={refresh}
-          onOpen={setSelectedId}
+          onOpen={openSession}
           onFamily={(family, tab) => setFamilyView({ family, tab })}
         />
       </ThBoundary>
@@ -143,10 +169,10 @@ export default function Therapist({ onBack }) {
   }
 
   return (
-    <div className="th-root">
+    <div className="th-root" ref={rootRef}>
       <header className="th-header">
         <button type="button" className="th-btn th-btn--ghost" onClick={() => onBack && onBack()}>
-          ← Back
+          ← Home
         </button>
         <div className="th-header__title">
           <h1>Therapist</h1>

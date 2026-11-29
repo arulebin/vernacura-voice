@@ -1118,6 +1118,21 @@
   white-space: nowrap;
 }
 
+/* breadcrumb beside the back button */
+.th-crumbs {
+  min-width: 0;
+  font-size: 0.85rem;
+  color: var(--th-muted);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.th-crumbs .th-link {
+  font-weight: 600;
+}
+.th-rows--panel {
+  margin-bottom: 14px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .th-rec__dot {
     animation: none;

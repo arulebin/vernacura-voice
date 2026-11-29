@@ -21,7 +21,7 @@ export default function FamilyList({ sessions, loading, error, onRefresh, onOpen
   return (
     <section className="th-list">
       <div className="th-toolbar">
-        <h2>Sessions</h2>
+        <h2>All families</h2>
         <button type="button" className="th-btn" onClick={onRefresh} disabled={loading}>
           {loading ? 'Refreshing…' : 'Refresh'}
         </button>
@@ -49,7 +49,7 @@ export default function FamilyList({ sessions, loading, error, onRefresh, onOpen
                 {onFamily ? (
                   <span className="th-family__actions">
                     <button type="button" className="th-btn th-btn--sm" onClick={() => onFamily(g.family, 'trend')}>
-                      📈 Trend
+                      Trend
                     </button>
                     {FAMILY_RE.test(g.family) ? (
                       <button type="button" className="th-btn th-btn--sm" onClick={() => onFamily(g.family, 'words')}>

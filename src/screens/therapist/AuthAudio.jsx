@@ -46,7 +46,7 @@ export default function AuthAudio({ src, pin, label, onAuthFail }) {
       <p className="th-alert th-alert--error th-audio-status" role="alert">
         {state.error}{' '}
         <button type="button" className="th-link" onClick={() => setAttempt((n) => n + 1)}>
-          Retry
+          Try again
         </button>
       </p>
     );

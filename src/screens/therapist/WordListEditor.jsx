@@ -158,7 +158,7 @@ export default function WordListEditor({ family, pin, sessions = [], onAuthFail 
         <p className="th-alert th-alert--error" role="alert">
           Could not load this family's word list.{' '}
           <button type="button" className="th-link" onClick={() => setAttempt((n) => n + 1)}>
-            Retry
+            Try again
           </button>
         </p>
       </div>
@@ -232,7 +232,7 @@ export default function WordListEditor({ family, pin, sessions = [], onAuthFail 
             <legend>
               {g.label}
               <button type="button" className="th-link th-picker__all" onClick={() => setGroup(g.words, !allOn)}>
-                {allOn ? 'Clear these' : 'Tick all'}
+                {allOn ? 'Untick all' : 'Tick all'}
               </button>
             </legend>
             <div className="th-picker__grid">

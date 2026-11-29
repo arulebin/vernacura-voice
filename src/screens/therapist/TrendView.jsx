@@ -114,7 +114,7 @@ export default function TrendView({ sessions, pin, onOpen, onAuthFail }) {
             ) : null}
             <div className="th-actions">
               <button type="button" className="th-btn" onClick={() => onOpen(note.id)}>
-                Open this session ›
+                Open session ›
               </button>
             </div>
           </>

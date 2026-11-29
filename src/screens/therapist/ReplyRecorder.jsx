@@ -212,7 +212,7 @@ export default function ReplyRecorder({ sessionId, pin, onAuthFail, onSent }) {
           {previewUrl ? <audio className="th-audio" controls src={previewUrl} aria-label="Sent reply" /> : null}
           <div className="th-actions">
             <button type="button" className="th-btn" onClick={discard}>
-              Record another reply
+              Record again
             </button>
           </div>
         </div>
