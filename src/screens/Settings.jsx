@@ -1,9 +1,11 @@
-// Settings: pitch check, English gloss, child's name, family code, recording consent,
+// Settings: app language (தமிழ் | EN), pitch check, English gloss (Tamil mode only: English
+// mode always shows the Tamil underneath), child's name, family code, recording consent,
 // remove the sample words, clear data (confirmed in-page).
 
 import { useState } from 'react';
 import { clearAll } from '../store/db.js';
 import { T, label } from '../data/ui-text.js';
+import LangToggle from './LangToggle.jsx';
 import {
   sampleIdsInUse,
   removeSampleFamily,
@@ -115,6 +117,20 @@ export default function Settings({
         </h1>
       </header>
 
+      <section className="card lang-card">
+        <div className="toggle">
+          <span className="toggle-text">
+            <strong>
+              <T k="appLang" showEnglish={en} />
+            </strong>
+            <small>
+              <T k="appLangDetail" showEnglish={en} />
+            </small>
+          </span>
+          <LangToggle lang={settings.lang} onChange={(l) => onChange({ lang: l })} />
+        </div>
+      </section>
+
       <section className="card">
         <Toggle
           checked={settings.pitchCheck}
@@ -123,13 +139,15 @@ export default function Settings({
           detail="pitchCheckDetail"
           showEnglish={en}
         />
-        <Toggle
-          checked={settings.showEnglish}
-          onChange={(v) => onChange({ showEnglish: v })}
-          title="showEnglish"
-          detail="showEnglishDetail"
-          showEnglish={en}
-        />
+        {settings.lang !== 'en' && (
+          <Toggle
+            checked={settings.showEnglish}
+            onChange={(v) => onChange({ showEnglish: v })}
+            title="showEnglish"
+            detail="showEnglishDetail"
+            showEnglish={en}
+          />
+        )}
       </section>
 
       <section className="card">
@@ -192,7 +210,7 @@ export default function Settings({
             <T
               k={consent.method === 'voice' ? 'consentGivenVoice' : 'consentGivenTap'}
               showEnglish={en}
-              vars={{ date: formatDate(consent.at, en) }}
+              vars={{ date: formatDate(consent.at, en || settings.lang === 'en') }}
             />
           ) : (
             <T k="consentNone" showEnglish={en} />

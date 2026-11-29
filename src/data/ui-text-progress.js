@@ -1,9 +1,12 @@
 // On-screen text of the parent progress screen, Tamil first, same { ta, en } shape and
-// helpers as ui-text.js (kept separate so the two files can change independently).
+// helpers as ui-text.js (English mode flips the order there too). Kept separate so the
+// two files can change independently.
 // Everyday spoken Tamil; lines marked `// check` need a native speaker's review.
 // {name} placeholders are filled from `vars`.
 
 import { createElement as h } from 'react';
+import { appLang } from './lang.js';
+import { Pair } from './ui-text.js';
 
 export const UI_PROGRESS = {
   progress: { ta: 'முன்னேற்றம்', en: 'Progress' },
@@ -83,26 +86,22 @@ export const MONTHS = [
 
 const fill = (s, vars) => (vars ? s.replace(/\{(\w+)\}/g, (m, name) => (name in vars ? String(vars[name]) : m)) : s);
 
-/** Plain text of a key in one language, for attributes. */
-export function tp(k, lang = 'ta', vars) {
+/** Plain text of a key in one language (default: the app language), for attributes. */
+export function tp(k, lang = appLang(), vars) {
   const e = UI_PROGRESS[k];
   if (!e) return k;
   return fill(e[lang] ?? e.ta, vars);
 }
 
-/** Text for an aria-label: Tamil, plus the English in brackets when it is shown. */
+/** Text for an aria-label: Tamil (plus the English in brackets when shown), or English in English mode. */
 export function labelP(k, showEnglish, vars) {
+  if (appLang() === 'en') return tp(k, 'en', vars);
   return showEnglish ? `${tp(k, 'ta', vars)} (${tp(k, 'en', vars)})` : tp(k, 'ta', vars);
 }
 
-/** Tamil, with the English gloss underneath when showEnglish is on (same markup as T in ui-text.js). */
+/** The large line and the smaller one, in the app language's order; same markup as T in ui-text.js. */
 export function TP({ k, showEnglish, vars }) {
   const e = UI_PROGRESS[k];
   if (!e) return k;
-  return h(
-    'span',
-    { className: 'ui' },
-    h('span', { className: 'ui-ta', lang: 'ta' }, fill(e.ta, vars)),
-    showEnglish ? h('small', { className: 'gloss', lang: 'en' }, fill(e.en, vars)) : null,
-  );
+  return h(Pair, { ta: fill(e.ta, vars), en: fill(e.en, vars), showEnglish });
 }

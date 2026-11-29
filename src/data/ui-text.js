@@ -1,6 +1,10 @@
-// On-screen text of the parent app, Tamil first. Every entry is { ta, en }: Tamil is
-// what the parent sees large; English is a smaller gloss, shown only when
-// settings.showEnglish is on. Spoken lines live in phrases.js, not here.
+// On-screen text of the parent app. Every entry is { ta, en }. In Tamil mode (the
+// default) Tamil is what the parent sees large and English is a smaller gloss, shown
+// only when settings.showEnglish is on. In English mode (settings.lang 'en') English is
+// large and the Tamil is always the smaller line (see displayOrder in lang.js). An entry
+// may add `enMain`: the English to show in English mode when the gloss alone would not
+// make sense there (it names a Tamil word the parent no longer needs to say).
+// Spoken lines live in phrases.js, not here.
 //
 // The Tamil is everyday spoken Tamil (Kanyakumari parents), not written Tamil, and
 // keeps English words people actually say in Tamil script (தெரபிஸ்ட், மைக், சேவ்).
@@ -12,12 +16,13 @@
 //
 // {name} placeholders are filled from `vars`.
 
-import { createElement as h } from 'react';
+import { createContext, createElement as h, Fragment, useContext } from 'react';
+import { appLang, pickLines } from './lang.js';
 
 export const UI = {
   // ---- shared ----
   brand: { ta: 'வெர்னகுரா', en: 'Vernacura' },
-  backHome: { ta: '← முதல் பக்கம்', en: 'Home' }, // check
+  backHome: { ta: '← முதல் பக்கம்', en: 'Home', enMain: '← Home' }, // check
   toHome: { ta: 'முதல் பக்கம் →', en: 'Home →' }, // check
   home: { ta: 'முதல் பக்கம்', en: 'Home' }, // check
   therapist: { ta: 'தெரபிஸ்ட்', en: 'Therapist' },
@@ -57,11 +62,12 @@ export const UI = {
   recorded: { ta: 'பதிவாச்சு', en: 'recorded' },
 
   // ---- record a word ----
-  backWords: { ta: '← வார்த்தைகள்', en: 'Words' },
+  backWords: { ta: '← வார்த்தைகள்', en: 'Words', enMain: '← Words' },
   recordWord: { ta: 'வார்த்தை பதிவு', en: 'Record a word' },
   familyWord: {
     ta: 'இந்த படத்துக்கு உங்க வீட்டுல என்ன சொல்லுவீங்க?',
     en: "Your family's word for this picture",
+    enMain: 'Your word for this picture (any language)',
   },
   starterWord: { ta: 'நாங்க வச்ச வார்த்தை: {ta}', en: 'Starter word: {ta} ({en})' }, // check
   steps: { ta: 'படிகள்', en: 'Steps' },
@@ -206,7 +212,7 @@ export const UI = {
     ta: 'குழந்தைகளோட தகவலுக்கு பெற்றோரோட அனுமதி வேணும் (DPDP சட்டம், 2023).',
     en: "Children's data needs a parent's consent (India's DPDP Act, 2023).",
   },
-  obConsentSay: { ta: '"சரி"ன்னு சொல்லுங்க, இல்லன்னா ✓ தொடுங்க.', en: 'Say "சரி" (yes), or tap ✓.' },
+  obConsentSay: { ta: '"சரி"ன்னு சொல்லுங்க, இல்லன்னா ✓ தொடுங்க.', en: 'Say "சரி" (yes), or tap ✓.', enMain: 'Say "yes", or tap ✓.' },
   obAgree: { ta: 'சரி', en: 'I agree' },
   obDisagree: { ta: 'வேண்டாம்', en: "I don't agree" },
   obDeclined: {
@@ -221,30 +227,93 @@ export const UI = {
     ta: 'படத்த தொட்டு, உங்க வீட்டுல சொல்ற மாதிரியே சொல்லுங்க. ஒரு வார்த்தைக்கு ஒரு நிமிஷம்.',
     en: 'Tap a picture and say the word your way. About a minute per word.',
   },
+
+  // ---- app language (Tamil / English) ----
+  appLang: { ta: 'ஆப் மொழி', en: 'App language' }, // check
+  appLangDetail: {
+    ta: 'ஆப் பேசுற மொழியும், திரையில பெருசா தெரியுற மொழியும். மார்க் எந்த மொழியிலயும் வேலை செய்யும்.', // check
+    en: 'The language the app speaks and shows first. Scoring works in any language.',
+  },
+  obLangTitle: { ta: 'ஆப் எந்த மொழியில பேசணும்?', en: 'Which language should the app speak?' }, // check
+  obLangTip: {
+    ta: 'தமிழ் தெரியலன்னா English தேர்ந்தெடுங்க. உங்க மொழியில எந்த வார்த்தையையும் பதிவு பண்ணலாம்: ஆப் சத்தத்த ஒப்பிடும், வார்த்தைய இல்ல.', // check
+    en: "Don't speak Tamil? Choose English, and record any word in your own language. The check compares sounds, not words, so any language works.",
+  },
+  anyLanguage: {
+    ta: 'எந்த மொழியும் சரி: உங்க மொழியில ஒரு வார்த்தைய பதிவு பண்ணுங்க (உதாரணமா "apple"), குழந்தை அத திரும்ப சொல்லட்டும். ஆப் சத்தத்த ஒப்பிடும்.', // check
+    en: 'Any language works: record a word in your own language (for example "apple"), then your child says it back. The check compares sounds, not words.',
+  },
+  sampleCheckOff: {
+    ta: 'மாதிரி குரல்: பெரியவங்க குரல் கண்டுபிடிப்பு இதுக்கு ஆஃப். நீங்களே உங்க குரல்ல சொல்லி பாக்கலாம்.', // check
+    en: 'Sample voice: the parent-voice check is off, so you can try it with your own voice.',
+  },
+  ownWordHint: {
+    ta: 'உங்க சொந்த வார்த்தைய இங்க டைப் பண்ணலாம், எந்த மொழியிலயும்.', // check
+    en: 'Type your own word here, in any language, then record it.',
+  },
 };
 
 const fill = (s, vars) => (vars ? s.replace(/\{(\w+)\}/g, (m, name) => (name in vars ? String(vars[name]) : m)) : s);
 
-/** Plain text of a key in one language, for attributes (placeholder, title). */
-export function t(k, lang = 'ta', vars) {
-  const e = UI[k];
-  if (!e) return k;
-  return fill(e[lang] ?? e.ta, vars);
+/** The app language for components: App.jsx provides settings.lang. */
+export const LangContext = createContext('ta');
+export const useLang = () => useContext(LangContext);
+
+/** The English of an entry for the given language (enMain in English mode, when present). */
+export function englishOf(e, lang) {
+  return lang === 'en' && e.enMain ? e.enMain : e.en;
 }
 
-/** Text for an aria-label: Tamil, plus the English in brackets when it is shown. */
+/**
+ * A { ta, en } pair as two lines: the large one, then the small one (see displayOrder in
+ * lang.js). The class names are positional: `mainClass` styles the large line and
+ * `subClass` the small one whichever language they hold; `lang` follows the text.
+ * as={null} renders the two lines without a wrapper.
+ */
+export function Pair({
+  ta,
+  en,
+  showEnglish,
+  as = 'span',
+  className = 'ui',
+  mainAs = 'span',
+  mainClass = 'ui-ta',
+  subAs = 'small',
+  subClass = 'gloss',
+  lang,
+  ...rest
+}) {
+  const ctx = useContext(LangContext);
+  const { main, sub } = pickLines({ ta, en }, lang || ctx, showEnglish);
+  const children = [
+    h(mainAs, { key: 'm', className: mainClass || undefined, lang: main.lang }, main.text),
+    sub ? h(subAs, { key: 's', className: subClass || undefined, lang: sub.lang }, sub.text) : null,
+  ];
+  if (as === null) return h(Fragment, null, ...children);
+  return h(as, { className, ...rest }, ...children);
+}
+
+/** Plain text of a key in one language (default: the app language), for attributes. */
+export function t(k, lang = appLang(), vars) {
+  const e = UI[k];
+  if (!e) return k;
+  return fill((lang === 'en' ? englishOf(e, 'en') : e[lang]) ?? e.ta, vars);
+}
+
+/**
+ * Text for an aria-label. Tamil mode: Tamil, plus the English in brackets when it is shown.
+ * English mode: English.
+ */
 export function label(k, showEnglish, vars) {
+  if (appLang() === 'en') return t(k, 'en', vars);
   return showEnglish ? `${t(k, 'ta', vars)} (${t(k, 'en', vars)})` : t(k, 'ta', vars);
 }
 
-/** Tamil, with the English gloss underneath in a smaller line when showEnglish is on. */
-export function T({ k, showEnglish, vars }) {
+/** One UI entry as a Pair: large line plus the smaller one (see Pair). `lang` overrides the app language. */
+export function T({ k, showEnglish, vars, lang: force }) {
   const e = UI[k];
+  const ctx = useContext(LangContext);
+  const lang = force || ctx;
   if (!e) return k;
-  return h(
-    'span',
-    { className: 'ui' },
-    h('span', { className: 'ui-ta', lang: 'ta' }, fill(e.ta, vars)),
-    showEnglish ? h('small', { className: 'gloss', lang: 'en' }, fill(e.en, vars)) : null,
-  );
+  return h(Pair, { ta: fill(e.ta, vars), en: fill(englishOf(e, lang), vars), showEnglish, lang });
 }

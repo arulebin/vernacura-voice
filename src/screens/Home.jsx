@@ -9,7 +9,8 @@ import { getReplies, replyUrl, markHeard } from '../api.js';
 import { tryPlayUrl } from '../audio/player.js';
 import { say } from '../voice/speak.js';
 import { Phrase } from './Practice.jsx';
-import { T, t, label } from '../data/ui-text.js';
+import { T, t, label, Pair } from '../data/ui-text.js';
+import LangToggle from './LangToggle.jsx';
 import { sampleIdsInUse } from '../data/sample.js';
 import { WORDS } from '../data/words.js';
 
@@ -70,12 +71,26 @@ function SampleCard({ onLoad, showEnglish: en }) {
         <small>
           <T k={state === 'loading' ? 'sampleLoading' : state === 'failed' ? 'sampleFailed' : 'trySampleDetail'} showEnglish={en} />
         </small>
+        <small className="sample-check-off">
+          <T k="sampleCheckOff" showEnglish={en} />
+        </small>
       </span>
     </button>
   );
 }
 
-export default function Home({ words = [], recordedCount, family, settings, child, micError, go, onStart, onLoadSample }) {
+export default function Home({
+  words = [],
+  recordedCount,
+  family,
+  settings,
+  child,
+  micError,
+  go,
+  onStart,
+  onLoadSample,
+  onLang,
+}) {
   const [goal, setGoal] = useState({ days: 0, goal: 5 });
   const [stickerCount, setStickerCount] = useState(0);
   const [replies, setReplies] = useState([]);
@@ -135,6 +150,7 @@ export default function Home({ words = [], recordedCount, family, settings, chil
           <T k="brand" showEnglish={en} />
         </h1>
         <nav className="links">
+          {onLang && <LangToggle lang={settings.lang} onChange={onLang} />}
           <button className="link" onClick={() => go('therapist')}>
             <T k="therapist" showEnglish={en} />
           </button>
@@ -170,14 +186,15 @@ export default function Home({ words = [], recordedCount, family, settings, chil
           <span className="start-icon" aria-hidden="true">
             ▶
           </span>
-          <span className="start-ta" lang="ta">
-            {t('startPractice')}
-          </span>
-          {en && (
-            <span className="start-en" lang="en">
-              {t('startPractice', 'en')}
-            </span>
-          )}
+          <Pair
+            as={null}
+            ta={t('startPractice', 'ta')}
+            en={t('startPractice', 'en')}
+            showEnglish={en}
+            mainClass="start-ta"
+            subAs="span"
+            subClass="start-en"
+          />
         </button>
         {!canStart && (
           <p className="hint">
@@ -192,6 +209,9 @@ export default function Home({ words = [], recordedCount, family, settings, chil
             </span>
             <span className="hint">
               <T k="sampleInUse" showEnglish={en} vars={{ n: sampleCount }} />
+            </span>
+            <span className="hint sample-check-off">
+              <T k="sampleCheckOff" showEnglish={en} />
             </span>
             <button type="button" className="link sample-own" onClick={() => go('words')}>
               <T k="recordOwn" showEnglish={en} />

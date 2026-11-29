@@ -1,4 +1,5 @@
-// First-run setup, spoken in Tamil, shown once (src/data/sample.js keeps the answers):
+// First-run setup, spoken in the app language, shown once (src/data/sample.js keeps the answers):
+//   0 language: தமிழ் or English (settings.lang), with a tip for people who don't speak Tamil
 //   1 welcome: what the app does
 //   2 the child's name: asked aloud, heard by dictation (Chrome), or typed
 //   3 consent: read aloud; the parent says "சரி" or taps ✓ (India's DPDP Act asks for a
@@ -12,10 +13,10 @@ import { say } from '../voice/speak.js';
 import { stopPlayback } from '../audio/player.js';
 import { dictate, stopDictation, listenForCommand, stopListening, speechSupported } from '../voice/commands.js';
 import { PHRASES } from '../data/phrases.js';
-import { T, label } from '../data/ui-text.js';
+import { T, t, label, Pair, useLang } from '../data/ui-text.js';
 import { cleanName, saveChild, saveConsent } from '../data/sample.js';
 
-const FULL_STEPS = ['welcome', 'name', 'consent', 'choose'];
+const FULL_STEPS = ['lang', 'welcome', 'name', 'consent', 'choose'];
 const AGES = [2, 3, 4, 5, 6, 7];
 
 function useAlive() {
@@ -39,21 +40,60 @@ function stopVoice() {
   }
 }
 
-/** A spoken line on screen: the Tamil as said, and the English gloss under it. */
+/** A spoken line on screen: the line as said, large, and the other language under it. */
 function Spoken({ id, showEnglish, big = false }) {
   const p = PHRASES[id];
   if (!p) return null;
   return (
-    <div className={`ob-spoken${big ? ' ob-spoken-big' : ''}`}>
-      <p className="ob-say" lang="ta">
-        {p.ta}
+    <Pair
+      as="div"
+      className={`ob-spoken${big ? ' ob-spoken-big' : ''}`}
+      ta={p.ta}
+      en={p.en}
+      showEnglish={showEnglish}
+      mainAs="p"
+      mainClass="ob-say"
+      subAs="p"
+      subClass="ob-say-en"
+    />
+  );
+}
+
+/** Step 0: the app language. Both languages always show here, whatever is chosen. */
+function LangStep({ lang, onPick }) {
+  return (
+    <>
+      <div className="ob-hero" aria-hidden="true">
+        🗣️
+      </div>
+      <h1 className="ob-title">
+        <T k="obLangTitle" showEnglish />
+      </h1>
+      <div className="ob-langs" role="group" aria-label="App language, ஆப் மொழி">
+        <button
+          type="button"
+          className={`ob-lang-btn${lang === 'ta' ? ' is-on' : ''}`}
+          aria-pressed={lang === 'ta'}
+          lang="ta"
+          onClick={() => onPick('ta')}
+        >
+          தமிழ்
+        </button>
+        <button
+          type="button"
+          className={`ob-lang-btn${lang === 'en' ? ' is-on' : ''}`}
+          aria-pressed={lang === 'en'}
+          lang="en"
+          onClick={() => onPick('en')}
+        >
+          English
+        </button>
+      </div>
+      <p className="ob-note ob-lang-tip">
+        {/* For people who don't read Tamil: English first here, whatever is chosen. */}
+        <T k="obLangTip" showEnglish lang="en" />
       </p>
-      {showEnglish && (
-        <p className="ob-say-en" lang="en">
-          {p.en}
-        </p>
-      )}
-    </div>
+    </>
   );
 }
 
@@ -347,6 +387,7 @@ function ConsentStep({ en, mode, onAgree, onSkipForNow }) {
 }
 
 function ChooseStep({ en, onOwn, onSample }) {
+  const lang = useLang();
   const [state, setState] = useState('idle'); // idle | loading | failed
   const alive = useAlive();
   const sample = async () => {
@@ -377,6 +418,11 @@ function ChooseStep({ en, onOwn, onSample }) {
           <small>
             <T k="obRecordOwnDetail" showEnglish={en} />
           </small>
+          {lang === 'en' && (
+            <small className="ob-any-lang" lang="en">
+              {t('anyLanguage', 'en')}
+            </small>
+          )}
         </span>
       </button>
       <button
@@ -411,6 +457,7 @@ export default function Onboarding({
   child,
   onProfile,
   onLoadSample,
+  onLang = () => {},
   onFinish,
   onConsented,
   onCancel,
@@ -428,7 +475,17 @@ export default function Onboarding({
   };
 
   let body;
-  if (step === 'welcome') {
+  if (step === 'lang') {
+    body = (
+      <LangStep
+        lang={settings.lang}
+        onPick={(l) => {
+          onLang(l);
+          nextStep();
+        }}
+      />
+    );
+  } else if (step === 'welcome') {
     body = <WelcomeStep en={en} onNext={nextStep} />;
   } else if (step === 'name') {
     body = (

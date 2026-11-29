@@ -7,7 +7,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { progressByWord, practiceDays, wordLabels } from '../store/db.js';
 import { getWordList } from '../api.js';
 import { WORDS } from '../data/words.js';
-import { T } from '../data/ui-text.js';
+import { T, Pair, useLang } from '../data/ui-text.js';
+import { WordName } from './Practice.jsx';
 import { TP, tp, labelP, WEEKDAYS, MONTHS } from '../data/ui-text-progress.js';
 import { calendarWeeks, orderWithSuggested, sparklinePath, WEEKLY_GOAL } from './progress-lib.js';
 import './progress.css';
@@ -137,7 +138,9 @@ export default function Progress({ go, settings, family }) {
 }
 
 function Calendar({ weeks, thisWeek, showEnglish }) {
+  // `en` shows the English gloss (Tamil mode); `inEn` = the app speaks English (English mode).
   const en = showEnglish;
+  const inEn = useLang() === 'en' || en;
   const total = weeks.reduce((n, w) => n + w.count, 0);
   return (
     <section className="pg-cal-wrap">
@@ -153,8 +156,7 @@ function Calendar({ weeks, thisWeek, showEnglish }) {
         <div className="pg-cal__row pg-cal__row--head" role="row">
           {WEEKDAYS.map((d) => (
             <span key={d.en} className="pg-cal__dow" role="columnheader">
-              <span lang="ta">{d.ta}</span>
-              {en && <small lang="en">{d.en}</small>}
+              <Pair as={null} ta={d.ta} en={d.en} showEnglish={en} mainClass="" subClass="" />
             </span>
           ))}
           <span className="pg-cal__dow pg-cal__dow--goal" role="columnheader" aria-label={`${WEEKLY_GOAL}/7`}>
@@ -166,7 +168,7 @@ function Calendar({ weeks, thisWeek, showEnglish }) {
             {w.days.map((d, i) => {
               const showMonth = d.day === 1 || (i === 0 && w === weeks[0]);
               const month = MONTHS[d.month];
-              const state = d.practised ? tp('dayPractised', en ? 'en' : 'ta') : tp('dayNot', en ? 'en' : 'ta');
+              const state = d.practised ? tp('dayPractised', inEn ? 'en' : 'ta') : tp('dayNot', inEn ? 'en' : 'ta');
               const cls = ['pg-day', d.practised && 'is-done', d.today && 'is-today', d.future && 'is-future']
                 .filter(Boolean)
                 .join(' ');
@@ -175,11 +177,11 @@ function Calendar({ weeks, thisWeek, showEnglish }) {
                   key={d.key}
                   className={cls}
                   role="cell"
-                  aria-label={d.future ? `${d.day} ${en ? month.en : month.ta}` : `${d.day} ${en ? month.en : month.ta}: ${state}`}
+                  aria-label={d.future ? `${d.day} ${inEn ? month.en : month.ta}` : `${d.day} ${inEn ? month.en : month.ta}: ${state}`}
                 >
                   {showMonth && (
-                    <small className="pg-day__month" lang={en ? 'en' : 'ta'} aria-hidden="true">
-                      {en ? month.en : month.ta}
+                    <small className="pg-day__month" lang={inEn ? 'en' : 'ta'} aria-hidden="true">
+                      {inEn ? month.en : month.ta}
                     </small>
                   )}
                   <span aria-hidden="true">{d.day}</span>
@@ -237,7 +239,8 @@ function band(score) {
 
 function WordCard({ p, info, showEnglish }) {
   const en = showEnglish;
-  const lang = en ? 'en' : 'ta';
+  const inEn = useLang() === 'en';
+  const lang = en || inEn ? 'en' : 'ta';
   const list = p.points.map((x) => Math.round(x.best)).join(', ') || tp('noScore', lang);
   const sparkLabel = tp('sparkLabel', lang, { w: info.label, list });
   return (
@@ -247,8 +250,14 @@ function WordCard({ p, info, showEnglish }) {
           {info.emoji}
         </span>
         <span className="pg-card__name">
-          <span lang="ta">{info.label}</span>
-          {en && info.en && <small className="gloss">{info.en}</small>}
+          {inEn ? (
+            <WordName word={WORDS.find((w) => w.id === p.wordId) || { ta: info.label }} label={info.label} />
+          ) : (
+            <>
+              <span lang="ta">{info.label}</span>
+              {en && info.en && <small className="gloss">{info.en}</small>}
+            </>
+          )}
         </span>
         {p.suggested && (
           <span className="pg-badge">

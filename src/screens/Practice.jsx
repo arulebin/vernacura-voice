@@ -11,21 +11,59 @@ import { listenForCommand } from '../voice/commands.js';
 import * as voiceCommands from '../voice/commands.js';
 import { PHRASES } from '../data/phrases.js';
 import { addAttempts, addRef, prevBest, saveSession } from '../store/db.js';
+import { Pair, t, useLang } from '../data/ui-text.js';
+import { appLang, isTamil, wordParts } from '../data/lang.js';
+import { samplePlan } from '../data/sample.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------- small shared pieces (also used by AddWord and Summary) ----------
 
-/** The spoken line, large Tamil with the English gloss underneath. */
+/**
+ * The spoken line: large, with the other language underneath (Tamil mode: Tamil, then the
+ * English gloss when showEnglish is on; English mode: English, then the Tamil). The class
+ * names are positional: phrase-ta is the large line, phrase-en the small one.
+ */
 export function Phrase({ id, showEnglish, live = true }) {
   const p = id && PHRASES[id];
   return (
-    <div className="phrase" aria-live={live ? 'polite' : undefined}>
-      <p className="phrase-ta" lang="ta">
-        {p ? p.ta : ' '}
-      </p>
-      {showEnglish && <p className="phrase-en">{p ? p.en : ' '}</p>}
-    </div>
+    <Pair
+      as="div"
+      className="phrase"
+      aria-live={live ? 'polite' : undefined}
+      ta={p ? p.ta : ' '}
+      en={p ? p.en : ' '}
+      showEnglish={showEnglish}
+      mainAs="p"
+      mainClass="phrase-ta"
+      subAs="p"
+      subClass="phrase-en"
+    />
+  );
+}
+
+/**
+ * A practice item's name. Tamil mode: the parent's label. English mode: the label, how to
+ * say a Tamil starter word, and its meaning, e.g. "பால் · paal · milk".
+ */
+export function WordName({ word, label = word?.label, className = '' }) {
+  const lang = useLang();
+  if (!word) return null;
+  const name = label ?? word.ta;
+  if (lang !== 'en') {
+    return (
+      <span className={className || undefined} lang="ta">
+        {name}
+      </span>
+    );
+  }
+  const p = wordParts(word, name);
+  return (
+    <span className={`${className} word-name-en`.trim()}>
+      <span lang={isTamil(p.label) ? 'ta' : 'en'}>{p.label}</span>
+      {p.roman && <span className="word-roman"> · {p.roman}</span>}
+      {p.en && <span className="word-meaning"> · {p.en}</span>}
+    </span>
   );
 }
 
@@ -148,7 +186,7 @@ function median(values) {
   return v[Math.floor(v.length / 2)];
 }
 
-function prepareWords(words) {
+function prepareWords(words, sampleIds = new Set()) {
   return words.map((w) => {
     // Approved child attempts are marked `extra`, so the scorer never mistakes
     // a match against the child's own earlier voice for the parent talking.
@@ -157,6 +195,8 @@ function prepareWords(words) {
     return {
       ...w,
       refs,
+      // Sample-voice references are not the parent: the runner skips the parent-voice checks.
+      sample: sampleIds.has(w.id),
       parentPitch: median(parentRefs.map((r) => r.pitch)),
       modelPcm: (parentRefs[0] || refs[0])?.pcm,
     };
@@ -173,6 +213,8 @@ export default function Practice({ words, mic, ensureMic, settings, onDone }) {
   const [status, setStatus] = useState('starting'); // starting | running | paused | saving | nomic
   const [burst, setBurst] = useState(0);
   const [meterRef, onLevel] = useLevel();
+  // Sample-family words skip the parent-voice checks; a sample-only session is 3 words.
+  const [plan] = useState(() => samplePlan(words));
 
   const micRef = useRef(mic);
   const ctlRef = useRef(null);
@@ -233,7 +275,7 @@ export default function Practice({ words, mic, ensureMic, settings, onDone }) {
         setStatus('nomic');
         return;
       }
-      if (!prepared.current) prepared.current = prepareWords(words);
+      if (!prepared.current) prepared.current = prepareWords(words, plan.sampleIds);
       const a = acc.current;
       const done = new Set(a.results.map((r) => r.wordId));
       const list = resume
@@ -280,7 +322,11 @@ export default function Practice({ words, mic, ensureMic, settings, onDone }) {
         out = await runSession({
           words: list,
           deps,
-          settings: { ...settings, skipIntro: resume },
+          settings: {
+            ...settings,
+            skipIntro: resume,
+            ...(plan.wordsPerSession ? { wordsPerSession: plan.wordsPerSession } : {}),
+          },
           signal: ctl.signal,
           preselected: resume,
           carry,
@@ -302,7 +348,7 @@ export default function Practice({ words, mic, ensureMic, settings, onDone }) {
       if (out.status === 'paused') setStatus('paused');
       else finish(out.status);
     },
-    [words, settings, onLevel, finish],
+    [words, settings, onLevel, finish, plan],
   );
 
   useEffect(() => {
@@ -340,11 +386,11 @@ export default function Practice({ words, mic, ensureMic, settings, onDone }) {
   const ear = view.listening;
   const pt = view.phase === 'feedback' ? null : PHASE_TEXT[view.phase];
   const phaseText = pt ? (
-    <>
-      <span lang="ta">{pt.ta}</span>
-      {settings.showEnglish && pt.en && <small className="gloss" lang="en"> {pt.en}</small>}
-    </>
+    <Pair as={null} ta={pt.ta} en={pt.en} showEnglish={settings.showEnglish && Boolean(pt.en)} mainClass="" />
   ) : '';
+  // One short line in the app language: the practice screen has little room.
+  const sampleWord = Boolean(w && plan.sampleIds.has(w.id));
+  const lang = appLang();
 
   return (
     <main className={`screen practice phase-${view.phase} band-${view.band || 'none'}`}>
@@ -365,11 +411,7 @@ export default function Practice({ words, mic, ensureMic, settings, onDone }) {
           <span className={`picture-emoji ${w?.glyph ? 'picture-glyph' : ''}`} role="img" aria-label={w?.en || 'picture'} lang={w?.glyph ? 'ta' : undefined}>
             {w?.glyph || w?.emoji || '🌼'}
           </span>
-          {w && (
-            <span className="picture-label" lang="ta">
-              {w.label}
-            </span>
-          )}
+          {w && <WordName word={w} className="picture-label" />}
         </div>
         <Stars n={view.phase === 'feedback' || view.phase === 'command' ? view.stars || 0 : 0} />
         <p className="phase-text">
@@ -383,6 +425,13 @@ export default function Practice({ words, mic, ensureMic, settings, onDone }) {
       </section>
 
       <Phrase id={view.phraseId} showEnglish={settings.showEnglish} />
+
+      {sampleWord && (
+        <p className="hint sample-check-off" lang={lang}>
+          <span aria-hidden="true">🔈 </span>
+          {t('sampleCheckOff', lang)}
+        </p>
+      )}
 
       {status === 'nomic' && (
         <div className="notice">
@@ -420,10 +469,7 @@ export default function Practice({ words, mic, ensureMic, settings, onDone }) {
               <span className="cmd-icon" aria-hidden="true">
                 {b.icon}
               </span>
-              <span className="cmd-ta" lang="ta">
-                {b.ta}
-              </span>
-              {settings.showEnglish && <span className="cmd-en">{b.en}</span>}
+              <Pair as={null} ta={b.ta} en={b.en} showEnglish={settings.showEnglish} mainClass="cmd-ta" subAs="span" subClass="cmd-en" />
             </button>
           ))}
         </div>

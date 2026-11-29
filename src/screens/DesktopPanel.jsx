@@ -4,6 +4,7 @@
 // exactly the layout they had before. Styles: src/desktop.css.
 
 import { useEffect, useRef } from 'react';
+import LangToggle from './LangToggle.jsx';
 
 const STEP_FOR_SCREEN = { words: 1, add: 1, practice: 2, summary: 3 };
 
@@ -50,7 +51,7 @@ const STEPS = [
     n: 2,
     Icon: StarsIcon,
     title: 'The child says it back',
-    body: <>The phone checks it against the parent&rsquo;s voice and answers in Tamil, with stars.</>,
+    body: <>The phone checks it against the parent&rsquo;s voice and answers in Tamil or English, with stars.</>,
     quote: { ta: 'சூப்பர்! நல்லா சொல்லிட்ட!', en: 'Super! You said it well!', stars: true },
   },
   {
@@ -62,35 +63,42 @@ const STEPS = [
   },
 ];
 
-const FACTS = ['Works in Tamil', 'Checked on the phone, no API keys', 'Open source'];
+const FACTS = ['Tamil or English', 'Scored in any language', 'Checked on the phone, no API keys', 'Open source'];
 
-function tipFor(screen, child) {
+// What the parent says, in the app language: Tamil words in Tamil mode, English in English mode.
+const SAY = {
+  ta: { yes: '“சரி”', no: '“இல்ல”', next: '“அடுத்தது” (next)', again: '“மறுபடியும்” (again)' },
+  en: { yes: '“yes”', no: '“no”', next: '“next”', again: '“again”' },
+};
+
+function tipFor(screen, child, lang = 'ta') {
+  const w = SAY[lang] || SAY.ta;
   switch (screen) {
     case 'words':
     case 'add':
       return {
         label: 'Recording a word',
-        text: 'Hands free: the parent says the word twice, hears it back, then says “சரி” to save it or “இல்ல” to record again.',
+        text: `Hands free: the parent says the word twice, hears it back, then says ${w.yes} to save it or ${w.no} to record again.`,
       };
     case 'practice':
       return {
         label: 'Practice',
-        text: `${child} sees only stars, never numbers. After the feedback the parent can say “அடுத்தது” (next) or “மறுபடியும்” (again), hands free.`,
+        text: `${child} sees only stars, never numbers. After the feedback the parent can say ${w.next} or ${w.again}, hands free.`,
       };
     case 'summary':
       return {
         label: 'After the session',
-        text: 'The parent sees the scores for each word. Nothing is uploaded until the parent says “சரி” to send.',
+        text: `The parent sees the scores for each word. Nothing is uploaded until the parent says ${w.yes} to send.`,
       };
     case 'onboarding':
       return {
         label: 'First visit',
-        text: 'A short setup, spoken in Tamil: the child’s name, then the parent’s consent before anything is recorded.',
+        text: `A short setup, spoken in ${lang === 'en' ? 'English' : 'Tamil'}: the language, the child’s name, then the parent’s consent before anything is recorded.`,
       };
     case 'consent':
       return {
         label: 'Consent first',
-        text: 'Nothing is recorded until the parent says “சரி” or taps ✓.',
+        text: `Nothing is recorded until the parent says ${w.yes} or taps ✓.`,
       };
     case 'progress':
       return {
@@ -100,7 +108,7 @@ function tipFor(screen, child) {
     case 'settings':
       return {
         label: 'Settings',
-        text: 'The English text and the parent-voice check can each be switched off here.',
+        text: 'The app language, the English text and the parent-voice check are all set here.',
       };
     case 'therapist':
       return {
@@ -110,7 +118,7 @@ function tipFor(screen, child) {
     default:
       return {
         label: 'On the phone',
-        text: 'Record a word, then start a session of 5 words. The parent runs it by speaking Tamil.',
+        text: `Record a word, then start a session of 5 words. The parent runs it by speaking ${lang === 'en' ? 'English' : 'Tamil'}.`,
       };
   }
 }
@@ -129,11 +137,11 @@ function Mixed({ text }) {
   );
 }
 
-export default function DesktopPanel({ screen = 'home', onTrySample, onStart, hasWords, childName }) {
+export default function DesktopPanel({ screen = 'home', onTrySample, onStart, hasWords, childName, lang = 'ta', onLang }) {
   const active = STEP_FOR_SCREEN[screen] || 0;
   const compact = screen === 'therapist';
   const child = childName ? childName : 'Your child';
-  const tip = tipFor(screen, child);
+  const tip = tipFor(screen, child, lang);
   const showActions = screen === 'home' || screen === 'words' || screen === 'summary';
   const showSample = showActions && !hasWords && typeof onTrySample === 'function';
   const showStart = showActions && hasWords && typeof onStart === 'function';
@@ -156,6 +164,17 @@ export default function DesktopPanel({ screen = 'home', onTrySample, onStart, ha
             வீட்டிலேயே பேச்சுப் பயிற்சி, பெற்றோரின் சொந்தக் குரலில்
           </span>
         </p>
+
+        {onLang && !compact && (
+          <div className="dk-reviewer">
+            <LangToggle lang={lang} onChange={onLang} className="dk-lang" />
+            <p className="dk-reviewer-tip">
+              Don&rsquo;t speak Tamil? Record any word in your own language as the parent (for example
+              &ldquo;apple&rdquo;), then say it back as the child. The check compares sounds, not words, so it works
+              in any language.
+            </p>
+          </div>
+        )}
 
         {(showSample || showStart) && (
           <div className="dk-actions">

@@ -9,8 +9,9 @@ import { encodeWav, toBase64 } from '../audio/wav.js';
 import { say } from '../voice/speak.js';
 import { listenForCommand, dictate, speechSupported } from '../voice/commands.js';
 import * as voiceCommands from '../voice/commands.js';
-import { Phrase, LevelMeter, useLevel, useAnswer, stopListeningIfPossible } from './Practice.jsx';
-import { T, t, label } from '../data/ui-text.js';
+import { Phrase, LevelMeter, useLevel, useAnswer, stopListeningIfPossible, WordName } from './Practice.jsx';
+import { T, t, label, useLang } from '../data/ui-text.js';
+import { wordById } from '../data/words.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const wavB64 = (pcm) => toBase64(encodeWav(pcm, 16000));
@@ -24,6 +25,7 @@ function stopDictationIfPossible() {
 }
 
 export default function Summary({ session, family, settings, mic, ensureMic, onHome }) {
+  const lang = useLang();
   const [goal, setGoal] = useState({ days: 0, goal: 5 });
   const [step, setStep] = useState('idle'); // idle | asking | recording | review | sending | sent | failed | skipped
   const [phrase, setPhrase] = useState(null);
@@ -124,7 +126,7 @@ export default function Summary({ session, family, settings, mic, ensureMic, onH
     setPartial('');
     let latest = '';
     const dictation = speechSupported()
-      ? dictate({ lang: 'ta-IN', maxMs: 60000, onPartial: (t) => setPartial((latest = t || '')) }).catch(() => '')
+      ? dictate({ maxMs: 60000, onPartial: (t) => setPartial((latest = t || '')) }).catch(() => '') // app language
       : Promise.resolve('');
     const pcm = await m.recordFree({ maxMs: 60000, endSilenceMs: 3000, onLevel });
     stopDictationIfPossible();
@@ -201,7 +203,7 @@ export default function Summary({ session, family, settings, mic, ensureMic, onH
                 <span className="res-emoji" aria-hidden="true">
                   {r.emoji}
                 </span>{' '}
-                <span lang="ta">{r.label}</span>
+                <WordName word={wordById(r.wordId) || { ta: r.label }} label={r.label} />
               </td>
               <td>{r.tries}</td>
               <td>
@@ -228,7 +230,7 @@ export default function Summary({ session, family, settings, mic, ensureMic, onH
         {(step === 'recording' || step === 'asking') && <LevelMeter meterRef={meterRef} />}
         {step === 'recording' && (
           <>
-            <p className="transcript live" lang="ta">
+            <p className="transcript live" lang={lang}>
               {partial || '…'}
             </p>
             <button className="btn btn-secondary" onClick={() => micRef.current?.stop()}>
@@ -242,7 +244,7 @@ export default function Summary({ session, family, settings, mic, ensureMic, onH
               <T k="whatWeHeard" showEnglish={en} />
             </span>
             <textarea
-              lang="ta"
+              lang={lang}
               rows={3}
               value={transcript}
               onChange={(e) => setTranscript(e.target.value)}

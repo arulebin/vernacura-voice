@@ -10,7 +10,8 @@ import { playPcm, beep } from '../audio/player.js';
 import { say } from '../voice/speak.js';
 import { listenForCommand } from '../voice/commands.js';
 import { Phrase, LevelMeter, useLevel, useAnswer, stopListeningIfPossible } from './Practice.jsx';
-import { T, label as ariaLabel } from '../data/ui-text.js';
+import { T, t, label as ariaLabel, useLang } from '../data/ui-text.js';
+import { isTamil, wordParts } from '../data/lang.js';
 import { TC, labelC } from '../data/ui-text-content.js';
 import { CATEGORIES, LEVELS, categoryOf, suggestedFirst } from '../data/words.js';
 import * as api from '../api.js';
@@ -46,6 +47,7 @@ async function loadSuggested() {
 const HINT_KEY = { sounds: 'soundsHint', sentences: 'sentencesHint' };
 
 function WordGrid({ words, go, showEnglish: en }) {
+  const lang = useLang();
   const [cat, setCat] = useState(view.cat);
   const [level, setLevel] = useState(view.level);
   const [suggested, setSuggested] = useState(null);
@@ -129,6 +131,12 @@ function WordGrid({ words, go, showEnglish: en }) {
       </div>
 
       <p className="hint">{hintKey ? <TC k={hintKey} showEnglish={en} /> : <T k="wordsHint" showEnglish={en} />}</p>
+      {lang === 'en' && (
+        // English mode only, for people who don't speak Tamil: one English line is enough.
+        <p className="hint aw-any-lang" lang="en">
+          {t('anyLanguage', 'en')}
+        </p>
+      )}
 
       {shown.length === 0 && (
         <p className="hint">
@@ -161,13 +169,17 @@ function WordGrid({ words, go, showEnglish: en }) {
                   {w.emoji}
                 </span>
               )}
-              <span className={`tile-label ${quietLabel ? 'aw-sr-only' : ''}`} lang="ta">
+              <span className={`tile-label ${quietLabel ? 'aw-sr-only' : ''}`} lang={isTamil(w.label) ? 'ta' : 'en'}>
                 {w.label}
               </span>
-              {en && (
-                <span className="tile-en gloss" lang="en">
-                  {w.en}
-                </span>
+              {lang === 'en' ? (
+                <TileEnglish word={w} />
+              ) : (
+                en && (
+                  <span className="tile-en gloss" lang="en">
+                    {w.en}
+                  </span>
+                )
               )}
               {done && (
                 <span className="tick" role="img" aria-label={ariaLabel('recorded', en)}>
@@ -182,7 +194,20 @@ function WordGrid({ words, go, showEnglish: en }) {
   );
 }
 
+/** English mode: how to say a Tamil starter word and what it means ("paal · milk"), set larger. */
+function TileEnglish({ word }) {
+  const p = wordParts(word, word.label);
+  const text = [p.roman, p.en].filter(Boolean).join(' · ');
+  if (!text) return null;
+  return (
+    <span className="tile-en tile-en-main" lang="en">
+      {text}
+    </span>
+  );
+}
+
 function Recorder({ word, settings, mic, ensureMic, onSaved, go }) {
+  const lang = useLang();
   const [label, setLabel] = useState(word.label);
   const [step, setStep] = useState('ready'); // ready | opening | take1 | take2 | review | ask | saving | saved | error
   const [phrase, setPhrase] = useState(null);
@@ -323,12 +348,32 @@ function Recorder({ word, settings, mic, ensureMic, onSaved, go }) {
         </p>
       )}
 
-      <label className="field">
+      {lang === 'en' && (
+        // English mode only, for people who don't speak Tamil: one English line is enough.
+        <p className="hint aw-any-lang" lang="en">
+          {t('anyLanguage', 'en')}
+        </p>
+      )}
+
+      <label className={`field${lang === 'en' ? ' aw-own-word' : ''}`}>
         <span>
           <T k="familyWord" showEnglish={en} />
         </span>
-        <input lang="ta" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={40} disabled={busy} />
+        <input
+          lang={isTamil(label) ? 'ta' : 'en'}
+          value={label}
+          onChange={(e) => setLabel(e.target.value)}
+          onFocus={(e) => lang === 'en' && e.target.select()}
+          maxLength={40}
+          disabled={busy}
+          placeholder={lang === 'en' ? 'apple' : undefined}
+        />
         <small>
+          {lang === 'en' && (
+            <span className="aw-own-hint" lang="en">
+              {t('ownWordHint', 'en')}
+            </span>
+          )}
           <T k="starterWord" showEnglish={en} vars={{ ta: word.ta, en: word.en }} />
         </small>
       </label>

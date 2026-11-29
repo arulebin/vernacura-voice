@@ -1,10 +1,13 @@
 // On-screen text for the practice-content screens (category tabs, level chips,
 // therapist suggestions). Same shape and rules as ui-text.js: every entry is
 // { ta, en }, Tamil first in everyday spoken Tamil, English as a smaller gloss
-// shown only when settings.showEnglish is on. Lines marked `// check` need a
+// shown only when settings.showEnglish is on (English mode flips the order, see
+// displayOrder in lang.js). Lines marked `// check` need a
 // native speaker's review. {name} placeholders are filled from `vars`.
 
 import { createElement as h } from 'react';
+import { appLang } from './lang.js';
+import { Pair } from './ui-text.js';
 import { CATEGORIES } from './words.js';
 
 export const CONTENT_UI = {
@@ -31,26 +34,22 @@ export const CONTENT_UI = {
 
 const fill = (s, vars) => (vars ? s.replace(/\{(\w+)\}/g, (m, name) => (name in vars ? String(vars[name]) : m)) : s);
 
-/** Plain text of a key in one language, for attributes. */
-export function tc(k, lang = 'ta', vars) {
+/** Plain text of a key in one language (default: the app language), for attributes. */
+export function tc(k, lang = appLang(), vars) {
   const e = CONTENT_UI[k];
   if (!e) return k;
   return fill(e[lang] ?? e.ta, vars);
 }
 
-/** Text for an aria-label: Tamil, plus the English in brackets when it is shown. */
+/** Text for an aria-label: Tamil (plus the English in brackets when shown), or English in English mode. */
 export function labelC(k, showEnglish, vars) {
+  if (appLang() === 'en') return tc(k, 'en', vars);
   return showEnglish ? `${tc(k, 'ta', vars)} (${tc(k, 'en', vars)})` : tc(k, 'ta', vars);
 }
 
-/** Tamil with the English gloss underneath; the same markup as T in ui-text.js. */
+/** The large line and the smaller one, in the app language's order; same markup as T in ui-text.js. */
 export function TC({ k, showEnglish, vars }) {
   const e = CONTENT_UI[k];
   if (!e) return k;
-  return h(
-    'span',
-    { className: 'ui' },
-    h('span', { className: 'ui-ta', lang: 'ta' }, fill(e.ta, vars)),
-    showEnglish ? h('small', { className: 'gloss', lang: 'en' }, fill(e.en, vars)) : null,
-  );
+  return h(Pair, { ta: fill(e.ta, vars), en: fill(e.en, vars), showEnglish });
 }

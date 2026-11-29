@@ -21,18 +21,25 @@ import { playPcm } from './audio/player.js';
 import { WORDS } from './data/words.js';
 import { getWords } from './store/db.js';
 import { isOnboarded, markOnboarded, readChild, readConsent, hasConsent, loadSampleFamily } from './data/sample.js';
+import { normaliseLang, setAppLang } from './data/lang.js';
+import { LangContext } from './data/ui-text.js';
 import './desktop.css';
 
 const SETTINGS_KEY = 'vernacura.settings';
 const FAMILY_KEY = 'vernacura.family';
-const DEFAULT_SETTINGS = { pitchCheck: true, showEnglish: true };
+// lang: 'ta' (default) | 'en', the app language (src/data/lang.js).
+const DEFAULT_SETTINGS = { pitchCheck: true, showEnglish: true, lang: 'ta' };
 
 function loadSettings() {
+  let s;
   try {
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') };
+    s = { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') };
   } catch {
-    return { ...DEFAULT_SETTINGS };
+    s = { ...DEFAULT_SETTINGS };
   }
+  s.lang = normaliseLang(s.lang);
+  setAppLang(s.lang);
+  return s;
 }
 
 const usesMic = (route) => route === 'practice' || route === 'summary' || route === 'words' || route.startsWith('add:');
@@ -118,6 +125,8 @@ export default function App() {
     });
   }, []);
 
+  const setLang = useCallback((l) => updateSettings({ lang: normaliseLang(l) }), [updateSettings]);
+
   const updateFamily = useCallback((code) => {
     if (!/^\d{6}$/.test(code)) return false;
     try {
@@ -189,6 +198,13 @@ export default function App() {
     }
   }, [ensureMic, go, refreshProfile]);
 
+  // The plain text helpers (speak.js, commands.js, ui-text.js) read the language from here;
+  // set it before any screen renders.
+  const lang = setAppLang(settings.lang);
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
   const recorded = words.filter((w) => w.refs.length > 0);
   const screenName = route.split(':')[0];
   let screen;
@@ -201,6 +217,7 @@ export default function App() {
         child={profile.child}
         onProfile={refreshProfile}
         onLoadSample={loadSample}
+        onLang={setLang}
         onFinish={finishOnboarding}
         onConsented={consented}
         onCancel={() => go('home')}
@@ -218,6 +235,7 @@ export default function App() {
         go={go}
         onStart={start}
         onLoadSample={loadSample}
+        onLang={setLang}
       />
     );
   } else if (route === 'words' || route.startsWith('add:')) {
@@ -284,14 +302,18 @@ export default function App() {
   }
 
   return (
-    <DesktopShell
-      screen={screenName}
-      hasWords={recorded.length > 0}
-      childName={profile.child?.name}
-      onTrySample={route === 'home' ? () => loadSample().catch(() => {}) : undefined}
-      onStart={route === 'home' ? start : undefined}
-    >
-      <div className={`app route-${screenName}`}>{screen}</div>
-    </DesktopShell>
+    <LangContext.Provider value={lang}>
+      <DesktopShell
+        screen={screenName}
+        lang={lang}
+        onLang={setLang}
+        hasWords={recorded.length > 0}
+        childName={profile.child?.name}
+        onTrySample={route === 'home' ? () => loadSample().catch(() => {}) : undefined}
+        onStart={route === 'home' ? start : undefined}
+      >
+        <div className={`app route-${screenName}`}>{screen}</div>
+      </DesktopShell>
+    </LangContext.Provider>
   );
 }
