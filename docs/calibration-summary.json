@@ -1,5 +1,6 @@
 {
-  "createdAt": "2026-11-29T08:09:19.287Z",
+  "createdAt": "2026-11-29T08:56:42.619Z",
+  "data": "synthetic Tamil TTS speech (Microsoft edge-tts neural voices); child-like = pitch + formants x1.35 (asetrate), tempo restored. Not real children.",
   "parents": [
     "ta-IN-PallaviNeural",
     "ta-IN-ValluvarNeural"
@@ -19,6 +20,15 @@
     "fr-FR-RemyMultilingualNeural",
     "it-IT-GiuseppeMultilingualNeural",
     "ko-KR-HyunsuMultilingualNeural"
+  ],
+  "voiceHalfA": [
+    "ta-LK-SaranyaNeural",
+    "ta-MY-SuryaNeural",
+    "ta-SG-VenbaNeural",
+    "en-US-EmmaMultilingualNeural",
+    "fr-FR-VivienneMultilingualNeural",
+    "en-US-BrianMultilingualNeural",
+    "it-IT-GiuseppeMultilingualNeural"
   ],
   "words": [
     "amma",
@@ -42,499 +52,3661 @@
     "aappil",
     "muttai"
   ],
-  "take2": {
-    "rate": "-15%",
-    "pitch": "+8Hz"
-  },
-  "childTransform": "pitch + formants x1.35 (asetrate), tempo restored",
-  "note": "ta-LK/MY/SG voices share the ta-IN voice models; rows marked real exclude same-model (near-copy) pairs",
-  "scoring": {
-    "current": {
-      "good": 2.09,
-      "bad": 3
+  "extraWords": [
+    {
+      "id": "vali",
+      "ta": "வலி"
     },
-    "fitted": {
-      "good": 2.09,
-      "bad": 3
+    {
+      "id": "vazhi",
+      "ta": "வழி"
+    }
+  ],
+  "nearMiss": [
+    {
+      "target": "kaar",
+      "id": "nm_taar",
+      "ta": "டார்",
+      "kind": "k -> retroflex t (fronting)",
+      "clip": "nm_taar"
     },
-    "fitTargets": {
-      "diff75": 0.04,
-      "diff50": 0.12
+    {
+      "target": "kaar",
+      "id": "nm_thaar",
+      "ta": "தார்",
+      "kind": "k -> dental th (fronting)",
+      "clip": "nm_thaar"
+    },
+    {
+      "target": "kaakkaa",
+      "id": "nm_taattaa",
+      "ta": "டாட்டா",
+      "kind": "k -> t (fronting)",
+      "clip": "nm_taattaa"
+    },
+    {
+      "target": "paal",
+      "id": "nm_paa",
+      "ta": "பா",
+      "kind": "final consonant dropped",
+      "clip": "nm_paa"
+    },
+    {
+      "target": "meen",
+      "id": "nm_mee",
+      "ta": "மீ",
+      "kind": "final consonant dropped",
+      "clip": "nm_mee"
+    },
+    {
+      "target": "paappa",
+      "src": "appa",
+      "kind": "first syllable dropped (= அப்பா, a recorded word)",
+      "clip": "appa"
+    },
+    {
+      "target": "bus",
+      "id": "nm_but",
+      "ta": "பட்",
+      "kind": "final s -> t",
+      "clip": "nm_but"
+    },
+    {
+      "target": "thanni",
+      "id": "nm_thanni_dental",
+      "ta": "தன்னி",
+      "kind": "retroflex n -> dental n",
+      "clip": "nm_thanni_dental"
+    },
+    {
+      "target": "poonai",
+      "id": "nm_poonaa",
+      "ta": "பூனா",
+      "kind": "final ai -> aa",
+      "clip": "nm_poonaa"
+    },
+    {
+      "target": "muttai",
+      "id": "nm_muthai",
+      "ta": "முத்தை",
+      "kind": "retroflex t -> dental th",
+      "clip": "nm_muthai"
+    },
+    {
+      "target": "vali",
+      "src": "vazhi",
+      "kind": "minimal pair l / zh (வழி for வலி)",
+      "clip": "vazhi"
+    },
+    {
+      "target": "vazhi",
+      "src": "vali",
+      "kind": "minimal pair zh / l (வலி for வழி)",
+      "clip": "vali"
+    }
+  ],
+  "takes": {
+    "take2": {
+      "rate": "-15%",
+      "pitch": "+8Hz"
+    },
+    "take3": {
+      "rate": "+10%",
+      "pitch": "-5Hz"
     }
   },
-  "percentiles": {
-    "same": {
-      "p5": 1.9503,
-      "p10": 2.0436,
-      "p25": 2.1691,
-      "p50": 2.329,
-      "p75": 2.57,
-      "p90": 2.7712
+  "method": {
+    "heldOut": "constants fitted on one (child-voice half, target-word half) quadrant and tested on the opposite quadrant (other voices and other target words); the 4 test quadrants are pooled",
+    "real": "real = the child voice is a different TTS model from the parent (near-copy ta-LK/MY/SG voices against their own ta-IN model excluded)",
+    "unrecorded": "cohort for a different word excludes the said word (the parent has not recorded it); \"recorded\" keeps it",
+    "passAtFpr5": "share passing a held-out threshold set to pass 5% of real-speaker different words (matched operating point)",
+    "auc": "ROC AUC of the raw value (-distance, or margin) for same word vs different word, real-speaker pairs; threshold-free",
+    "fitTargets": {
+      "absolute": {
+        "diff75": 0.04,
+        "diff50": 0.12
+      },
+      "cohort": {
+        "diff75": 0.015,
+        "diff50": 0.075
+      },
+      "note": "absolute fitted on all-voice different words; cohort on real-speaker unrecorded different words"
     },
-    "sameAccent": {
-      "p5": 2.0108,
-      "p10": 2.0768,
-      "p25": 2.2229,
-      "p50": 2.3873,
-      "p75": 2.5912,
-      "p90": 2.7922
+    "methods": {
+      "absolute": "absolute",
+      "cohort": "cohort@target-warp",
+      "cohortAllWarps": "cohort@all-warps"
+    }
+  },
+  "shipped": {
+    "features": {
+      "deltas": 0
     },
-    "sameTamil": {
-      "p5": 1.8988,
-      "p10": 1.9365,
-      "p25": 2.0935,
-      "p50": 2.2444,
-      "p75": 2.3799,
-      "p90": 2.7626
+    "scoring": {
+      "good": 2.09,
+      "bad": 3
     },
-    "sameCopy": {
-      "p5": 0.7174,
-      "p10": 0.7385,
-      "p25": 0.7923,
-      "p50": 0.8626,
-      "p75": 1.0131,
-      "p90": 1.191
+    "cohort": {
+      "k": 3,
+      "minWords": 8,
+      "warps": "all",
+      "good": 0.146,
+      "bad": -0.119,
+      "bySize": {
+        "all": [
+          {
+            "n": 5,
+            "good": 0.231,
+            "bad": -0.043
+          },
+          {
+            "n": 8,
+            "good": 0.195,
+            "bad": -0.076
+          },
+          {
+            "n": 10,
+            "good": 0.188,
+            "bad": -0.093
+          },
+          {
+            "n": 14,
+            "good": 0.159,
+            "bad": -0.103
+          },
+          {
+            "n": 19,
+            "good": 0.146,
+            "bad": -0.119
+          }
+        ],
+        "target": [
+          {
+            "n": 5,
+            "good": 0.265,
+            "bad": 0.007
+          },
+          {
+            "n": 8,
+            "good": 0.223,
+            "bad": -0.025
+          },
+          {
+            "n": 10,
+            "good": 0.218,
+            "bad": -0.05
+          },
+          {
+            "n": 14,
+            "good": 0.19,
+            "bad": -0.061
+          },
+          {
+            "n": 19,
+            "good": 0.17,
+            "bad": -0.069
+          }
+        ]
+      }
     },
-    "sameOneRef": {
-      "p5": 1.9934,
-      "p10": 2.0768,
-      "p25": 2.2056,
-      "p50": 2.3829,
-      "p75": 2.62,
-      "p90": 2.8234
+    "defaultMethod": "cohort",
+    "evaluatedAs": "cohortAllWarps",
+    "uncertain": {
+      "band": 8,
+      "flagExtremeWarp": false
     },
-    "otherAdult": {
-      "p5": 2.0414,
-      "p10": 2.1388,
-      "p25": 2.3361,
-      "p50": 2.5998,
-      "p75": 2.7999,
-      "p90": 2.9728
+    "sameVoice": {
+      "maxDistance": 1.74
+    }
+  },
+  "fittedOnAll": {
+    "absolute": {
+      "good": 2.09,
+      "bad": 3
     },
-    "take2": {
-      "p5": 0.8911,
-      "p10": 0.9105,
-      "p25": 0.9816,
-      "p50": 1.0962,
-      "p75": 1.2231,
-      "p90": 1.2885
+    "cohort": {
+      "good": 0.17,
+      "bad": -0.069
     },
-    "diff": {
-      "p5": 2.3677,
-      "p10": 2.5109,
-      "p25": 2.716,
-      "p50": 2.915,
-      "p75": 3.104,
-      "p90": 3.2682
+    "cohort:size5": {
+      "good": 0.265,
+      "bad": 0.007
     },
-    "diffReal": {
-      "p5": 2.4933,
-      "p10": 2.5949,
-      "p25": 2.7641,
-      "p50": 2.9445,
-      "p75": 3.1222,
-      "p90": 3.2797
+    "cohort:size8": {
+      "good": 0.223,
+      "bad": -0.025
+    },
+    "cohort:size10": {
+      "good": 0.218,
+      "bad": -0.05
+    },
+    "cohort:size14": {
+      "good": 0.19,
+      "bad": -0.061
+    },
+    "cohortAllWarps": {
+      "good": 0.146,
+      "bad": -0.119
+    },
+    "cohortAllWarps:size5": {
+      "good": 0.231,
+      "bad": -0.043
+    },
+    "cohortAllWarps:size8": {
+      "good": 0.195,
+      "bad": -0.076
+    },
+    "cohortAllWarps:size10": {
+      "good": 0.188,
+      "bad": -0.093
+    },
+    "cohortAllWarps:size14": {
+      "good": 0.159,
+      "bad": -0.103
+    }
+  },
+  "cohortBySize": {
+    "cohort": [
+      {
+        "n": 5,
+        "good": 0.265,
+        "bad": 0.007
+      },
+      {
+        "n": 8,
+        "good": 0.223,
+        "bad": -0.025
+      },
+      {
+        "n": 10,
+        "good": 0.218,
+        "bad": -0.05
+      },
+      {
+        "n": 14,
+        "good": 0.19,
+        "bad": -0.061
+      },
+      {
+        "n": 19,
+        "good": 0.17,
+        "bad": -0.069
+      }
+    ],
+    "cohortAllWarps": [
+      {
+        "n": 5,
+        "good": 0.231,
+        "bad": -0.043
+      },
+      {
+        "n": 8,
+        "good": 0.195,
+        "bad": -0.076
+      },
+      {
+        "n": 10,
+        "good": 0.188,
+        "bad": -0.093
+      },
+      {
+        "n": 14,
+        "good": 0.159,
+        "bad": -0.103
+      },
+      {
+        "n": 19,
+        "good": 0.146,
+        "bad": -0.119
+      }
+    ]
+  },
+  "heldOutFits": {
+    "10": {
+      "absolute": {
+        "good": 2.11,
+        "bad": 3.03
+      },
+      "cohort": {
+        "good": 0.169,
+        "bad": -0.075
+      },
+      "cohort:size5": {
+        "good": 0.264,
+        "bad": -0.008
+      },
+      "cohort:size8": {
+        "good": 0.223,
+        "bad": -0.039
+      },
+      "cohort:size10": {
+        "good": 0.226,
+        "bad": -0.067
+      },
+      "cohort:size14": {
+        "good": 0.183,
+        "bad": -0.066
+      },
+      "cohortAllWarps": {
+        "good": 0.153,
+        "bad": -0.143
+      },
+      "cohortAllWarps:size5": {
+        "good": 0.252,
+        "bad": -0.082
+      },
+      "cohortAllWarps:size8": {
+        "good": 0.19,
+        "bad": -0.081
+      },
+      "cohortAllWarps:size10": {
+        "good": 0.202,
+        "bad": -0.123
+      },
+      "cohortAllWarps:size14": {
+        "good": 0.161,
+        "bad": -0.122
+      }
+    },
+    "11": {
+      "absolute": {
+        "good": 2.12,
+        "bad": 2.91
+      },
+      "cohort": {
+        "good": 0.165,
+        "bad": -0.057
+      },
+      "cohort:size5": {
+        "good": 0.274,
+        "bad": 0.007
+      },
+      "cohort:size8": {
+        "good": 0.235,
+        "bad": -0.027
+      },
+      "cohort:size10": {
+        "good": 0.214,
+        "bad": -0.035
+      },
+      "cohort:size14": {
+        "good": 0.183,
+        "bad": -0.037
+      },
+      "cohortAllWarps": {
+        "good": 0.137,
+        "bad": -0.094
+      },
+      "cohortAllWarps:size5": {
+        "good": 0.234,
+        "bad": -0.038
+      },
+      "cohortAllWarps:size8": {
+        "good": 0.22,
+        "bad": -0.089
+      },
+      "cohortAllWarps:size10": {
+        "good": 0.189,
+        "bad": -0.083
+      },
+      "cohortAllWarps:size14": {
+        "good": 0.166,
+        "bad": -0.097
+      }
+    },
+    "01": {
+      "absolute": {
+        "good": 2.08,
+        "bad": 2.99
+      },
+      "cohort": {
+        "good": 0.175,
+        "bad": -0.069
+      },
+      "cohort:size5": {
+        "good": 0.263,
+        "bad": 0.016
+      },
+      "cohort:size8": {
+        "good": 0.228,
+        "bad": -0.022
+      },
+      "cohort:size10": {
+        "good": 0.211,
+        "bad": -0.028
+      },
+      "cohort:size14": {
+        "good": 0.187,
+        "bad": -0.054
+      },
+      "cohortAllWarps": {
+        "good": 0.135,
+        "bad": -0.101
+      },
+      "cohortAllWarps:size5": {
+        "good": 0.237,
+        "bad": -0.044
+      },
+      "cohortAllWarps:size8": {
+        "good": 0.189,
+        "bad": -0.062
+      },
+      "cohortAllWarps:size10": {
+        "good": 0.18,
+        "bad": -0.075
+      },
+      "cohortAllWarps:size14": {
+        "good": 0.148,
+        "bad": -0.089
+      }
+    },
+    "00": {
+      "absolute": {
+        "good": 2.05,
+        "bad": 3.08
+      },
+      "cohort": {
+        "good": 0.164,
+        "bad": -0.073
+      },
+      "cohort:size5": {
+        "good": 0.25,
+        "bad": 0.018
+      },
+      "cohort:size8": {
+        "good": 0.207,
+        "bad": -0.021
+      },
+      "cohort:size10": {
+        "good": 0.214,
+        "bad": -0.058
+      },
+      "cohort:size14": {
+        "good": 0.195,
+        "bad": -0.08
+      },
+      "cohortAllWarps": {
+        "good": 0.16,
+        "bad": -0.144
+      },
+      "cohortAllWarps:size5": {
+        "good": 0.222,
+        "bad": -0.04
+      },
+      "cohortAllWarps:size8": {
+        "good": 0.186,
+        "bad": -0.081
+      },
+      "cohortAllWarps:size10": {
+        "good": 0.176,
+        "bad": -0.095
+      },
+      "cohortAllWarps:size14": {
+        "good": 0.174,
+        "bad": -0.128
+      }
+    },
+    "*1": {
+      "absolute": {
+        "good": 2.11,
+        "bad": 2.94
+      },
+      "cohort": {
+        "good": 0.172,
+        "bad": -0.065
+      },
+      "cohort:size5": {
+        "good": 0.268,
+        "bad": 0.013
+      },
+      "cohort:size8": {
+        "good": 0.231,
+        "bad": -0.024
+      },
+      "cohort:size10": {
+        "good": 0.213,
+        "bad": -0.034
+      },
+      "cohort:size14": {
+        "good": 0.186,
+        "bad": -0.048
+      },
+      "cohortAllWarps": {
+        "good": 0.137,
+        "bad": -0.097
+      },
+      "cohortAllWarps:size5": {
+        "good": 0.236,
+        "bad": -0.041
+      },
+      "cohortAllWarps:size8": {
+        "good": 0.202,
+        "bad": -0.074
+      },
+      "cohortAllWarps:size10": {
+        "good": 0.185,
+        "bad": -0.08
+      },
+      "cohortAllWarps:size14": {
+        "good": 0.158,
+        "bad": -0.095
+      }
+    },
+    "*0": {
+      "absolute": {
+        "good": 2.07,
+        "bad": 3.07
+      },
+      "cohort": {
+        "good": 0.17,
+        "bad": -0.076
+      },
+      "cohort:size5": {
+        "good": 0.257,
+        "bad": 0.004
+      },
+      "cohort:size8": {
+        "good": 0.216,
+        "bad": -0.03
+      },
+      "cohort:size10": {
+        "good": 0.222,
+        "bad": -0.064
+      },
+      "cohort:size14": {
+        "good": 0.186,
+        "bad": -0.069
+      },
+      "cohortAllWarps": {
+        "good": 0.157,
+        "bad": -0.145
+      },
+      "cohortAllWarps:size5": {
+        "good": 0.234,
+        "bad": -0.059
+      },
+      "cohortAllWarps:size8": {
+        "good": 0.19,
+        "bad": -0.083
+      },
+      "cohortAllWarps:size10": {
+        "good": 0.192,
+        "bad": -0.113
+      },
+      "cohortAllWarps:size14": {
+        "good": 0.165,
+        "bad": -0.123
+      }
     }
   },
   "table": {
-    "current": [
-      {
-        "row": "same",
-        "label": "SAME word, child-like, real speakers (2 refs)",
-        "n": 440,
-        "50+": 0.7295454545454545,
-        "75+": 0.4818181818181818,
-        "medianScore": 74,
-        "medianDistance": 2.329
+    "same": {
+      "label": "SAME word, child-like, real speakers",
+      "n": 440,
+      "absolute": {
+        "50+": 0.734,
+        "75+": 0.48,
+        "median": 73,
+        "passAtFpr5": 0.677,
+        "passAtFpr10": 0.784
       },
-      {
-        "row": "sameAccent",
-        "label": "  of which accented voices",
-        "n": 320,
-        "50+": 0.684375,
-        "75+": 0.4,
-        "medianScore": 68,
-        "medianDistance": 2.387
+      "cohort": {
+        "50+": 0.718,
+        "75+": 0.493,
+        "median": 74,
+        "passAtFpr5": 0.652,
+        "passAtFpr10": 0.782
       },
-      {
-        "row": "sameTamil",
-        "label": "  of which other Tamil voice model",
-        "n": 120,
+      "cohortAllWarps": {
+        "50+": 0.782,
+        "75+": 0.495,
+        "median": 74,
+        "passAtFpr5": 0.725,
+        "passAtFpr10": 0.816
+      },
+      "medianDistance": 2.329
+    },
+    "sameAccent": {
+      "label": "  of which accented voices",
+      "n": 320,
+      "absolute": {
+        "50+": 0.691,
+        "75+": 0.403,
+        "median": 68,
+        "passAtFpr5": 0.613,
+        "passAtFpr10": 0.759
+      },
+      "cohort": {
+        "50+": 0.7,
+        "75+": 0.475,
+        "median": 70,
+        "passAtFpr5": 0.634,
+        "passAtFpr10": 0.775
+      },
+      "cohortAllWarps": {
+        "50+": 0.762,
+        "75+": 0.459,
+        "median": 71,
+        "passAtFpr5": 0.706,
+        "passAtFpr10": 0.803
+      },
+      "medianDistance": 2.387
+    },
+    "sameTamil": {
+      "label": "  of which other Tamil voice model",
+      "n": 120,
+      "absolute": {
         "50+": 0.85,
-        "75+": 0.7,
-        "medianScore": 83,
-        "medianDistance": 2.244
+        "75+": 0.683,
+        "median": 83,
+        "passAtFpr5": 0.85,
+        "passAtFpr10": 0.85
       },
-      {
-        "row": "sameOneRef",
-        "label": "SAME word, real speakers, 1 ref only",
-        "n": 440,
-        "50+": 0.6863636363636364,
-        "75+": 0.4318181818181818,
-        "medianScore": 68,
-        "medianDistance": 2.383
+      "cohort": {
+        "50+": 0.767,
+        "75+": 0.542,
+        "median": 80,
+        "passAtFpr5": 0.7,
+        "passAtFpr10": 0.8
       },
-      {
-        "row": "otherAdult",
-        "label": "SAME word, adult (not raised), real speakers",
-        "n": 440,
-        "50+": 0.45,
-        "75+": 0.23636363636363636,
-        "medianScore": 44,
-        "medianDistance": 2.6
+      "cohortAllWarps": {
+        "50+": 0.833,
+        "75+": 0.592,
+        "median": 83,
+        "passAtFpr5": 0.775,
+        "passAtFpr10": 0.85
       },
-      {
-        "row": "sameCopy",
-        "label": "SAME word, near-copy voice (optimistic)",
-        "n": 120,
+      "medianDistance": 2.244
+    },
+    "sameOneRef": {
+      "label": "SAME word, real speakers, 1 ref only",
+      "n": 440,
+      "absolute": {
+        "50+": 0.686,
+        "75+": 0.427,
+        "median": 68,
+        "passAtFpr5": 0.63,
+        "passAtFpr10": 0.743
+      },
+      "cohort": {
+        "50+": 0.661,
+        "75+": 0.439,
+        "median": 67,
+        "passAtFpr5": 0.584,
+        "passAtFpr10": 0.72
+      },
+      "cohortAllWarps": {
+        "50+": 0.741,
+        "75+": 0.439,
+        "median": 70,
+        "passAtFpr5": 0.643,
+        "passAtFpr10": 0.773
+      },
+      "medianDistance": 2.383
+    },
+    "otherAdult": {
+      "label": "SAME word, adult (not raised), real",
+      "n": 440,
+      "absolute": {
+        "50+": 0.445,
+        "75+": 0.25,
+        "median": 44,
+        "passAtFpr5": 0.398,
+        "passAtFpr10": 0.5
+      },
+      "cohort": {
+        "50+": 0.539,
+        "75+": 0.28,
+        "median": 53,
+        "passAtFpr5": 0.45,
+        "passAtFpr10": 0.595
+      },
+      "cohortAllWarps": {
+        "50+": 0.652,
+        "75+": 0.318,
+        "median": 61,
+        "passAtFpr5": 0.564,
+        "passAtFpr10": 0.725
+      },
+      "medianDistance": 2.6
+    },
+    "sameCopy": {
+      "label": "SAME word, near-copy voice (optimistic)",
+      "n": 120,
+      "absolute": {
         "50+": 1,
         "75+": 1,
-        "medianScore": 100,
-        "medianDistance": 0.863
+        "median": 100,
+        "passAtFpr5": 1,
+        "passAtFpr10": 1
       },
-      {
-        "row": "take2",
-        "label": "parent's 2nd take vs 1st take",
-        "n": 40,
+      "cohort": {
         "50+": 1,
         "75+": 1,
-        "medianScore": 100,
-        "medianDistance": 1.096
+        "median": 100,
+        "passAtFpr5": 1,
+        "passAtFpr10": 1
       },
-      {
-        "row": "diff",
-        "label": "DIFFERENT word, all voices",
-        "n": 10640,
-        "50+": 0.1200187969924812,
-        "75+": 0.040413533834586464,
-        "medianScore": 9,
-        "medianDistance": 2.915
+      "cohortAllWarps": {
+        "50+": 1,
+        "75+": 1,
+        "median": 100,
+        "passAtFpr5": 1,
+        "passAtFpr10": 1
       },
-      {
-        "row": "diffReal",
-        "label": "DIFFERENT word, real speakers",
-        "n": 8360,
-        "50+": 0.07464114832535886,
-        "75+": 0.014114832535885167,
-        "medianScore": 6,
-        "medianDistance": 2.945
+      "medianDistance": 0.863
+    },
+    "take2": {
+      "label": "parent's 2nd take vs 1st take",
+      "n": 40,
+      "absolute": {
+        "50+": 1,
+        "75+": 1,
+        "median": 100,
+        "passAtFpr5": 1,
+        "passAtFpr10": 1
+      },
+      "cohort": {
+        "50+": 1,
+        "75+": 1,
+        "median": 100,
+        "passAtFpr5": 1,
+        "passAtFpr10": 1
+      },
+      "cohortAllWarps": {
+        "50+": 1,
+        "75+": 1,
+        "median": 100,
+        "passAtFpr5": 1,
+        "passAtFpr10": 1
+      },
+      "medianDistance": 1.096
+    },
+    "take3": {
+      "label": "parent's 3rd take vs takes 1+2",
+      "n": 40,
+      "absolute": {
+        "50+": 1,
+        "75+": 1,
+        "median": 100,
+        "passAtFpr5": 1,
+        "passAtFpr10": 1
+      },
+      "cohort": {
+        "50+": 1,
+        "75+": 1,
+        "median": 100,
+        "passAtFpr5": 1,
+        "passAtFpr10": 1
+      },
+      "cohortAllWarps": {
+        "50+": 1,
+        "75+": 1,
+        "median": 100,
+        "passAtFpr5": 1,
+        "passAtFpr10": 1
+      },
+      "medianDistance": 1.006
+    },
+    "diff": {
+      "label": "DIFFERENT word, all voices (unrecorded)",
+      "n": 10640,
+      "absolute": {
+        "50+": 0.121,
+        "75+": 0.041,
+        "median": 10,
+        "passAtFpr5": 0.096,
+        "passAtFpr10": 0.153
+      },
+      "cohort": {
+        "50+": 0.08,
+        "75+": 0.022,
+        "median": 0,
+        "passAtFpr5": 0.056,
+        "passAtFpr10": 0.101
+      },
+      "cohortAllWarps": {
+        "50+": 0.078,
+        "75+": 0.021,
+        "median": 0,
+        "passAtFpr5": 0.055,
+        "passAtFpr10": 0.102
+      },
+      "medianDistance": 2.915
+    },
+    "diffReal": {
+      "label": "DIFFERENT word, real (unrecorded)",
+      "n": 8360,
+      "absolute": {
+        "50+": 0.077,
+        "75+": 0.014,
+        "median": 7,
+        "passAtFpr5": 0.054,
+        "passAtFpr10": 0.105
+      },
+      "cohort": {
+        "50+": 0.077,
+        "75+": 0.016,
+        "median": 0,
+        "passAtFpr5": 0.051,
+        "passAtFpr10": 0.102
+      },
+      "cohortAllWarps": {
+        "50+": 0.079,
+        "75+": 0.016,
+        "median": 0,
+        "passAtFpr5": 0.052,
+        "passAtFpr10": 0.104
+      },
+      "medianDistance": 2.945
+    },
+    "diffRealIn": {
+      "label": "DIFFERENT word, real (word recorded)",
+      "n": 8360,
+      "absolute": {
+        "50+": 0.077,
+        "75+": 0.014,
+        "median": 7,
+        "passAtFpr5": 0.054,
+        "passAtFpr10": 0.105
+      },
+      "cohort": {
+        "50+": 0.041,
+        "75+": 0.006,
+        "median": 0,
+        "passAtFpr5": 0.025,
+        "passAtFpr10": 0.056
+      },
+      "cohortAllWarps": {
+        "50+": 0.034,
+        "75+": 0.004,
+        "median": 0,
+        "passAtFpr5": 0.021,
+        "passAtFpr10": 0.048
+      },
+      "medianDistance": 2.945
+    },
+    "nearMiss": {
+      "label": "NEAR-MISS form, child-like, real",
+      "n": 264,
+      "absolute": {
+        "50+": 0.481,
+        "75+": 0.235,
+        "median": 49,
+        "passAtFpr5": 0.42,
+        "passAtFpr10": 0.568
+      },
+      "cohort": {
+        "50+": 0.462,
+        "75+": 0.288,
+        "median": 47,
+        "passAtFpr5": 0.402,
+        "passAtFpr10": 0.53
+      },
+      "cohortAllWarps": {
+        "50+": 0.508,
+        "75+": 0.277,
+        "median": 51,
+        "passAtFpr5": 0.428,
+        "passAtFpr10": 0.598
+      },
+      "medianDistance": 2.558
+    },
+    "sameC5": {
+      "label": "SAME word, real, cohort of 5 words",
+      "n": 440,
+      "absolute": {
+        "50+": 0.734,
+        "75+": 0.48,
+        "median": 73,
+        "passAtFpr5": 0.677,
+        "passAtFpr10": 0.784
+      },
+      "cohort": {
+        "50+": 0.723,
+        "75+": 0.48,
+        "median": 73,
+        "passAtFpr5": 0.648,
+        "passAtFpr10": 0.766
+      },
+      "cohortAllWarps": {
+        "50+": 0.75,
+        "75+": 0.502,
+        "median": 75,
+        "passAtFpr5": 0.677,
+        "passAtFpr10": 0.782
+      },
+      "medianDistance": 2.329
+    },
+    "diffRealC5": {
+      "label": "DIFFERENT word, real, cohort of 5",
+      "n": 8360,
+      "absolute": {
+        "50+": 0.077,
+        "75+": 0.014,
+        "median": 7,
+        "passAtFpr5": 0.054,
+        "passAtFpr10": 0.105
+      },
+      "cohort": {
+        "50+": 0.078,
+        "75+": 0.016,
+        "median": 0,
+        "passAtFpr5": 0.051,
+        "passAtFpr10": 0.104
+      },
+      "cohortAllWarps": {
+        "50+": 0.079,
+        "75+": 0.016,
+        "median": 1,
+        "passAtFpr5": 0.049,
+        "passAtFpr10": 0.1
+      },
+      "medianDistance": 2.945
+    },
+    "sameC8": {
+      "label": "SAME word, real, cohort of 8 words",
+      "n": 440,
+      "absolute": {
+        "50+": 0.734,
+        "75+": 0.48,
+        "median": 73,
+        "passAtFpr5": 0.677,
+        "passAtFpr10": 0.784
+      },
+      "cohort": {
+        "50+": 0.709,
+        "75+": 0.482,
+        "median": 72,
+        "passAtFpr5": 0.648,
+        "passAtFpr10": 0.759
+      },
+      "cohortAllWarps": {
+        "50+": 0.775,
+        "75+": 0.505,
+        "median": 75,
+        "passAtFpr5": 0.689,
+        "passAtFpr10": 0.807
+      },
+      "medianDistance": 2.329
+    },
+    "diffRealC8": {
+      "label": "DIFFERENT word, real, cohort of 8",
+      "n": 8360,
+      "absolute": {
+        "50+": 0.077,
+        "75+": 0.014,
+        "median": 7,
+        "passAtFpr5": 0.054,
+        "passAtFpr10": 0.105
+      },
+      "cohort": {
+        "50+": 0.08,
+        "75+": 0.016,
+        "median": 0,
+        "passAtFpr5": 0.049,
+        "passAtFpr10": 0.103
+      },
+      "cohortAllWarps": {
+        "50+": 0.078,
+        "75+": 0.016,
+        "median": 0,
+        "passAtFpr5": 0.052,
+        "passAtFpr10": 0.1
+      },
+      "medianDistance": 2.945
+    },
+    "sameC10": {
+      "label": "SAME word, real, cohort of 10 words",
+      "n": 440,
+      "absolute": {
+        "50+": 0.734,
+        "75+": 0.48,
+        "median": 73,
+        "passAtFpr5": 0.677,
+        "passAtFpr10": 0.784
+      },
+      "cohort": {
+        "50+": 0.743,
+        "75+": 0.47,
+        "median": 72,
+        "passAtFpr5": 0.677,
+        "passAtFpr10": 0.773
+      },
+      "cohortAllWarps": {
+        "50+": 0.773,
+        "75+": 0.509,
+        "median": 75,
+        "passAtFpr5": 0.698,
+        "passAtFpr10": 0.809
+      },
+      "medianDistance": 2.329
+    },
+    "diffRealC10": {
+      "label": "DIFFERENT word, real, cohort of 10",
+      "n": 8360,
+      "absolute": {
+        "50+": 0.077,
+        "75+": 0.014,
+        "median": 7,
+        "passAtFpr5": 0.054,
+        "passAtFpr10": 0.105
+      },
+      "cohort": {
+        "50+": 0.079,
+        "75+": 0.015,
+        "median": 1,
+        "passAtFpr5": 0.053,
+        "passAtFpr10": 0.102
+      },
+      "cohortAllWarps": {
+        "50+": 0.08,
+        "75+": 0.015,
+        "median": 0,
+        "passAtFpr5": 0.053,
+        "passAtFpr10": 0.105
+      },
+      "medianDistance": 2.945
+    },
+    "sameC14": {
+      "label": "SAME word, real, cohort of 14 words",
+      "n": 440,
+      "absolute": {
+        "50+": 0.734,
+        "75+": 0.48,
+        "median": 73,
+        "passAtFpr5": 0.677,
+        "passAtFpr10": 0.784
+      },
+      "cohort": {
+        "50+": 0.743,
+        "75+": 0.498,
+        "median": 74,
+        "passAtFpr5": 0.682,
+        "passAtFpr10": 0.78
+      },
+      "cohortAllWarps": {
+        "50+": 0.786,
+        "75+": 0.518,
+        "median": 76,
+        "passAtFpr5": 0.727,
+        "passAtFpr10": 0.811
+      },
+      "medianDistance": 2.329
+    },
+    "diffRealC14": {
+      "label": "DIFFERENT word, real, cohort of 14",
+      "n": 8360,
+      "absolute": {
+        "50+": 0.077,
+        "75+": 0.014,
+        "median": 7,
+        "passAtFpr5": 0.054,
+        "passAtFpr10": 0.105
+      },
+      "cohort": {
+        "50+": 0.078,
+        "75+": 0.016,
+        "median": 0,
+        "passAtFpr5": 0.051,
+        "passAtFpr10": 0.102
+      },
+      "cohortAllWarps": {
+        "50+": 0.078,
+        "75+": 0.016,
+        "median": 0,
+        "passAtFpr5": 0.052,
+        "passAtFpr10": 0.103
+      },
+      "medianDistance": 2.945
+    }
+  },
+  "auc": {
+    "absolute": {
+      "diffUnrecorded": 0.9218,
+      "diffRecorded": 0.9218,
+      "nearMiss": 0.6727,
+      "voiceHalfA": 0.9304,
+      "voiceHalfB": 0.9135
+    },
+    "cohort": {
+      "diffUnrecorded": 0.9284,
+      "diffRecorded": 0.9545,
+      "nearMiss": 0.6766,
+      "voiceHalfA": 0.932,
+      "voiceHalfB": 0.9248,
+      "k1": 0.9168,
+      "k5": 0.9315,
+      "size5": 0.9174,
+      "size8": 0.9253,
+      "size10": 0.9278,
+      "size14": 0.9307
+    },
+    "cohortAllWarps": {
+      "diffUnrecorded": 0.9448,
+      "diffRecorded": 0.9707,
+      "nearMiss": 0.6916,
+      "voiceHalfA": 0.9497,
+      "voiceHalfB": 0.9402,
+      "k1": 0.9382,
+      "k5": 0.9452,
+      "size5": 0.9288,
+      "size8": 0.9399,
+      "size10": 0.9408,
+      "size14": 0.9459
+    },
+    "blend": {
+      "diffUnrecorded": 0.9403,
+      "diffRecorded": 0.9558,
+      "nearMiss": 0.6886
+    }
+  },
+  "perChildVoiceSame50": {
+    "absolute": {
+      "min": 0.45,
+      "max": 0.875,
+      "mean": 0.759,
+      "sd": 0.12
+    },
+    "cohort": {
+      "min": 0.475,
+      "max": 0.85,
+      "mean": 0.729,
+      "sd": 0.107
+    },
+    "cohortAllWarps": {
+      "min": 0.45,
+      "max": 0.875,
+      "mean": 0.793,
+      "sd": 0.103
+    },
+    "voices": {
+      "ta-LK-SaranyaNeural": {
+        "absolute": 0.85,
+        "cohort": 0.85,
+        "cohortAllWarps": 0.85
+      },
+      "ta-LK-KumarNeural": {
+        "absolute": 0.85,
+        "cohort": 0.8,
+        "cohortAllWarps": 0.85
+      },
+      "ta-MY-KaniNeural": {
+        "absolute": 0.85,
+        "cohort": 0.7,
+        "cohortAllWarps": 0.8
+      },
+      "ta-MY-SuryaNeural": {
+        "absolute": 0.85,
+        "cohort": 0.8,
+        "cohortAllWarps": 0.85
+      },
+      "ta-SG-VenbaNeural": {
+        "absolute": 0.85,
+        "cohort": 0.7,
+        "cohortAllWarps": 0.8
+      },
+      "ta-SG-AnbuNeural": {
+        "absolute": 0.85,
+        "cohort": 0.75,
+        "cohortAllWarps": 0.85
+      },
+      "en-US-EmmaMultilingualNeural": {
+        "absolute": 0.65,
+        "cohort": 0.525,
+        "cohortAllWarps": 0.725
+      },
+      "en-US-AvaMultilingualNeural": {
+        "absolute": 0.6,
+        "cohort": 0.65,
+        "cohortAllWarps": 0.75
+      },
+      "fr-FR-VivienneMultilingualNeural": {
+        "absolute": 0.7,
+        "cohort": 0.75,
+        "cohortAllWarps": 0.8
+      },
+      "pt-BR-ThalitaMultilingualNeural": {
+        "absolute": 0.45,
+        "cohort": 0.475,
+        "cohortAllWarps": 0.45
+      },
+      "en-US-BrianMultilingualNeural": {
+        "absolute": 0.775,
+        "cohort": 0.8,
+        "cohortAllWarps": 0.825
+      },
+      "fr-FR-RemyMultilingualNeural": {
+        "absolute": 0.875,
+        "cohort": 0.8,
+        "cohortAllWarps": 0.875
+      },
+      "it-IT-GiuseppeMultilingualNeural": {
+        "absolute": 0.7,
+        "cohort": 0.8,
+        "cohortAllWarps": 0.825
+      },
+      "ko-KR-HyunsuMultilingualNeural": {
+        "absolute": 0.775,
+        "cohort": 0.8,
+        "cohortAllWarps": 0.85
       }
-    ],
-    "fitted": [
-      {
-        "row": "same",
-        "label": "SAME word, child-like, real speakers (2 refs)",
-        "n": 440,
-        "50+": 0.7295454545454545,
-        "75+": 0.4818181818181818,
-        "medianScore": 74,
-        "medianDistance": 2.329
+    }
+  },
+  "nearMissForms": {
+    "kaar<-nm_taar": {
+      "kind": "k -> retroflex t (fronting)",
+      "n": 22,
+      "absolute": {
+        "50+": 0.409,
+        "75+": 0.136,
+        "mean": 48
       },
-      {
-        "row": "sameAccent",
-        "label": "  of which accented voices",
-        "n": 320,
-        "50+": 0.684375,
-        "75+": 0.4,
-        "medianScore": 68,
-        "medianDistance": 2.387
+      "cohort": {
+        "50+": 0.636,
+        "75+": 0.318,
+        "mean": 55
       },
-      {
-        "row": "sameTamil",
-        "label": "  of which other Tamil voice model",
-        "n": 120,
-        "50+": 0.85,
-        "75+": 0.7,
-        "medianScore": 83,
-        "medianDistance": 2.244
-      },
-      {
-        "row": "sameOneRef",
-        "label": "SAME word, real speakers, 1 ref only",
-        "n": 440,
-        "50+": 0.6863636363636364,
-        "75+": 0.4318181818181818,
-        "medianScore": 68,
-        "medianDistance": 2.383
-      },
-      {
-        "row": "otherAdult",
-        "label": "SAME word, adult (not raised), real speakers",
-        "n": 440,
-        "50+": 0.45,
-        "75+": 0.23636363636363636,
-        "medianScore": 44,
-        "medianDistance": 2.6
-      },
-      {
-        "row": "sameCopy",
-        "label": "SAME word, near-copy voice (optimistic)",
-        "n": 120,
-        "50+": 1,
-        "75+": 1,
-        "medianScore": 100,
-        "medianDistance": 0.863
-      },
-      {
-        "row": "take2",
-        "label": "parent's 2nd take vs 1st take",
-        "n": 40,
-        "50+": 1,
-        "75+": 1,
-        "medianScore": 100,
-        "medianDistance": 1.096
-      },
-      {
-        "row": "diff",
-        "label": "DIFFERENT word, all voices",
-        "n": 10640,
-        "50+": 0.1200187969924812,
-        "75+": 0.040413533834586464,
-        "medianScore": 9,
-        "medianDistance": 2.915
-      },
-      {
-        "row": "diffReal",
-        "label": "DIFFERENT word, real speakers",
-        "n": 8360,
-        "50+": 0.07464114832535886,
-        "75+": 0.014114832535885167,
-        "medianScore": 6,
-        "medianDistance": 2.945
+      "cohortAllWarps": {
+        "50+": 0.636,
+        "75+": 0.318,
+        "mean": 58
       }
-    ]
+    },
+    "kaar<-nm_thaar": {
+      "kind": "k -> dental th (fronting)",
+      "n": 22,
+      "absolute": {
+        "50+": 0.455,
+        "75+": 0.318,
+        "mean": 54
+      },
+      "cohort": {
+        "50+": 0.5,
+        "75+": 0.227,
+        "mean": 53
+      },
+      "cohortAllWarps": {
+        "50+": 0.636,
+        "75+": 0.273,
+        "mean": 59
+      }
+    },
+    "kaakkaa<-nm_taattaa": {
+      "kind": "k -> t (fronting)",
+      "n": 22,
+      "absolute": {
+        "50+": 0.227,
+        "75+": 0.045,
+        "mean": 36
+      },
+      "cohort": {
+        "50+": 0.136,
+        "75+": 0,
+        "mean": 29
+      },
+      "cohortAllWarps": {
+        "50+": 0.045,
+        "75+": 0,
+        "mean": 33
+      }
+    },
+    "paal<-nm_paa": {
+      "kind": "final consonant dropped",
+      "n": 22,
+      "absolute": {
+        "50+": 0,
+        "75+": 0,
+        "mean": 17
+      },
+      "cohort": {
+        "50+": 0.091,
+        "75+": 0,
+        "mean": 20
+      },
+      "cohortAllWarps": {
+        "50+": 0.045,
+        "75+": 0,
+        "mean": 21
+      }
+    },
+    "meen<-nm_mee": {
+      "kind": "final consonant dropped",
+      "n": 22,
+      "absolute": {
+        "50+": 0.682,
+        "75+": 0.227,
+        "mean": 60
+      },
+      "cohort": {
+        "50+": 1,
+        "75+": 0.773,
+        "mean": 86
+      },
+      "cohortAllWarps": {
+        "50+": 0.955,
+        "75+": 0.636,
+        "mean": 77
+      }
+    },
+    "paappa<-appa": {
+      "kind": "first syllable dropped (= அப்பா, a recorded word)",
+      "n": 22,
+      "absolute": {
+        "50+": 0.636,
+        "75+": 0.273,
+        "mean": 60
+      },
+      "cohort": {
+        "50+": 0.409,
+        "75+": 0.045,
+        "mean": 48
+      },
+      "cohortAllWarps": {
+        "50+": 0.682,
+        "75+": 0.136,
+        "mean": 57
+      }
+    },
+    "bus<-nm_but": {
+      "kind": "final s -> t",
+      "n": 22,
+      "absolute": {
+        "50+": 0.182,
+        "75+": 0,
+        "mean": 30
+      },
+      "cohort": {
+        "50+": 0.045,
+        "75+": 0.045,
+        "mean": 11
+      },
+      "cohortAllWarps": {
+        "50+": 0.091,
+        "75+": 0,
+        "mean": 13
+      }
+    },
+    "thanni<-nm_thanni_dental": {
+      "kind": "retroflex n -> dental n",
+      "n": 22,
+      "absolute": {
+        "50+": 0.591,
+        "75+": 0.273,
+        "mean": 56
+      },
+      "cohort": {
+        "50+": 0.636,
+        "75+": 0.591,
+        "mean": 67
+      },
+      "cohortAllWarps": {
+        "50+": 0.636,
+        "75+": 0.409,
+        "mean": 63
+      }
+    },
+    "poonai<-nm_poonaa": {
+      "kind": "final ai -> aa",
+      "n": 22,
+      "absolute": {
+        "50+": 0.045,
+        "75+": 0,
+        "mean": 9
+      },
+      "cohort": {
+        "50+": 0.091,
+        "75+": 0.045,
+        "mean": 23
+      },
+      "cohortAllWarps": {
+        "50+": 0.091,
+        "75+": 0.045,
+        "mean": 13
+      }
+    },
+    "muttai<-nm_muthai": {
+      "kind": "retroflex t -> dental th",
+      "n": 22,
+      "absolute": {
+        "50+": 0.909,
+        "75+": 0.682,
+        "mean": 77
+      },
+      "cohort": {
+        "50+": 0.864,
+        "75+": 0.545,
+        "mean": 74
+      },
+      "cohortAllWarps": {
+        "50+": 0.955,
+        "75+": 0.591,
+        "mean": 77
+      }
+    },
+    "vali<-vazhi": {
+      "kind": "minimal pair l / zh (வழி for வலி)",
+      "n": 22,
+      "absolute": {
+        "50+": 0.636,
+        "75+": 0.364,
+        "mean": 65
+      },
+      "cohort": {
+        "50+": 0.455,
+        "75+": 0.273,
+        "mean": 52
+      },
+      "cohortAllWarps": {
+        "50+": 0.545,
+        "75+": 0.273,
+        "mean": 58
+      }
+    },
+    "vazhi<-vali": {
+      "kind": "minimal pair zh / l (வலி for வழி)",
+      "n": 22,
+      "absolute": {
+        "50+": 1,
+        "75+": 0.5,
+        "mean": 78
+      },
+      "cohort": {
+        "50+": 0.682,
+        "75+": 0.591,
+        "mean": 72
+      },
+      "cohortAllWarps": {
+        "50+": 0.773,
+        "75+": 0.636,
+        "mean": 74
+      }
+    }
+  },
+  "uncertainty": {
+    "absolute_band8": {
+      "flaggedSame": 0.134,
+      "flaggedDiff": 0.08,
+      "flaggedNearMiss": 0.193,
+      "falsePassAll": 0.077,
+      "falsePassUnflagged": 0.047,
+      "nearMissPassAll": 0.481,
+      "nearMissPassUnflagged": 0.493,
+      "falseFailAll": 0.266,
+      "falseFailUnflagged": 0.236
+    },
+    "absolute_band8_warp15": {
+      "flaggedSame": 0.255,
+      "flaggedDiff": 0.264,
+      "flaggedNearMiss": 0.318,
+      "falsePassAll": 0.077,
+      "falsePassUnflagged": 0.049,
+      "nearMissPassAll": 0.481,
+      "nearMissPassUnflagged": 0.456,
+      "falseFailAll": 0.266,
+      "falseFailUnflagged": 0.238
+    },
+    "absolute_band5": {
+      "flaggedSame": 0.091,
+      "flaggedDiff": 0.049,
+      "flaggedNearMiss": 0.148,
+      "falsePassAll": 0.077,
+      "falsePassUnflagged": 0.056,
+      "nearMissPassAll": 0.481,
+      "nearMissPassUnflagged": 0.502,
+      "falseFailAll": 0.266,
+      "falseFailUnflagged": 0.247
+    },
+    "absolute_band12": {
+      "flaggedSame": 0.195,
+      "flaggedDiff": 0.116,
+      "flaggedNearMiss": 0.269,
+      "falsePassAll": 0.077,
+      "falsePassUnflagged": 0.037,
+      "nearMissPassAll": 0.481,
+      "nearMissPassUnflagged": 0.492,
+      "falseFailAll": 0.266,
+      "falseFailUnflagged": 0.229
+    },
+    "cohort_band8": {
+      "flaggedSame": 0.177,
+      "flaggedDiff": 0.074,
+      "flaggedNearMiss": 0.17,
+      "falsePassAll": 0.077,
+      "falsePassUnflagged": 0.051,
+      "nearMissPassAll": 0.462,
+      "nearMissPassUnflagged": 0.466,
+      "falseFailAll": 0.282,
+      "falseFailUnflagged": 0.227
+    },
+    "cohort_band8_warp15": {
+      "flaggedSame": 0.282,
+      "flaggedDiff": 0.26,
+      "flaggedNearMiss": 0.288,
+      "falsePassAll": 0.077,
+      "falsePassUnflagged": 0.058,
+      "nearMissPassAll": 0.462,
+      "nearMissPassUnflagged": 0.441,
+      "falseFailAll": 0.282,
+      "falseFailUnflagged": 0.218
+    },
+    "cohort_band5": {
+      "flaggedSame": 0.12,
+      "flaggedDiff": 0.048,
+      "flaggedNearMiss": 0.121,
+      "falsePassAll": 0.077,
+      "falsePassUnflagged": 0.058,
+      "nearMissPassAll": 0.462,
+      "nearMissPassUnflagged": 0.466,
+      "falseFailAll": 0.282,
+      "falseFailUnflagged": 0.243
+    },
+    "cohort_band12": {
+      "flaggedSame": 0.232,
+      "flaggedDiff": 0.108,
+      "flaggedNearMiss": 0.22,
+      "falsePassAll": 0.077,
+      "falsePassUnflagged": 0.042,
+      "nearMissPassAll": 0.462,
+      "nearMissPassUnflagged": 0.466,
+      "falseFailAll": 0.282,
+      "falseFailUnflagged": 0.219
+    },
+    "cohortAllWarps_band8": {
+      "flaggedSame": 0.132,
+      "flaggedDiff": 0.072,
+      "flaggedNearMiss": 0.205,
+      "falsePassAll": 0.079,
+      "falsePassUnflagged": 0.05,
+      "nearMissPassAll": 0.508,
+      "nearMissPassUnflagged": 0.495,
+      "falseFailAll": 0.218,
+      "falseFailUnflagged": 0.188
+    },
+    "cohortAllWarps_band8_warp15": {
+      "flaggedSame": 0.245,
+      "flaggedDiff": 0.257,
+      "flaggedNearMiss": 0.333,
+      "falsePassAll": 0.079,
+      "falsePassUnflagged": 0.053,
+      "nearMissPassAll": 0.508,
+      "nearMissPassUnflagged": 0.466,
+      "falseFailAll": 0.218,
+      "falseFailUnflagged": 0.187
+    },
+    "cohortAllWarps_band5": {
+      "flaggedSame": 0.07,
+      "flaggedDiff": 0.047,
+      "flaggedNearMiss": 0.133,
+      "falsePassAll": 0.079,
+      "falsePassUnflagged": 0.059,
+      "nearMissPassAll": 0.508,
+      "nearMissPassUnflagged": 0.533,
+      "falseFailAll": 0.218,
+      "falseFailUnflagged": 0.203
+    },
+    "cohortAllWarps_band12": {
+      "flaggedSame": 0.198,
+      "flaggedDiff": 0.107,
+      "flaggedNearMiss": 0.299,
+      "falsePassAll": 0.079,
+      "falsePassUnflagged": 0.04,
+      "nearMissPassAll": 0.508,
+      "nearMissPassUnflagged": 0.497,
+      "falseFailAll": 0.218,
+      "falseFailUnflagged": 0.187
+    }
+  },
+  "bestWarpShare": {
+    "same": {
+      "1": 0.041,
+      "1.1": 0.191,
+      "1.2": 0.268,
+      "1.3": 0.232,
+      "1.4": 0.134,
+      "1.5": 0.134
+    },
+    "otherAdult": {
+      "1": 0.752,
+      "1.1": 0.127,
+      "1.2": 0.075,
+      "1.3": 0.02,
+      "1.4": 0.014,
+      "1.5": 0.011
+    },
+    "take3": {
+      "1": 1,
+      "1.1": 0,
+      "1.2": 0,
+      "1.3": 0,
+      "1.4": 0,
+      "1.5": 0
+    },
+    "diffReal": {
+      "1": 0.171,
+      "1.1": 0.167,
+      "1.2": 0.173,
+      "1.3": 0.157,
+      "1.4": 0.132,
+      "1.5": 0.2
+    },
+    "nearMiss": {
+      "1": 0.061,
+      "1.1": 0.178,
+      "1.2": 0.273,
+      "1.3": 0.239,
+      "1.4": 0.11,
+      "1.5": 0.14
+    }
+  },
+  "sameVoice": {
+    "fittedOnAll": {
+      "threshold": 1.74,
+      "maxPositive": 1.432,
+      "minNegative": 2.045
+    },
+    "heldOut": {
+      "parentTake3": 1,
+      "childSameReal": 0,
+      "childSameCopy": 0,
+      "otherAdultReal": 0,
+      "sameModelAdult": 1,
+      "childDiffReal": 0,
+      "childNearMiss": 0
+    },
+    "withShipped": {
+      "parentTake3": 1,
+      "childSameReal": 0,
+      "childSameCopy": 0,
+      "otherAdultReal": 0,
+      "sameModelAdult": 1,
+      "childDiffReal": 0,
+      "childNearMiss": 0
+    }
   },
   "confusablePairs": [
     {
       "pair": "aappil<-paatti",
       "n": 22,
-      "50+": 0.9090909090909091,
-      "75+": 0.6818181818181818,
-      "meanScore": 79
+      "absolute": {
+        "mean": 78,
+        "50+": 0.909
+      },
+      "cohort": {
+        "mean": 62,
+        "50+": 0.727
+      },
+      "cohortAllWarps": {
+        "mean": 67,
+        "50+": 0.773
+      }
     },
     {
       "pair": "maadu<-paatti",
       "n": 22,
-      "50+": 0.7727272727272727,
-      "75+": 0.4090909090909091,
-      "meanScore": 61
+      "absolute": {
+        "mean": 63,
+        "50+": 0.773
+      },
+      "cohort": {
+        "mean": 28,
+        "50+": 0.273
+      },
+      "cohortAllWarps": {
+        "mean": 36,
+        "50+": 0.318
+      }
     },
     {
       "pair": "paappa<-appa",
       "n": 22,
-      "50+": 0.5909090909090909,
-      "75+": 0.2727272727272727,
-      "meanScore": 58
+      "absolute": {
+        "mean": 60,
+        "50+": 0.636
+      },
+      "cohort": {
+        "mean": 62,
+        "50+": 0.727
+      },
+      "cohortAllWarps": {
+        "mean": 68,
+        "50+": 0.818
+      }
     },
     {
       "pair": "appa<-paappa",
       "n": 22,
-      "50+": 0.6818181818181818,
-      "75+": 0.22727272727272727,
-      "meanScore": 57
+      "absolute": {
+        "mean": 59,
+        "50+": 0.727
+      },
+      "cohort": {
+        "mean": 61,
+        "50+": 0.727
+      },
+      "cohortAllWarps": {
+        "mean": 67,
+        "50+": 0.864
+      }
     },
     {
       "pair": "paatti<-aappil",
       "n": 22,
-      "50+": 0.45454545454545453,
-      "75+": 0.3181818181818182,
-      "meanScore": 55
+      "absolute": {
+        "mean": 57,
+        "50+": 0.5
+      },
+      "cohort": {
+        "mean": 46,
+        "50+": 0.318
+      },
+      "cohortAllWarps": {
+        "mean": 48,
+        "50+": 0.318
+      }
     },
     {
       "pair": "naai<-paatti",
       "n": 22,
-      "50+": 0.5909090909090909,
-      "75+": 0.18181818181818182,
-      "meanScore": 53
+      "absolute": {
+        "mean": 55,
+        "50+": 0.591
+      },
+      "cohort": {
+        "mean": 15,
+        "50+": 0.045
+      },
+      "cohortAllWarps": {
+        "mean": 23,
+        "50+": 0.045
+      }
     },
     {
       "pair": "paatti<-maadu",
       "n": 22,
-      "50+": 0.6363636363636364,
-      "75+": 0.09090909090909091,
-      "meanScore": 53
-    },
-    {
-      "pair": "pandhu<-aappil",
-      "n": 22,
-      "50+": 0.4090909090909091,
-      "75+": 0.13636363636363635,
-      "meanScore": 50
+      "absolute": {
+        "mean": 55,
+        "50+": 0.636
+      },
+      "cohort": {
+        "mean": 41,
+        "50+": 0.364
+      },
+      "cohortAllWarps": {
+        "mean": 48,
+        "50+": 0.545
+      }
     },
     {
       "pair": "meen<-thanni",
       "n": 22,
-      "50+": 0.36363636363636365,
-      "75+": 0.13636363636363635,
-      "meanScore": 50
-    },
-    {
-      "pair": "thaathaa<-kaakkaa",
-      "n": 22,
-      "50+": 0.5454545454545454,
-      "75+": 0.22727272727272727,
-      "meanScore": 50
-    },
-    {
-      "pair": "paal<-paatti",
-      "n": 22,
-      "50+": 0.36363636363636365,
-      "75+": 0.22727272727272727,
-      "meanScore": 49
-    },
-    {
-      "pair": "poonai<-muttai",
-      "n": 22,
-      "50+": 0.5454545454545454,
-      "75+": 0.13636363636363635,
-      "meanScore": 47
-    },
-    {
-      "pair": "maadu<-naai",
-      "n": 22,
-      "50+": 0.4090909090909091,
-      "75+": 0.045454545454545456,
-      "meanScore": 47
+      "absolute": {
+        "mean": 52,
+        "50+": 0.364
+      },
+      "cohort": {
+        "mean": 65,
+        "50+": 0.636
+      },
+      "cohortAllWarps": {
+        "mean": 60,
+        "50+": 0.727
+      }
     },
     {
       "pair": "kaar<-paal",
       "n": 22,
-      "50+": 0.45454545454545453,
-      "75+": 0,
-      "meanScore": 47
+      "absolute": {
+        "mean": 50,
+        "50+": 0.5
+      },
+      "cohort": {
+        "mean": 48,
+        "50+": 0.545
+      },
+      "cohortAllWarps": {
+        "mean": 52,
+        "50+": 0.636
+      }
     },
     {
-      "pair": "pandhu<-paatti",
+      "pair": "maadu<-naai",
       "n": 22,
-      "50+": 0.36363636363636365,
-      "75+": 0.13636363636363635,
-      "meanScore": 46
+      "absolute": {
+        "mean": 49,
+        "50+": 0.409
+      },
+      "cohort": {
+        "mean": 42,
+        "50+": 0.455
+      },
+      "cohortAllWarps": {
+        "mean": 50,
+        "50+": 0.636
+      }
     },
     {
       "pair": "muttai<-poonai",
       "n": 22,
-      "50+": 0.4090909090909091,
-      "75+": 0.045454545454545456,
-      "meanScore": 46
+      "absolute": {
+        "mean": 49,
+        "50+": 0.5
+      },
+      "cohort": {
+        "mean": 55,
+        "50+": 0.591
+      },
+      "cohortAllWarps": {
+        "mean": 58,
+        "50+": 0.591
+      }
     },
     {
-      "pair": "muttai<-paatti",
+      "pair": "thaathaa<-kaakkaa",
       "n": 22,
-      "50+": 0.45454545454545453,
-      "75+": 0.045454545454545456,
-      "meanScore": 44
-    },
-    {
-      "pair": "appa<-thaathaa",
-      "n": 22,
-      "50+": 0.45454545454545453,
-      "75+": 0.09090909090909091,
-      "meanScore": 42
-    },
-    {
-      "pair": "paatti<-naai",
-      "n": 22,
-      "50+": 0.45454545454545453,
-      "75+": 0,
-      "meanScore": 42
-    },
-    {
-      "pair": "kaakkaa<-thaathaa",
-      "n": 22,
-      "50+": 0.36363636363636365,
-      "75+": 0.13636363636363635,
-      "meanScore": 42
+      "absolute": {
+        "mean": 48,
+        "50+": 0.5
+      },
+      "cohort": {
+        "mean": 61,
+        "50+": 0.773
+      },
+      "cohortAllWarps": {
+        "mean": 64,
+        "50+": 0.773
+      }
     }
   ],
-  "watchList": [
-    {
-      "pair": "paal<-poo",
-      "n": 22,
-      "50+": 0,
-      "75+": 0,
-      "meanScore": 5
+  "aucComparisons": {
+    "cohort@target-warp - absolute": {
+      "diff": 0.0065,
+      "ci95": [
+        -0.0011,
+        0.0148
+      ]
     },
-    {
-      "pair": "poo<-paal",
-      "n": 22,
-      "50+": 0,
-      "75+": 0,
-      "meanScore": 5
+    "cohort@all-warps - absolute": {
+      "diff": 0.023,
+      "ci95": [
+        0.0174,
+        0.029
+      ]
     },
-    {
-      "pair": "appa<-amma",
-      "n": 22,
-      "50+": 0.09090909090909091,
-      "75+": 0,
-      "meanScore": 30
+    "cohort@all-warps - cohort@target-warp": {
+      "diff": 0.0165,
+      "ci95": [
+        0.0131,
+        0.0204
+      ]
     },
-    {
-      "pair": "amma<-appa",
-      "n": 22,
-      "50+": 0.13636363636363635,
-      "75+": 0,
-      "meanScore": 30
+    "near-miss: cohort@all-warps - absolute": {
+      "diff": 0.019,
+      "ci95": [
+        0.0066,
+        0.0311
+      ]
     },
-    {
-      "pair": "paappa<-appa",
-      "n": 22,
-      "50+": 0.5909090909090909,
-      "75+": 0.2727272727272727,
-      "meanScore": 58
+    "absolute: deltas 0.5 - 0": {
+      "diff": 0.0007,
+      "ci95": [
+        -0.0005,
+        0.0016
+      ]
     },
-    {
-      "pair": "appa<-paappa",
-      "n": 22,
-      "50+": 0.6818181818181818,
-      "75+": 0.22727272727272727,
-      "meanScore": 57
+    "absolute: deltas 1 - 0": {
+      "diff": 0.0009,
+      "ci95": [
+        -0.0015,
+        0.0032
+      ]
     },
-    {
-      "pair": "poo<-poonai",
-      "n": 22,
-      "50+": 0.13636363636363635,
-      "75+": 0,
-      "meanScore": 28
+    "cohort@all-warps: deltas 0.5 - 0": {
+      "diff": 0.0011,
+      "ci95": [
+        -0.0003,
+        0.002
+      ]
     },
-    {
-      "pair": "poonai<-poo",
-      "n": 22,
-      "50+": 0,
-      "75+": 0,
-      "meanScore": 20
+    "cohort@all-warps: deltas 1 - 0": {
+      "diff": 0.0027,
+      "ci95": [
+        0.0006,
+        0.0044
+      ]
     },
-    {
-      "pair": "maamaa<-amma",
-      "n": 22,
-      "50+": 0.2727272727272727,
-      "75+": 0,
-      "meanScore": 28
-    },
-    {
-      "pair": "paatti<-paappa",
-      "n": 22,
-      "50+": 0,
-      "75+": 0,
-      "meanScore": 4
+    "near-miss, cohort@all-warps: deltas 1 - 0": {
+      "diff": -0.0015,
+      "ci95": [
+        -0.0053,
+        0.0028
+      ]
     }
-  ],
-  "perChildVoiceSame50": {
-    "ta-LK-KumarNeural": 0.85,
-    "ta-MY-SuryaNeural": 0.85,
-    "ta-SG-AnbuNeural": 0.85,
-    "en-US-EmmaMultilingualNeural": 0.65,
-    "en-US-AvaMultilingualNeural": 0.6,
-    "fr-FR-VivienneMultilingualNeural": 0.7,
-    "pt-BR-ThalitaMultilingualNeural": 0.45,
-    "en-US-BrianMultilingualNeural": 0.75,
-    "fr-FR-RemyMultilingualNeural": 0.875,
-    "it-IT-GiuseppeMultilingualNeural": 0.725,
-    "ko-KR-HyunsuMultilingualNeural": 0.725,
-    "ta-LK-SaranyaNeural": 0.85,
-    "ta-MY-KaniNeural": 0.85,
-    "ta-SG-VenbaNeural": 0.85
   },
+  "featureSweep": [
+    {
+      "features": {
+        "deltas": 0
+      },
+      "auc": {
+        "absolute": {
+          "diffUnrecorded": 0.9218,
+          "diffRecorded": 0.9218,
+          "nearMiss": 0.6727,
+          "voiceHalfA": 0.9304,
+          "voiceHalfB": 0.9135
+        },
+        "cohort": {
+          "diffUnrecorded": 0.9284,
+          "diffRecorded": 0.9545,
+          "nearMiss": 0.6766,
+          "voiceHalfA": 0.932,
+          "voiceHalfB": 0.9248,
+          "k1": 0.9168,
+          "k5": 0.9315,
+          "size5": 0.9174,
+          "size8": 0.9253,
+          "size10": 0.9278,
+          "size14": 0.9307
+        },
+        "cohortAllWarps": {
+          "diffUnrecorded": 0.9448,
+          "diffRecorded": 0.9707,
+          "nearMiss": 0.6916,
+          "voiceHalfA": 0.9497,
+          "voiceHalfB": 0.9402,
+          "k1": 0.9382,
+          "k5": 0.9452,
+          "size5": 0.9288,
+          "size8": 0.9399,
+          "size10": 0.9408,
+          "size14": 0.9459
+        },
+        "blend": {
+          "diffUnrecorded": 0.9403,
+          "diffRecorded": 0.9558,
+          "nearMiss": 0.6886
+        }
+      },
+      "fittedOnAll": {
+        "absolute": {
+          "good": 2.09,
+          "bad": 3
+        },
+        "cohort": {
+          "good": 0.17,
+          "bad": -0.069
+        },
+        "cohort:size5": {
+          "good": 0.265,
+          "bad": 0.007
+        },
+        "cohort:size8": {
+          "good": 0.223,
+          "bad": -0.025
+        },
+        "cohort:size10": {
+          "good": 0.218,
+          "bad": -0.05
+        },
+        "cohort:size14": {
+          "good": 0.19,
+          "bad": -0.061
+        },
+        "cohortAllWarps": {
+          "good": 0.146,
+          "bad": -0.119
+        },
+        "cohortAllWarps:size5": {
+          "good": 0.231,
+          "bad": -0.043
+        },
+        "cohortAllWarps:size8": {
+          "good": 0.195,
+          "bad": -0.076
+        },
+        "cohortAllWarps:size10": {
+          "good": 0.188,
+          "bad": -0.093
+        },
+        "cohortAllWarps:size14": {
+          "good": 0.159,
+          "bad": -0.103
+        }
+      },
+      "table": {
+        "same": {
+          "n": 440,
+          "absolute": {
+            "50+": 0.734,
+            "75+": 0.48,
+            "median": 73,
+            "passAtFpr5": 0.677,
+            "passAtFpr10": 0.784
+          },
+          "cohort": {
+            "50+": 0.718,
+            "75+": 0.493,
+            "median": 74,
+            "passAtFpr5": 0.652,
+            "passAtFpr10": 0.782
+          },
+          "cohortAllWarps": {
+            "50+": 0.782,
+            "75+": 0.495,
+            "median": 74,
+            "passAtFpr5": 0.725,
+            "passAtFpr10": 0.816
+          }
+        },
+        "sameAccent": {
+          "n": 320,
+          "absolute": {
+            "50+": 0.691,
+            "75+": 0.403,
+            "median": 68,
+            "passAtFpr5": 0.613,
+            "passAtFpr10": 0.759
+          },
+          "cohort": {
+            "50+": 0.7,
+            "75+": 0.475,
+            "median": 70,
+            "passAtFpr5": 0.634,
+            "passAtFpr10": 0.775
+          },
+          "cohortAllWarps": {
+            "50+": 0.762,
+            "75+": 0.459,
+            "median": 71,
+            "passAtFpr5": 0.706,
+            "passAtFpr10": 0.803
+          }
+        },
+        "sameTamil": {
+          "n": 120,
+          "absolute": {
+            "50+": 0.85,
+            "75+": 0.683,
+            "median": 83,
+            "passAtFpr5": 0.85,
+            "passAtFpr10": 0.85
+          },
+          "cohort": {
+            "50+": 0.767,
+            "75+": 0.542,
+            "median": 80,
+            "passAtFpr5": 0.7,
+            "passAtFpr10": 0.8
+          },
+          "cohortAllWarps": {
+            "50+": 0.833,
+            "75+": 0.592,
+            "median": 83,
+            "passAtFpr5": 0.775,
+            "passAtFpr10": 0.85
+          }
+        },
+        "sameOneRef": {
+          "n": 440,
+          "absolute": {
+            "50+": 0.686,
+            "75+": 0.427,
+            "median": 68,
+            "passAtFpr5": 0.63,
+            "passAtFpr10": 0.743
+          },
+          "cohort": {
+            "50+": 0.661,
+            "75+": 0.439,
+            "median": 67,
+            "passAtFpr5": 0.584,
+            "passAtFpr10": 0.72
+          },
+          "cohortAllWarps": {
+            "50+": 0.741,
+            "75+": 0.439,
+            "median": 70,
+            "passAtFpr5": 0.643,
+            "passAtFpr10": 0.773
+          }
+        },
+        "otherAdult": {
+          "n": 440,
+          "absolute": {
+            "50+": 0.445,
+            "75+": 0.25,
+            "median": 44,
+            "passAtFpr5": 0.398,
+            "passAtFpr10": 0.5
+          },
+          "cohort": {
+            "50+": 0.539,
+            "75+": 0.28,
+            "median": 53,
+            "passAtFpr5": 0.45,
+            "passAtFpr10": 0.595
+          },
+          "cohortAllWarps": {
+            "50+": 0.652,
+            "75+": 0.318,
+            "median": 61,
+            "passAtFpr5": 0.564,
+            "passAtFpr10": 0.725
+          }
+        },
+        "sameCopy": {
+          "n": 120,
+          "absolute": {
+            "50+": 1,
+            "75+": 1,
+            "median": 100,
+            "passAtFpr5": 1,
+            "passAtFpr10": 1
+          },
+          "cohort": {
+            "50+": 1,
+            "75+": 1,
+            "median": 100,
+            "passAtFpr5": 1,
+            "passAtFpr10": 1
+          },
+          "cohortAllWarps": {
+            "50+": 1,
+            "75+": 1,
+            "median": 100,
+            "passAtFpr5": 1,
+            "passAtFpr10": 1
+          }
+        },
+        "take2": {
+          "n": 40,
+          "absolute": {
+            "50+": 1,
+            "75+": 1,
+            "median": 100,
+            "passAtFpr5": 1,
+            "passAtFpr10": 1
+          },
+          "cohort": {
+            "50+": 1,
+            "75+": 1,
+            "median": 100,
+            "passAtFpr5": 1,
+            "passAtFpr10": 1
+          },
+          "cohortAllWarps": {
+            "50+": 1,
+            "75+": 1,
+            "median": 100,
+            "passAtFpr5": 1,
+            "passAtFpr10": 1
+          }
+        },
+        "take3": {
+          "n": 40,
+          "absolute": {
+            "50+": 1,
+            "75+": 1,
+            "median": 100,
+            "passAtFpr5": 1,
+            "passAtFpr10": 1
+          },
+          "cohort": {
+            "50+": 1,
+            "75+": 1,
+            "median": 100,
+            "passAtFpr5": 1,
+            "passAtFpr10": 1
+          },
+          "cohortAllWarps": {
+            "50+": 1,
+            "75+": 1,
+            "median": 100,
+            "passAtFpr5": 1,
+            "passAtFpr10": 1
+          }
+        },
+        "diff": {
+          "n": 10640,
+          "absolute": {
+            "50+": 0.121,
+            "75+": 0.041,
+            "median": 10,
+            "passAtFpr5": 0.096,
+            "passAtFpr10": 0.153
+          },
+          "cohort": {
+            "50+": 0.08,
+            "75+": 0.022,
+            "median": 0,
+            "passAtFpr5": 0.056,
+            "passAtFpr10": 0.101
+          },
+          "cohortAllWarps": {
+            "50+": 0.078,
+            "75+": 0.021,
+            "median": 0,
+            "passAtFpr5": 0.055,
+            "passAtFpr10": 0.102
+          }
+        },
+        "diffReal": {
+          "n": 8360,
+          "absolute": {
+            "50+": 0.077,
+            "75+": 0.014,
+            "median": 7,
+            "passAtFpr5": 0.054,
+            "passAtFpr10": 0.105
+          },
+          "cohort": {
+            "50+": 0.077,
+            "75+": 0.016,
+            "median": 0,
+            "passAtFpr5": 0.051,
+            "passAtFpr10": 0.102
+          },
+          "cohortAllWarps": {
+            "50+": 0.079,
+            "75+": 0.016,
+            "median": 0,
+            "passAtFpr5": 0.052,
+            "passAtFpr10": 0.104
+          }
+        },
+        "diffRealIn": {
+          "n": 8360,
+          "absolute": {
+            "50+": 0.077,
+            "75+": 0.014,
+            "median": 7,
+            "passAtFpr5": 0.054,
+            "passAtFpr10": 0.105
+          },
+          "cohort": {
+            "50+": 0.041,
+            "75+": 0.006,
+            "median": 0,
+            "passAtFpr5": 0.025,
+            "passAtFpr10": 0.056
+          },
+          "cohortAllWarps": {
+            "50+": 0.034,
+            "75+": 0.004,
+            "median": 0,
+            "passAtFpr5": 0.021,
+            "passAtFpr10": 0.048
+          }
+        },
+        "nearMiss": {
+          "n": 264,
+          "absolute": {
+            "50+": 0.481,
+            "75+": 0.235,
+            "median": 49,
+            "passAtFpr5": 0.42,
+            "passAtFpr10": 0.568
+          },
+          "cohort": {
+            "50+": 0.462,
+            "75+": 0.288,
+            "median": 47,
+            "passAtFpr5": 0.402,
+            "passAtFpr10": 0.53
+          },
+          "cohortAllWarps": {
+            "50+": 0.508,
+            "75+": 0.277,
+            "median": 51,
+            "passAtFpr5": 0.428,
+            "passAtFpr10": 0.598
+          }
+        },
+        "sameC5": {
+          "n": 440,
+          "absolute": {
+            "50+": 0.734,
+            "75+": 0.48,
+            "median": 73,
+            "passAtFpr5": 0.677,
+            "passAtFpr10": 0.784
+          },
+          "cohort": {
+            "50+": 0.723,
+            "75+": 0.48,
+            "median": 73,
+            "passAtFpr5": 0.648,
+            "passAtFpr10": 0.766
+          },
+          "cohortAllWarps": {
+            "50+": 0.75,
+            "75+": 0.502,
+            "median": 75,
+            "passAtFpr5": 0.677,
+            "passAtFpr10": 0.782
+          }
+        },
+        "diffRealC5": {
+          "n": 8360,
+          "absolute": {
+            "50+": 0.077,
+            "75+": 0.014,
+            "median": 7,
+            "passAtFpr5": 0.054,
+            "passAtFpr10": 0.105
+          },
+          "cohort": {
+            "50+": 0.078,
+            "75+": 0.016,
+            "median": 0,
+            "passAtFpr5": 0.051,
+            "passAtFpr10": 0.104
+          },
+          "cohortAllWarps": {
+            "50+": 0.079,
+            "75+": 0.016,
+            "median": 1,
+            "passAtFpr5": 0.049,
+            "passAtFpr10": 0.1
+          }
+        },
+        "sameC8": {
+          "n": 440,
+          "absolute": {
+            "50+": 0.734,
+            "75+": 0.48,
+            "median": 73,
+            "passAtFpr5": 0.677,
+            "passAtFpr10": 0.784
+          },
+          "cohort": {
+            "50+": 0.709,
+            "75+": 0.482,
+            "median": 72,
+            "passAtFpr5": 0.648,
+            "passAtFpr10": 0.759
+          },
+          "cohortAllWarps": {
+            "50+": 0.775,
+            "75+": 0.505,
+            "median": 75,
+            "passAtFpr5": 0.689,
+            "passAtFpr10": 0.807
+          }
+        },
+        "diffRealC8": {
+          "n": 8360,
+          "absolute": {
+            "50+": 0.077,
+            "75+": 0.014,
+            "median": 7,
+            "passAtFpr5": 0.054,
+            "passAtFpr10": 0.105
+          },
+          "cohort": {
+            "50+": 0.08,
+            "75+": 0.016,
+            "median": 0,
+            "passAtFpr5": 0.049,
+            "passAtFpr10": 0.103
+          },
+          "cohortAllWarps": {
+            "50+": 0.078,
+            "75+": 0.016,
+            "median": 0,
+            "passAtFpr5": 0.052,
+            "passAtFpr10": 0.1
+          }
+        },
+        "sameC10": {
+          "n": 440,
+          "absolute": {
+            "50+": 0.734,
+            "75+": 0.48,
+            "median": 73,
+            "passAtFpr5": 0.677,
+            "passAtFpr10": 0.784
+          },
+          "cohort": {
+            "50+": 0.743,
+            "75+": 0.47,
+            "median": 72,
+            "passAtFpr5": 0.677,
+            "passAtFpr10": 0.773
+          },
+          "cohortAllWarps": {
+            "50+": 0.773,
+            "75+": 0.509,
+            "median": 75,
+            "passAtFpr5": 0.698,
+            "passAtFpr10": 0.809
+          }
+        },
+        "diffRealC10": {
+          "n": 8360,
+          "absolute": {
+            "50+": 0.077,
+            "75+": 0.014,
+            "median": 7,
+            "passAtFpr5": 0.054,
+            "passAtFpr10": 0.105
+          },
+          "cohort": {
+            "50+": 0.079,
+            "75+": 0.015,
+            "median": 1,
+            "passAtFpr5": 0.053,
+            "passAtFpr10": 0.102
+          },
+          "cohortAllWarps": {
+            "50+": 0.08,
+            "75+": 0.015,
+            "median": 0,
+            "passAtFpr5": 0.053,
+            "passAtFpr10": 0.105
+          }
+        },
+        "sameC14": {
+          "n": 440,
+          "absolute": {
+            "50+": 0.734,
+            "75+": 0.48,
+            "median": 73,
+            "passAtFpr5": 0.677,
+            "passAtFpr10": 0.784
+          },
+          "cohort": {
+            "50+": 0.743,
+            "75+": 0.498,
+            "median": 74,
+            "passAtFpr5": 0.682,
+            "passAtFpr10": 0.78
+          },
+          "cohortAllWarps": {
+            "50+": 0.786,
+            "75+": 0.518,
+            "median": 76,
+            "passAtFpr5": 0.727,
+            "passAtFpr10": 0.811
+          }
+        },
+        "diffRealC14": {
+          "n": 8360,
+          "absolute": {
+            "50+": 0.077,
+            "75+": 0.014,
+            "median": 7,
+            "passAtFpr5": 0.054,
+            "passAtFpr10": 0.105
+          },
+          "cohort": {
+            "50+": 0.078,
+            "75+": 0.016,
+            "median": 0,
+            "passAtFpr5": 0.051,
+            "passAtFpr10": 0.102
+          },
+          "cohortAllWarps": {
+            "50+": 0.078,
+            "75+": 0.016,
+            "median": 0,
+            "passAtFpr5": 0.052,
+            "passAtFpr10": 0.103
+          }
+        }
+      }
+    },
+    {
+      "features": {
+        "deltas": 0.5
+      },
+      "auc": {
+        "absolute": {
+          "diffUnrecorded": 0.9225,
+          "diffRecorded": 0.9225,
+          "nearMiss": 0.6734,
+          "voiceHalfA": 0.9318,
+          "voiceHalfB": 0.9135
+        },
+        "cohort": {
+          "diffUnrecorded": 0.9299,
+          "diffRecorded": 0.9557,
+          "nearMiss": 0.6798,
+          "voiceHalfA": 0.9346,
+          "voiceHalfB": 0.9252,
+          "k1": 0.9194,
+          "k5": 0.9331,
+          "size5": 0.9192,
+          "size8": 0.9279,
+          "size10": 0.9294,
+          "size14": 0.9324
+        },
+        "cohortAllWarps": {
+          "diffUnrecorded": 0.9459,
+          "diffRecorded": 0.9715,
+          "nearMiss": 0.6923,
+          "voiceHalfA": 0.9508,
+          "voiceHalfB": 0.9411,
+          "k1": 0.9402,
+          "k5": 0.9464,
+          "size5": 0.9306,
+          "size8": 0.9411,
+          "size10": 0.9419,
+          "size14": 0.9473
+        },
+        "blend": {
+          "diffUnrecorded": 0.9413,
+          "diffRecorded": 0.9569,
+          "nearMiss": 0.6893
+        }
+      },
+      "fittedOnAll": {
+        "absolute": {
+          "good": 2.13,
+          "bad": 3.05
+        },
+        "cohort": {
+          "good": 0.167,
+          "bad": -0.069
+        },
+        "cohort:size5": {
+          "good": 0.261,
+          "bad": 0.004
+        },
+        "cohort:size8": {
+          "good": 0.219,
+          "bad": -0.024
+        },
+        "cohort:size10": {
+          "good": 0.214,
+          "bad": -0.047
+        },
+        "cohort:size14": {
+          "good": 0.185,
+          "bad": -0.057
+        },
+        "cohortAllWarps": {
+          "good": 0.143,
+          "bad": -0.117
+        },
+        "cohortAllWarps:size5": {
+          "good": 0.23,
+          "bad": -0.046
+        },
+        "cohortAllWarps:size8": {
+          "good": 0.192,
+          "bad": -0.074
+        },
+        "cohortAllWarps:size10": {
+          "good": 0.187,
+          "bad": -0.096
+        },
+        "cohortAllWarps:size14": {
+          "good": 0.159,
+          "bad": -0.104
+        }
+      },
+      "table": {
+        "same": {
+          "n": 440,
+          "absolute": {
+            "50+": 0.736,
+            "75+": 0.473,
+            "median": 73,
+            "passAtFpr5": 0.675,
+            "passAtFpr10": 0.789
+          },
+          "cohort": {
+            "50+": 0.725,
+            "75+": 0.495,
+            "median": 74,
+            "passAtFpr5": 0.661,
+            "passAtFpr10": 0.798
+          },
+          "cohortAllWarps": {
+            "50+": 0.795,
+            "75+": 0.507,
+            "median": 75,
+            "passAtFpr5": 0.734,
+            "passAtFpr10": 0.818
+          }
+        },
+        "sameAccent": {
+          "n": 320,
+          "absolute": {
+            "50+": 0.694,
+            "75+": 0.4,
+            "median": 68,
+            "passAtFpr5": 0.609,
+            "passAtFpr10": 0.766
+          },
+          "cohort": {
+            "50+": 0.716,
+            "75+": 0.475,
+            "median": 70,
+            "passAtFpr5": 0.65,
+            "passAtFpr10": 0.797
+          },
+          "cohortAllWarps": {
+            "50+": 0.781,
+            "75+": 0.472,
+            "median": 73,
+            "passAtFpr5": 0.719,
+            "passAtFpr10": 0.809
+          }
+        },
+        "sameTamil": {
+          "n": 120,
+          "absolute": {
+            "50+": 0.85,
+            "75+": 0.667,
+            "median": 82,
+            "passAtFpr5": 0.85,
+            "passAtFpr10": 0.85
+          },
+          "cohort": {
+            "50+": 0.75,
+            "75+": 0.55,
+            "median": 80,
+            "passAtFpr5": 0.692,
+            "passAtFpr10": 0.8
+          },
+          "cohortAllWarps": {
+            "50+": 0.833,
+            "75+": 0.6,
+            "median": 84,
+            "passAtFpr5": 0.775,
+            "passAtFpr10": 0.842
+          }
+        },
+        "sameOneRef": {
+          "n": 440,
+          "absolute": {
+            "50+": 0.682,
+            "75+": 0.43,
+            "median": 68,
+            "passAtFpr5": 0.627,
+            "passAtFpr10": 0.745
+          },
+          "cohort": {
+            "50+": 0.677,
+            "75+": 0.436,
+            "median": 66,
+            "passAtFpr5": 0.605,
+            "passAtFpr10": 0.739
+          },
+          "cohortAllWarps": {
+            "50+": 0.75,
+            "75+": 0.448,
+            "median": 70,
+            "passAtFpr5": 0.65,
+            "passAtFpr10": 0.768
+          }
+        },
+        "otherAdult": {
+          "n": 440,
+          "absolute": {
+            "50+": 0.443,
+            "75+": 0.241,
+            "median": 44,
+            "passAtFpr5": 0.4,
+            "passAtFpr10": 0.505
+          },
+          "cohort": {
+            "50+": 0.532,
+            "75+": 0.286,
+            "median": 53,
+            "passAtFpr5": 0.459,
+            "passAtFpr10": 0.607
+          },
+          "cohortAllWarps": {
+            "50+": 0.657,
+            "75+": 0.327,
+            "median": 62,
+            "passAtFpr5": 0.573,
+            "passAtFpr10": 0.727
+          }
+        },
+        "sameCopy": {
+          "n": 120,
+          "absolute": {
+            "50+": 1,
+            "75+": 1,
+            "median": 100,
+            "passAtFpr5": 1,
+            "passAtFpr10": 1
+          },
+          "cohort": {
+            "50+": 1,
+            "75+": 1,
+            "median": 100,
+            "passAtFpr5": 1,
+            "passAtFpr10": 1
+          },
+          "cohortAllWarps": {
+            "50+": 1,
+            "75+": 1,
+            "median": 100,
+            "passAtFpr5": 1,
+            "passAtFpr10": 1
+          }
+        },
+        "take2": {
+          "n": 40,
+          "absolute": {
+            "50+": 1,
+            "75+": 1,
+            "median": 100,
+            "passAtFpr5": 1,
+            "passAtFpr10": 1
+          },
+          "cohort": {
+            "50+": 1,
+            "75+": 1,
+            "median": 100,
+            "passAtFpr5": 1,
+            "passAtFpr10": 1
+          },
+          "cohortAllWarps": {
+            "50+": 1,
+            "75+": 1,
+            "median": 100,
+            "passAtFpr5": 1,
+            "passAtFpr10": 1
+          }
+        },
+        "take3": {
+          "n": 40,
+          "absolute": {
+            "50+": 1,
+            "75+": 1,
+            "median": 100,
+            "passAtFpr5": 1,
+            "passAtFpr10": 1
+          },
+          "cohort": {
+            "50+": 1,
+            "75+": 1,
+            "median": 100,
+            "passAtFpr5": 1,
+            "passAtFpr10": 1
+          },
+          "cohortAllWarps": {
+            "50+": 1,
+            "75+": 1,
+            "median": 100,
+            "passAtFpr5": 1,
+            "passAtFpr10": 1
+          }
+        },
+        "diff": {
+          "n": 10640,
+          "absolute": {
+            "50+": 0.12,
+            "75+": 0.04,
+            "median": 9,
+            "passAtFpr5": 0.096,
+            "passAtFpr10": 0.153
+          },
+          "cohort": {
+            "50+": 0.079,
+            "75+": 0.022,
+            "median": 0,
+            "passAtFpr5": 0.055,
+            "passAtFpr10": 0.101
+          },
+          "cohortAllWarps": {
+            "50+": 0.078,
+            "75+": 0.021,
+            "median": 0,
+            "passAtFpr5": 0.054,
+            "passAtFpr10": 0.101
+          }
+        },
+        "diffReal": {
+          "n": 8360,
+          "absolute": {
+            "50+": 0.075,
+            "75+": 0.014,
+            "median": 6,
+            "passAtFpr5": 0.054,
+            "passAtFpr10": 0.106
+          },
+          "cohort": {
+            "50+": 0.077,
+            "75+": 0.016,
+            "median": 0,
+            "passAtFpr5": 0.05,
+            "passAtFpr10": 0.102
+          },
+          "cohortAllWarps": {
+            "50+": 0.079,
+            "75+": 0.015,
+            "median": 0,
+            "passAtFpr5": 0.051,
+            "passAtFpr10": 0.103
+          }
+        },
+        "diffRealIn": {
+          "n": 8360,
+          "absolute": {
+            "50+": 0.075,
+            "75+": 0.014,
+            "median": 6,
+            "passAtFpr5": 0.054,
+            "passAtFpr10": 0.106
+          },
+          "cohort": {
+            "50+": 0.04,
+            "75+": 0.006,
+            "median": 0,
+            "passAtFpr5": 0.024,
+            "passAtFpr10": 0.056
+          },
+          "cohortAllWarps": {
+            "50+": 0.035,
+            "75+": 0.004,
+            "median": 0,
+            "passAtFpr5": 0.021,
+            "passAtFpr10": 0.046
+          }
+        },
+        "nearMiss": {
+          "n": 264,
+          "absolute": {
+            "50+": 0.477,
+            "75+": 0.235,
+            "median": 48,
+            "passAtFpr5": 0.42,
+            "passAtFpr10": 0.576
+          },
+          "cohort": {
+            "50+": 0.466,
+            "75+": 0.288,
+            "median": 47,
+            "passAtFpr5": 0.39,
+            "passAtFpr10": 0.519
+          },
+          "cohortAllWarps": {
+            "50+": 0.523,
+            "75+": 0.28,
+            "median": 52,
+            "passAtFpr5": 0.432,
+            "passAtFpr10": 0.58
+          }
+        },
+        "sameC5": {
+          "n": 440,
+          "absolute": {
+            "50+": 0.736,
+            "75+": 0.473,
+            "median": 73,
+            "passAtFpr5": 0.675,
+            "passAtFpr10": 0.789
+          },
+          "cohort": {
+            "50+": 0.732,
+            "75+": 0.486,
+            "median": 73,
+            "passAtFpr5": 0.65,
+            "passAtFpr10": 0.768
+          },
+          "cohortAllWarps": {
+            "50+": 0.759,
+            "75+": 0.509,
+            "median": 76,
+            "passAtFpr5": 0.689,
+            "passAtFpr10": 0.784
+          }
+        },
+        "diffRealC5": {
+          "n": 8360,
+          "absolute": {
+            "50+": 0.075,
+            "75+": 0.014,
+            "median": 6,
+            "passAtFpr5": 0.054,
+            "passAtFpr10": 0.106
+          },
+          "cohort": {
+            "50+": 0.078,
+            "75+": 0.016,
+            "median": 0,
+            "passAtFpr5": 0.051,
+            "passAtFpr10": 0.103
+          },
+          "cohortAllWarps": {
+            "50+": 0.08,
+            "75+": 0.016,
+            "median": 1,
+            "passAtFpr5": 0.05,
+            "passAtFpr10": 0.101
+          }
+        },
+        "sameC8": {
+          "n": 440,
+          "absolute": {
+            "50+": 0.736,
+            "75+": 0.473,
+            "median": 73,
+            "passAtFpr5": 0.675,
+            "passAtFpr10": 0.789
+          },
+          "cohort": {
+            "50+": 0.725,
+            "75+": 0.486,
+            "median": 73,
+            "passAtFpr5": 0.655,
+            "passAtFpr10": 0.775
+          },
+          "cohortAllWarps": {
+            "50+": 0.777,
+            "75+": 0.52,
+            "median": 76,
+            "passAtFpr5": 0.7,
+            "passAtFpr10": 0.814
+          }
+        },
+        "diffRealC8": {
+          "n": 8360,
+          "absolute": {
+            "50+": 0.075,
+            "75+": 0.014,
+            "median": 6,
+            "passAtFpr5": 0.054,
+            "passAtFpr10": 0.106
+          },
+          "cohort": {
+            "50+": 0.082,
+            "75+": 0.016,
+            "median": 0,
+            "passAtFpr5": 0.049,
+            "passAtFpr10": 0.101
+          },
+          "cohortAllWarps": {
+            "50+": 0.077,
+            "75+": 0.016,
+            "median": 0,
+            "passAtFpr5": 0.052,
+            "passAtFpr10": 0.1
+          }
+        },
+        "sameC10": {
+          "n": 440,
+          "absolute": {
+            "50+": 0.736,
+            "75+": 0.473,
+            "median": 73,
+            "passAtFpr5": 0.675,
+            "passAtFpr10": 0.789
+          },
+          "cohort": {
+            "50+": 0.745,
+            "75+": 0.468,
+            "median": 72,
+            "passAtFpr5": 0.668,
+            "passAtFpr10": 0.782
+          },
+          "cohortAllWarps": {
+            "50+": 0.786,
+            "75+": 0.511,
+            "median": 76,
+            "passAtFpr5": 0.702,
+            "passAtFpr10": 0.82
+          }
+        },
+        "diffRealC10": {
+          "n": 8360,
+          "absolute": {
+            "50+": 0.075,
+            "75+": 0.014,
+            "median": 6,
+            "passAtFpr5": 0.054,
+            "passAtFpr10": 0.106
+          },
+          "cohort": {
+            "50+": 0.08,
+            "75+": 0.015,
+            "median": 2,
+            "passAtFpr5": 0.052,
+            "passAtFpr10": 0.101
+          },
+          "cohortAllWarps": {
+            "50+": 0.078,
+            "75+": 0.016,
+            "median": 0,
+            "passAtFpr5": 0.053,
+            "passAtFpr10": 0.106
+          }
+        },
+        "sameC14": {
+          "n": 440,
+          "absolute": {
+            "50+": 0.736,
+            "75+": 0.473,
+            "median": 73,
+            "passAtFpr5": 0.675,
+            "passAtFpr10": 0.789
+          },
+          "cohort": {
+            "50+": 0.75,
+            "75+": 0.505,
+            "median": 76,
+            "passAtFpr5": 0.689,
+            "passAtFpr10": 0.786
+          },
+          "cohortAllWarps": {
+            "50+": 0.793,
+            "75+": 0.53,
+            "median": 76,
+            "passAtFpr5": 0.734,
+            "passAtFpr10": 0.816
+          }
+        },
+        "diffRealC14": {
+          "n": 8360,
+          "absolute": {
+            "50+": 0.075,
+            "75+": 0.014,
+            "median": 6,
+            "passAtFpr5": 0.054,
+            "passAtFpr10": 0.106
+          },
+          "cohort": {
+            "50+": 0.077,
+            "75+": 0.016,
+            "median": 0,
+            "passAtFpr5": 0.053,
+            "passAtFpr10": 0.101
+          },
+          "cohortAllWarps": {
+            "50+": 0.078,
+            "75+": 0.016,
+            "median": 0,
+            "passAtFpr5": 0.051,
+            "passAtFpr10": 0.102
+          }
+        }
+      }
+    },
+    {
+      "features": {
+        "deltas": 1
+      },
+      "auc": {
+        "absolute": {
+          "diffUnrecorded": 0.9227,
+          "diffRecorded": 0.9227,
+          "nearMiss": 0.6714,
+          "voiceHalfA": 0.9349,
+          "voiceHalfB": 0.9107
+        },
+        "cohort": {
+          "diffUnrecorded": 0.9341,
+          "diffRecorded": 0.9592,
+          "nearMiss": 0.6818,
+          "voiceHalfA": 0.94,
+          "voiceHalfB": 0.9282,
+          "k1": 0.9239,
+          "k5": 0.9369,
+          "size5": 0.9224,
+          "size8": 0.9317,
+          "size10": 0.9325,
+          "size14": 0.9369
+        },
+        "cohortAllWarps": {
+          "diffUnrecorded": 0.9475,
+          "diffRecorded": 0.9726,
+          "nearMiss": 0.6901,
+          "voiceHalfA": 0.9537,
+          "voiceHalfB": 0.9413,
+          "k1": 0.9422,
+          "k5": 0.948,
+          "size5": 0.9326,
+          "size8": 0.9435,
+          "size10": 0.9438,
+          "size14": 0.9489
+        },
+        "blend": {
+          "diffUnrecorded": 0.9421,
+          "diffRecorded": 0.9579,
+          "nearMiss": 0.6869
+        }
+      },
+      "fittedOnAll": {
+        "absolute": {
+          "good": 2.25,
+          "bad": 3.17
+        },
+        "cohort": {
+          "good": 0.156,
+          "bad": -0.061
+        },
+        "cohort:size5": {
+          "good": 0.25,
+          "bad": 0.005
+        },
+        "cohort:size8": {
+          "good": 0.205,
+          "bad": -0.016
+        },
+        "cohort:size10": {
+          "good": 0.203,
+          "bad": -0.042
+        },
+        "cohort:size14": {
+          "good": 0.171,
+          "bad": -0.048
+        },
+        "cohortAllWarps": {
+          "good": 0.137,
+          "bad": -0.113
+        },
+        "cohortAllWarps:size5": {
+          "good": 0.222,
+          "bad": -0.044
+        },
+        "cohortAllWarps:size8": {
+          "good": 0.19,
+          "bad": -0.076
+        },
+        "cohortAllWarps:size10": {
+          "good": 0.18,
+          "bad": -0.093
+        },
+        "cohortAllWarps:size14": {
+          "good": 0.155,
+          "bad": -0.103
+        }
+      },
+      "table": {
+        "same": {
+          "n": 440,
+          "absolute": {
+            "50+": 0.716,
+            "75+": 0.493,
+            "median": 74,
+            "passAtFpr5": 0.684,
+            "passAtFpr10": 0.78
+          },
+          "cohort": {
+            "50+": 0.757,
+            "75+": 0.495,
+            "median": 74,
+            "passAtFpr5": 0.677,
+            "passAtFpr10": 0.8
+          },
+          "cohortAllWarps": {
+            "50+": 0.793,
+            "75+": 0.52,
+            "median": 76,
+            "passAtFpr5": 0.745,
+            "passAtFpr10": 0.827
+          }
+        },
+        "sameAccent": {
+          "n": 320,
+          "absolute": {
+            "50+": 0.666,
+            "75+": 0.425,
+            "median": 68,
+            "passAtFpr5": 0.625,
+            "passAtFpr10": 0.753
+          },
+          "cohort": {
+            "50+": 0.759,
+            "75+": 0.472,
+            "median": 72,
+            "passAtFpr5": 0.669,
+            "passAtFpr10": 0.797
+          },
+          "cohortAllWarps": {
+            "50+": 0.778,
+            "75+": 0.478,
+            "median": 73,
+            "passAtFpr5": 0.731,
+            "passAtFpr10": 0.822
+          }
+        },
+        "sameTamil": {
+          "n": 120,
+          "absolute": {
+            "50+": 0.85,
+            "75+": 0.675,
+            "median": 83,
+            "passAtFpr5": 0.842,
+            "passAtFpr10": 0.85
+          },
+          "cohort": {
+            "50+": 0.75,
+            "75+": 0.558,
+            "median": 78,
+            "passAtFpr5": 0.7,
+            "passAtFpr10": 0.808
+          },
+          "cohortAllWarps": {
+            "50+": 0.833,
+            "75+": 0.633,
+            "median": 84,
+            "passAtFpr5": 0.783,
+            "passAtFpr10": 0.842
+          }
+        },
+        "sameOneRef": {
+          "n": 440,
+          "absolute": {
+            "50+": 0.668,
+            "75+": 0.436,
+            "median": 69,
+            "passAtFpr5": 0.634,
+            "passAtFpr10": 0.73
+          },
+          "cohort": {
+            "50+": 0.682,
+            "75+": 0.443,
+            "median": 68,
+            "passAtFpr5": 0.607,
+            "passAtFpr10": 0.73
+          },
+          "cohortAllWarps": {
+            "50+": 0.739,
+            "75+": 0.461,
+            "median": 71,
+            "passAtFpr5": 0.664,
+            "passAtFpr10": 0.77
+          }
+        },
+        "otherAdult": {
+          "n": 440,
+          "absolute": {
+            "50+": 0.452,
+            "75+": 0.239,
+            "median": 45,
+            "passAtFpr5": 0.409,
+            "passAtFpr10": 0.505
+          },
+          "cohort": {
+            "50+": 0.552,
+            "75+": 0.295,
+            "median": 55,
+            "passAtFpr5": 0.468,
+            "passAtFpr10": 0.614
+          },
+          "cohortAllWarps": {
+            "50+": 0.677,
+            "75+": 0.357,
+            "median": 63,
+            "passAtFpr5": 0.582,
+            "passAtFpr10": 0.745
+          }
+        },
+        "sameCopy": {
+          "n": 120,
+          "absolute": {
+            "50+": 1,
+            "75+": 1,
+            "median": 100,
+            "passAtFpr5": 1,
+            "passAtFpr10": 1
+          },
+          "cohort": {
+            "50+": 1,
+            "75+": 1,
+            "median": 100,
+            "passAtFpr5": 1,
+            "passAtFpr10": 1
+          },
+          "cohortAllWarps": {
+            "50+": 1,
+            "75+": 1,
+            "median": 100,
+            "passAtFpr5": 1,
+            "passAtFpr10": 1
+          }
+        },
+        "take2": {
+          "n": 40,
+          "absolute": {
+            "50+": 1,
+            "75+": 1,
+            "median": 100,
+            "passAtFpr5": 1,
+            "passAtFpr10": 1
+          },
+          "cohort": {
+            "50+": 1,
+            "75+": 1,
+            "median": 100,
+            "passAtFpr5": 1,
+            "passAtFpr10": 1
+          },
+          "cohortAllWarps": {
+            "50+": 1,
+            "75+": 1,
+            "median": 100,
+            "passAtFpr5": 1,
+            "passAtFpr10": 1
+          }
+        },
+        "take3": {
+          "n": 40,
+          "absolute": {
+            "50+": 1,
+            "75+": 1,
+            "median": 100,
+            "passAtFpr5": 1,
+            "passAtFpr10": 1
+          },
+          "cohort": {
+            "50+": 1,
+            "75+": 1,
+            "median": 100,
+            "passAtFpr5": 1,
+            "passAtFpr10": 1
+          },
+          "cohortAllWarps": {
+            "50+": 1,
+            "75+": 1,
+            "median": 100,
+            "passAtFpr5": 1,
+            "passAtFpr10": 1
+          }
+        },
+        "diff": {
+          "n": 10640,
+          "absolute": {
+            "50+": 0.122,
+            "75+": 0.04,
+            "median": 9,
+            "passAtFpr5": 0.096,
+            "passAtFpr10": 0.152
+          },
+          "cohort": {
+            "50+": 0.079,
+            "75+": 0.022,
+            "median": 0,
+            "passAtFpr5": 0.055,
+            "passAtFpr10": 0.102
+          },
+          "cohortAllWarps": {
+            "50+": 0.08,
+            "75+": 0.022,
+            "median": 0,
+            "passAtFpr5": 0.054,
+            "passAtFpr10": 0.097
+          }
+        },
+        "diffReal": {
+          "n": 8360,
+          "absolute": {
+            "50+": 0.076,
+            "75+": 0.014,
+            "median": 6,
+            "passAtFpr5": 0.054,
+            "passAtFpr10": 0.104
+          },
+          "cohort": {
+            "50+": 0.076,
+            "75+": 0.015,
+            "median": 0,
+            "passAtFpr5": 0.051,
+            "passAtFpr10": 0.102
+          },
+          "cohortAllWarps": {
+            "50+": 0.081,
+            "75+": 0.015,
+            "median": 0,
+            "passAtFpr5": 0.051,
+            "passAtFpr10": 0.099
+          }
+        },
+        "diffRealIn": {
+          "n": 8360,
+          "absolute": {
+            "50+": 0.076,
+            "75+": 0.014,
+            "median": 6,
+            "passAtFpr5": 0.054,
+            "passAtFpr10": 0.104
+          },
+          "cohort": {
+            "50+": 0.038,
+            "75+": 0.006,
+            "median": 0,
+            "passAtFpr5": 0.024,
+            "passAtFpr10": 0.056
+          },
+          "cohortAllWarps": {
+            "50+": 0.035,
+            "75+": 0.004,
+            "median": 0,
+            "passAtFpr5": 0.02,
+            "passAtFpr10": 0.045
+          }
+        },
+        "nearMiss": {
+          "n": 264,
+          "absolute": {
+            "50+": 0.485,
+            "75+": 0.246,
+            "median": 48,
+            "passAtFpr5": 0.432,
+            "passAtFpr10": 0.557
+          },
+          "cohort": {
+            "50+": 0.477,
+            "75+": 0.292,
+            "median": 48,
+            "passAtFpr5": 0.394,
+            "passAtFpr10": 0.538
+          },
+          "cohortAllWarps": {
+            "50+": 0.534,
+            "75+": 0.288,
+            "median": 52,
+            "passAtFpr5": 0.447,
+            "passAtFpr10": 0.587
+          }
+        },
+        "sameC5": {
+          "n": 440,
+          "absolute": {
+            "50+": 0.716,
+            "75+": 0.493,
+            "median": 74,
+            "passAtFpr5": 0.684,
+            "passAtFpr10": 0.78
+          },
+          "cohort": {
+            "50+": 0.732,
+            "75+": 0.493,
+            "median": 74,
+            "passAtFpr5": 0.657,
+            "passAtFpr10": 0.777
+          },
+          "cohortAllWarps": {
+            "50+": 0.761,
+            "75+": 0.516,
+            "median": 77,
+            "passAtFpr5": 0.689,
+            "passAtFpr10": 0.795
+          }
+        },
+        "diffRealC5": {
+          "n": 8360,
+          "absolute": {
+            "50+": 0.076,
+            "75+": 0.014,
+            "median": 6,
+            "passAtFpr5": 0.054,
+            "passAtFpr10": 0.104
+          },
+          "cohort": {
+            "50+": 0.079,
+            "75+": 0.017,
+            "median": 0,
+            "passAtFpr5": 0.051,
+            "passAtFpr10": 0.105
+          },
+          "cohortAllWarps": {
+            "50+": 0.078,
+            "75+": 0.016,
+            "median": 0,
+            "passAtFpr5": 0.051,
+            "passAtFpr10": 0.102
+          }
+        },
+        "sameC8": {
+          "n": 440,
+          "absolute": {
+            "50+": 0.716,
+            "75+": 0.493,
+            "median": 74,
+            "passAtFpr5": 0.684,
+            "passAtFpr10": 0.78
+          },
+          "cohort": {
+            "50+": 0.734,
+            "75+": 0.527,
+            "median": 77,
+            "passAtFpr5": 0.659,
+            "passAtFpr10": 0.766
+          },
+          "cohortAllWarps": {
+            "50+": 0.777,
+            "75+": 0.532,
+            "median": 77,
+            "passAtFpr5": 0.718,
+            "passAtFpr10": 0.816
+          }
+        },
+        "diffRealC8": {
+          "n": 8360,
+          "absolute": {
+            "50+": 0.076,
+            "75+": 0.014,
+            "median": 6,
+            "passAtFpr5": 0.054,
+            "passAtFpr10": 0.104
+          },
+          "cohort": {
+            "50+": 0.081,
+            "75+": 0.016,
+            "median": 0,
+            "passAtFpr5": 0.051,
+            "passAtFpr10": 0.099
+          },
+          "cohortAllWarps": {
+            "50+": 0.077,
+            "75+": 0.016,
+            "median": 0,
+            "passAtFpr5": 0.051,
+            "passAtFpr10": 0.104
+          }
+        },
+        "sameC10": {
+          "n": 440,
+          "absolute": {
+            "50+": 0.716,
+            "75+": 0.493,
+            "median": 74,
+            "passAtFpr5": 0.684,
+            "passAtFpr10": 0.78
+          },
+          "cohort": {
+            "50+": 0.755,
+            "75+": 0.493,
+            "median": 74,
+            "passAtFpr5": 0.68,
+            "passAtFpr10": 0.791
+          },
+          "cohortAllWarps": {
+            "50+": 0.793,
+            "75+": 0.507,
+            "median": 76,
+            "passAtFpr5": 0.727,
+            "passAtFpr10": 0.83
+          }
+        },
+        "diffRealC10": {
+          "n": 8360,
+          "absolute": {
+            "50+": 0.076,
+            "75+": 0.014,
+            "median": 6,
+            "passAtFpr5": 0.054,
+            "passAtFpr10": 0.104
+          },
+          "cohort": {
+            "50+": 0.078,
+            "75+": 0.016,
+            "median": 0,
+            "passAtFpr5": 0.05,
+            "passAtFpr10": 0.105
+          },
+          "cohortAllWarps": {
+            "50+": 0.077,
+            "75+": 0.015,
+            "median": 1,
+            "passAtFpr5": 0.053,
+            "passAtFpr10": 0.106
+          }
+        },
+        "sameC14": {
+          "n": 440,
+          "absolute": {
+            "50+": 0.716,
+            "75+": 0.493,
+            "median": 74,
+            "passAtFpr5": 0.684,
+            "passAtFpr10": 0.78
+          },
+          "cohort": {
+            "50+": 0.759,
+            "75+": 0.523,
+            "median": 76,
+            "passAtFpr5": 0.698,
+            "passAtFpr10": 0.8
+          },
+          "cohortAllWarps": {
+            "50+": 0.795,
+            "75+": 0.527,
+            "median": 77,
+            "passAtFpr5": 0.748,
+            "passAtFpr10": 0.816
+          }
+        },
+        "diffRealC14": {
+          "n": 8360,
+          "absolute": {
+            "50+": 0.076,
+            "75+": 0.014,
+            "median": 6,
+            "passAtFpr5": 0.054,
+            "passAtFpr10": 0.104
+          },
+          "cohort": {
+            "50+": 0.079,
+            "75+": 0.016,
+            "median": 0,
+            "passAtFpr5": 0.05,
+            "passAtFpr10": 0.102
+          },
+          "cohortAllWarps": {
+            "50+": 0.08,
+            "75+": 0.015,
+            "median": 0,
+            "passAtFpr5": 0.049,
+            "passAtFpr10": 0.101
+          }
+        }
+      }
+    }
+  ],
   "timingMs": {
-    "scoreAttempt_1_5s_2refs": 15.32
+    "scoreAttempt_1_5s_2refs": 14,
+    "scoreAttempt_1_5s_2refs_cohort19_targetWarp": 16,
+    "scoreAttempt_1_5s_2refs_cohort19_allWarps": 26.8
   }
 }
