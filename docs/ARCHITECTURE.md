@@ -83,16 +83,19 @@ attempt (16 kHz) ─► trimSilence ─► duration check ─► MFCC c1–c8 at
 ```
 
 - MFCC: pre-emphasis 0.97, 25 ms Hamming frames every 10 ms, 512-point FFT, 26 mel bands from 100 to 5,000 Hz, cepstra c1–c8 (c0 dropped), per-utterance mean and variance normalisation.
-- Vocal-tract-length warping: the attempt's filterbank is also computed with frequencies scaled by 1.1–1.5 (one FFT pass, six filterbanks), and the lowest DTW distance over warps and references counts. Scoring a 1.5 s clip against 2 references takes about 15 ms.
+- Vocal-tract-length warping: the attempt's filterbank is also computed with frequencies scaled by 1.1–1.5 (one FFT pass, six filterbanks), and the lowest DTW distance over warps and references counts. Scoring a 1.5 s clip against 2 references takes about 14 ms, and about 27 ms with a 19-word cohort (`timingMs` in `docs/calibration-summary.json`).
 - DTW: Euclidean frame distance, Sakoe-Chiba band, distance = total cost ÷ path steps.
 - Score: linear from `SCORING.good` (100) to `SCORING.bad` (0), clamped. The constants are tuned by `scripts/calibrate.mjs`.
+- Cohort: with at least 8 other recorded words, the score comes from the margin m = (d_c − d_t) / d_c, where d_t is the distance to the target word's references and d_c the mean of the three smallest distances to the parent's other words (each at its own best warp). Fewer than 8 other words: the absolute score is used. Returned as `cohortUsed`, `margin`, `absScore`.
+- `uncertain`: the score is within 8 points of 50. The runner then gives "good, say it once more" instead of a corrective cue.
+- `looksLikeSameVoice(result)`: best warp 1.0 and a distance below the fitted same-voice threshold, i.e. the parent reading the word, not the child. Treated like the pitch check (and switched off with it).
 - `looksLikeParent(attemptPitch, parentPitch)`: true when the attempt's median pitch is below 1.2 × the parent reference's.
 
 ## Practice state machine rules
 
 `src/session/runner.js` is plain async JavaScript with injected dependencies (mic, player, speech, scorer, clock, storage), so the whole flow is unit-tested in Node with fakes.
 
-**Session.** 5 words. Echo rule: the app never records and recognises at the same time, and both stay off while the app is speaking, plus 300 ms.
+**Session.** 5 words. Echo rule: during practice the app never records and recognises at the same time, and both stay off while the app is speaking, plus 300 ms. The one exception is the parent's voice note on the summary screen, where dictation and recording run together so the therapist gets both the transcript and the audio.
 
 **Before each turn.**
 - Noise check: measure 1 s. Above −35 dBFS → `noisy`, recheck every 5 s, up to 3 times, then pause the session.

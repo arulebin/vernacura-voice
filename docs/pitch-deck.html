@@ -298,13 +298,13 @@
     <p>Score 75 or more: the app says "super, you said it well" (<i class="tr">super! nallaa sollitta!</i>, <span class="ta">சூப்பர்! நல்லா சொல்லிட்ட!</span>), shows 3 stars and moves to the next word.</p>
     <p>Score 50 to 74 and better than this word's best from earlier sessions: the app says "better than before, say it once more" (<i class="tr">munnavida nallaa sonna! innoru thadava sollu</i>, <span class="ta">முன்னவிட நல்லா சொன்ன! இன்னொரு தடவ சொல்லு</span>), shows 2 stars and the child tries again.</p>
     <p>Score 50 to 74 otherwise: the app says "good, say it once more" (<i class="tr">nallaa sonna! innoru thadava sollu</i>, <span class="ta">நல்லா சொன்ன! இன்னொரு தடவ சொல்லு</span>), shows 1 star and the child tries again.</p>
-    <p>Score under 50: the app says "listen" (<i class="tr">kelu</i>, <span class="ta">கேளு</span>), shows 1 star and gives a cue. Before try 2 the whole word plays at 0.8 speed. Before try 3 the first sound plays, then a pause, then the word.</p>
+    <p>Score under 42: the app says "listen" (<i class="tr">kelu</i>, <span class="ta">கேளு</span>) straight away, shows 1 star and gives a cue. Scores from 42 to 58 are unsure, so the app gives encouragement instead of a cue and flags the attempt. Before try 2 the whole word plays at 0.8 speed. Before try 3 the first sound plays, then a pause, then the word.</p>
     <p>Still under 75 after try 3: the app says "you tried well" (<i class="tr">nallaa trai panna!</i>, <span class="ta">நல்லா ட்ரை பண்ண!</span>) and moves to the next word.</p>
     <p>Silence for 6 seconds: the word replays once and no try is used. A second silence moves on with "that's okay, let's see the next one" (<i class="tr">paravaayilla, adutthathu paakkalaam</i>, <span class="ta">பரவாயில்ல, அடுத்தது பாக்கலாம்</span>). Silence never counts as a fail.</p>
     <p>Crying or an odd sound: the app says "that's okay" (<i class="tr">paravaayilla</i>, <span class="ta">பரவாயில்ல</span>) and skips the word. After two odd sounds the session ends warmly.</p>
     <p>Parent talking over the child: the app says "let the little one speak" (<i class="tr">kutti sollattum</i>, <span class="ta">குட்டி சொல்லட்டும்</span>) and listens again. This pitch check can be switched off in Settings.</p>
   </div>
-  <p class="small muted" style="margin-top:10px">In this prototype the parent's session summary shows the scores. The pilot build will show the child only stars and keep the numbers for the therapist until the scoring passes validation. Stickers count sessions and never correct answers.</p>
+  <p class="small muted" style="margin-top:10px">The child only ever sees stars. In this prototype the parent's session summary also shows the numbers; the pilot build will hide them from the parent too and keep them for the therapist until the scoring passes validation. A score within 8 points of 50 counts as unsure: the child hears "good, say it once more" instead of a corrective cue, and the attempt is flagged for the therapist. Stickers count sessions and never correct answers.</p>
   <div class="foot"><span>Vernacura voice</span><span>7</span></div>
 </section>
 
@@ -497,7 +497,7 @@
   <div class="grid2" style="gap:28px;grid-template-columns:1.3fr 1fr">
     <div class="rows roomy">
       <p>We have tested the scorer only on synthetic Tamil text-to-speech, and never on children. The calibration script generates the 20 starter words with Microsoft's two Tamil neural voices (ta-IN Pallavi and Valluvar) as the parent and 14 other voices speaking Tamil as the "child", with pitch and formants raised by 35%. Constants are fitted on half the voices and words and tested on the other half. With the parent's other words recorded, the same word scores 50+ in 78% of held-out attempts. A word the parent has not recorded scores 50+ in 8%, and 3% if it has been recorded. Near-misses a child might say, such as kaar to taar or paal to paa, still score 50+ in 51%, so the scorer cannot reliably catch them yet. Real children will score differently.</p>
-      <p>The code has 116 unit tests and a 14-check end-to-end test that drives real Chrome by voice with a fake microphone. It runs locally and in Docker.</p>
+      <p>The code has 116 unit tests and a 14-check end-to-end test. The test drives real Chrome with a fake microphone that plays Tamil speech, so words, attempts, the parent's note and the therapist's reply all go in by voice; the yes/no answers use the on-screen buttons because headless Chrome has no speech recognition. It passes locally and in Docker from a fresh clone.</p>
       <p>There are no real users yet, and no clinician has used it yet.</p>
     </div>
     <div class="rows roomy g">
@@ -515,7 +515,7 @@
   <div class="grid2" style="gap:22px">
     <div class="rows roomy t">
       <p>Families may stop practising after a few weeks. We built a weekly goal of 5 days out of 7 and a sticker for each session, never for being right. For the pilot we plan a weekly clip of the child's attempts for the parent, and the therapist calls any family that misses 3 days in a row.</p>
-      <p>A score can be wrong. The app compares a small child's voice with an adult's and could praise a wrong sound. In this prototype the parent summary shows scores. The pilot build will show the child only stars and keep the numbers for the therapist until the scoring passes validation. If the scoring fails, Vernacura becomes a recorder and reminder for the therapist.</p>
+      <p>A score can be wrong. The app compares a small child's voice with an adult's and could praise a wrong sound. The child only ever sees stars. In this prototype the parent summary also shows the numbers; the pilot build will hide them from the parent too until the scoring passes validation, and scores near the 50 line already get encouragement instead of a correction. If the scoring fails, Vernacura becomes a recorder and reminder for the therapist.</p>
       <p>It needs a therapist, so it does not yet reach the families who most lack one. We say this openly and start where a therapist is available.</p>
       <p>Speech recognition can change or be unavailable. Commands then fall back to buttons and notes to audio only. Scoring does not use speech recognition at all.</p>
     </div>

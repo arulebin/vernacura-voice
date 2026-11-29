@@ -13,7 +13,7 @@ A speech therapist gives a family words to practise at home. Most families in In
 The voice flow, step by step:
 
 1. **Add a word.** The parent picks a picture (for example 🥛 பால், milk), hears a beep, and says the word twice. The app plays the recording back and asks "சரியா இருக்கா?" (does it sound right?). The parent says "சரி" or "ஆமா" to save it, or "இல்ல" to record again. These two takes become the reference, so the target is the family's own dialect.
-2. **Start a session.** One tap on the mic button starts a session of 5 words. The app reminds the parent: "டிவியை அணைச்சிடுங்க. குழந்தை சொல்லும்போது அமைதியா இருங்க." (switch off the TV; stay quiet while the child speaks).
+2. **Start a session.** One tap on the big start button starts a session of 5 words. The app reminds the parent: "டிவியை அணைச்சிடுங்க. குழந்தை சொல்லும்போது அமைதியா இருங்க." (switch off the TV; stay quiet while the child speaks).
 3. **Noise check.** Before each turn the app measures the room for 1 second. If it is louder than −35 dBFS it says "சத்தம் அதிகமா இருக்கு, டிவி சத்தம் குறைக்கலாமா?" (it's noisy, can we turn the TV down?) and checks again every 5 seconds, up to 3 times, then pauses.
 4. **Prompt.** The picture fills the screen and the parent's recording plays.
 5. **Child's turn.** The microphone opens 300 ms after playback ends and waits up to 6 seconds for the child.
@@ -37,11 +37,11 @@ Hard cases are handled by rule, without asking the child to retry:
 
 ## Verified
 
-These screenshots come from the automated end-to-end run (`npm run e2e`), in which Chrome's fake microphone plays recorded Tamil speech into the app. Nobody touched the keyboard during the voice steps; the run passes 14 of 14 checks locally and against `docker compose up` from a fresh clone.
+These screenshots come from the automated end-to-end run (`npm run e2e`), in which Chrome's fake microphone plays recorded Tamil speech into the app. The words, the child's attempts, the parent's note and the therapist's reply all go in through the microphone. Headless Chrome has no speech recognition, so the yes/no questions are answered with the on-screen buttons that every spoken command also has. In this run the "parent" and the "child" are the same synthetic voice (with the parent-voice check switched off), so the high score for the right word is close to a self-match; the point of the run is that the whole flow works end to end, and the scoring accuracy is measured separately (see "How scoring works"). The run passes 14 of 14 checks locally and against `docker compose up` from a fresh clone.
 
 | Record a word by voice | Hands-free practice: right word | Wrong word: a cue |
 |---|---|---|
-| ![The app asks "சரியா இருக்கா?" (does it sound right?) after the parent recorded பால் twice](docs/img/03-record-paal-ask.png) | ![பால் (milk) scored, "சூப்பர்! நல்லா சொல்லிட்ட!" with three stars](docs/img/05-practice-great.png) | ![மீன் (fish) attempt scored low, the app gives a listening cue](docs/img/06-practice-cue.png) |
+| ![The app asks "சரியா இருக்கா?" (does it sound right?) after the parent recorded பால் twice](docs/img/03-record-paal-ask.png) | ![பால் (milk) scored high: "சூப்பர்! நல்லா சொல்லிட்ட!" (super, you said it well), stars animating in](docs/img/05-practice-great.png) | ![மீன் (fish) attempt scored low, the app gives a listening cue](docs/img/06-practice-cue.png) |
 | **Parent summary** | **Therapist screen** | **Therapist reply at home** |
 | ![Session summary with tries and best score per word](docs/img/07-summary.png) | ![Per-word best score chart and tries for the session](docs/img/09-therapist-detail.png) | ![Home screen banner: the therapist has sent a reply](docs/img/11-home-reply-banner.png) |
 
@@ -65,11 +65,11 @@ All scoring runs in the browser, in plain JavaScript written for this project (`
 
 1. Both recordings are resampled to 16 kHz and trimmed of leading and trailing silence.
 2. Each is turned into MFCC features: 25 ms frames every 10 ms, 26 mel bands from 100 to 5,000 Hz, cepstral coefficients c1 to c8 (c0, loudness, is dropped), then mean and variance normalised per recording. A quiet child and a loud parent are compared on the shape of the sound.
-   A child's shorter vocal tract puts every resonance higher than an adult's, so the attempt is also analysed with its frequency axis compressed by 1.1, 1.2, 1.3, 1.4 and 1.5 (vocal-tract-length warping) and the closest match counts. On the calibration set this raised the separation between same-word and different-word distances (ROC AUC) from 0.71 to 0.92. Those child voices were made by the same uniform frequency scaling that the warp undoes, so the gain on real children will be smaller.
+   A child's shorter vocal tract puts every resonance higher than an adult's, so the attempt is also analysed with its frequency axis compressed by 1.1, 1.2, 1.3, 1.4 and 1.5 (vocal-tract-length warping) and the closest match counts. The calibration "child" voices were made by the same uniform frequency scaling that the warp undoes, so this step will help less on real children than it does on the calibration set.
 3. Dynamic time warping lines the two sequences up frame by frame, so a child who says the word more slowly is not penalised for speed. The distance is the path cost divided by the number of path steps.
 4. The distance maps linearly to a score from 0 to 100 using two calibrated constants (`SCORING` in `src/audio/score.js`, tuned by `scripts/calibrate.mjs`). The attempt is compared with every reference for the word and the best match counts.
-5. **Compared with the parent's other words.** With at least 8 other words recorded, the score is relative: how much closer the attempt is to the target word than to the three nearest of the parent's other words. A child's voice, the microphone and the room push all distances up together, and this margin cancels them out (held-out ROC AUC 0.92 → 0.95).
-6. **Unsure scores.** A score within 8 points of 50 is marked uncertain. The child hears encouragement instead of a corrective cue, and the attempt is flagged. A match that is almost exactly the parent's own take (same voice size, very small distance) is treated as the parent talking, like the pitch check.
+5. **Compared with the parent's other words.** With at least 8 other words recorded, the score is relative: how much closer the attempt is to the target word than to the three nearest of the parent's other words. A child's voice, the microphone and the room push all distances up together, and this margin cancels them out. On the calibration set the ROC AUC for telling the right word from a wrong one rises from 0.92 to 0.94 for wrong words the parent has not recorded, and to 0.97 for words they have (`auc` in `docs/calibration-summary.json`).
+6. **Unsure scores.** A score within 8 points of 50 is marked uncertain. The child hears encouragement instead of a corrective cue, and the attempt is marked uncertain in the device's history (showing these to the therapist is a Round 3 item). A match that is almost exactly the parent's own take (same voice size, very small distance) is treated as the parent talking, like the pitch check.
 7. When the parent says "கரெக்ட்" (correct), the attempt is stored as score 100 with an `override` flag, it is excluded from the word's best score, and it becomes an extra reference for that word.
 
 No speech-to-text runs on the child. Kanyakumari pronunciation is the target because the target is the parent's own voice.
@@ -136,7 +136,7 @@ End-to-end test (14 checks, about 2 minutes, needs Chrome or Edge installed):
 npm run e2e
 ```
 
-It starts the server, then drives real Chrome with Playwright. Chrome's fake-microphone flag plays recorded Tamil speech (`e2e/fixtures/*.wav`) into the app, so the whole voice flow runs with nobody at the computer: record மீன் and பால் by voice, run a hands-free practice session in which the "child" says பால் (it scores 100, மீன் scores 0 and gets a cue), send the parent's voice note, open the therapist screen with the PIN, record a voice reply, and check that the parent's home screen shows the reply banner. Speech recognition is not available in headless Chrome, so the run also exercises the on-screen button fallback. Screenshots go to `e2e/screenshots/`.
+It starts the server, then drives real Chrome with Playwright. Chrome's fake-microphone flag plays recorded Tamil speech (`e2e/fixtures/*.wav`) into the app, so the whole voice flow runs with nobody at the computer: record மீன் and பால் by voice, run a hands-free practice session in which the "child" says பால் (மீன் scores 0 and gets a cue; பால் scores 100, but the child audio is the same synthetic voice as the parent's recording, so that is a self-match and checks the flow, not accuracy), send the parent's voice note, open the therapist screen with the PIN, record a voice reply, and check that the parent's home screen shows the reply banner. Speech recognition is not available in headless Chrome, so the run also exercises the on-screen button fallback. Screenshots go to `e2e/screenshots/`.
 
 ## Local development
 

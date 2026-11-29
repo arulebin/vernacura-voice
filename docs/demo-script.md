@@ -82,7 +82,7 @@ Two people make it easiest. The **parent** records the words and speaks the Tami
 - **Corner label:** 6/11 Cue
 - **Narration first (1:10 to 1:12), over the fish picture before the prompt plays:**
   > "Now a wrong sound."
-- **Action (1:12 to 1:27):** the parent's recording of மீன் plays. The child says a different sound, for example only "een". The app shows 1 star. The parent stays quiet for the 4-second command window. The app says "listen" and plays the word at 0.8 speed. The child tries again, closer.
+- **Action (1:12 to 1:27):** the parent's recording of மீன் plays. The child says a clearly different sound, for example only "een". The app says "listen" at once and shows 1 star. The parent stays quiet for the 4-second command window, then the app plays the word at 0.8 speed. In rehearsal, check the wrong sound scores under 42: from 42 to 58 the app treats the score as unsure and says "good, say it once more" without a cue. If that happens, use a more different sound. The child tries again, closer.
 - **Captions:**
   - Child: a wrong sound for "fish" (meen, மீன்)
   - App: "Listen" (kelu, கேளு), then the word played slower
