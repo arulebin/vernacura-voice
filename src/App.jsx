@@ -1,6 +1,10 @@
 // App shell: routes by a state string (no router library), owns settings, the
-// family code, the open microphone and the word list.
-// Routes: home | words | add:<wordId> | practice | summary | settings | therapist
+// family code, the open microphone, the word list and the first-run profile
+// (child's name, recording consent: src/data/sample.js).
+// Routes: onboarding | consent | home | words | add:<wordId> | practice | summary |
+//         progress | settings | therapist
+// Recording routes (words, add:*, practice) need the parent's consent first; without
+// it they open the consent step and continue to the route once the parent agrees.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Home from './screens/Home.jsx';
@@ -9,10 +13,15 @@ import Practice from './screens/Practice.jsx';
 import Summary from './screens/Summary.jsx';
 import Settings from './screens/Settings.jsx';
 import Therapist from './screens/Therapist.jsx';
+import Progress from './screens/Progress.jsx';
+import Onboarding from './screens/Onboarding.jsx';
+import { DesktopShell } from './screens/DesktopPanel.jsx';
 import { Mic } from './audio/recorder.js';
 import { playPcm } from './audio/player.js';
 import { WORDS } from './data/words.js';
 import { getWords } from './store/db.js';
+import { isOnboarded, markOnboarded, readChild, readConsent, hasConsent, loadSampleFamily } from './data/sample.js';
+import './desktop.css';
 
 const SETTINGS_KEY = 'vernacura.settings';
 const FAMILY_KEY = 'vernacura.family';
@@ -27,6 +36,7 @@ function loadSettings() {
 }
 
 const usesMic = (route) => route === 'practice' || route === 'summary' || route === 'words' || route.startsWith('add:');
+const needsConsent = (route) => route === 'practice' || route === 'words' || route.startsWith('add:');
 
 export function newFamilyCode() {
   const n = crypto.getRandomValues(new Uint32Array(1))[0] % 1e6;
@@ -51,14 +61,18 @@ function loadFamily() {
   return code;
 }
 
+const readProfile = () => ({ child: readChild(), consent: readConsent() });
+
 export default function App() {
-  const [route, setRoute] = useState('home');
+  const [route, setRoute] = useState(() => (isOnboarded() ? 'home' : 'onboarding'));
   const [settings, setSettings] = useState(loadSettings);
   const [family, setFamily] = useState(loadFamily);
+  const [profile, setProfile] = useState(readProfile);
   const [words, setWords] = useState(() => WORDS.map((w) => ({ ...w, label: w.ta, refs: [] })));
   const [session, setSession] = useState(null);
   const [micError, setMicError] = useState('');
   const micRef = useRef(null);
+  const afterConsent = useRef('home'); // where the consent step continues to
 
   const reloadWords = useCallback(async () => {
     let saved = [];
@@ -75,6 +89,8 @@ export default function App() {
       }),
     );
   }, []);
+
+  const refreshProfile = useCallback(() => setProfile(readProfile()), []);
 
   useEffect(() => {
     reloadWords();
@@ -128,25 +144,80 @@ export default function App() {
   }, []);
 
   const go = useCallback((r) => {
-    setRoute(r);
+    if (r === 'consent') {
+      afterConsent.current = 'settings'; // only Settings opens the consent step directly
+      setRoute(r);
+    } else if (needsConsent(r) && !hasConsent()) {
+      afterConsent.current = r;
+      setRoute('consent');
+    } else {
+      setRoute(r);
+    }
     window.scrollTo?.(0, 0);
   }, []);
 
+  const start = useCallback(async () => {
+    if (!hasConsent()) return go('practice'); // opens the consent step first
+    const mic = await ensureMic();
+    if (mic) go('practice');
+  }, [ensureMic, go]);
+
+  const loadSample = useCallback(async () => {
+    await loadSampleFamily();
+    await reloadWords();
+  }, [reloadWords]);
+
+  const finishOnboarding = useCallback(
+    (next = 'home') => {
+      markOnboarded();
+      refreshProfile();
+      go(next);
+    },
+    [go, refreshProfile],
+  );
+
+  // The parent agreed on the consent step: carry on to what they asked for.
+  const consented = useCallback(async () => {
+    refreshProfile();
+    const next = afterConsent.current || 'home';
+    afterConsent.current = 'home';
+    if (next === 'practice') {
+      const mic = await ensureMic();
+      go(mic ? 'practice' : 'home');
+    } else {
+      go(next);
+    }
+  }, [ensureMic, go, refreshProfile]);
+
   const recorded = words.filter((w) => w.refs.length > 0);
+  const screenName = route.split(':')[0];
   let screen;
-  if (route === 'home') {
+  if (route === 'onboarding' || route === 'consent') {
+    screen = (
+      <Onboarding
+        key={route}
+        mode={route === 'consent' ? 'consent' : 'full'}
+        settings={settings}
+        child={profile.child}
+        onProfile={refreshProfile}
+        onLoadSample={loadSample}
+        onFinish={finishOnboarding}
+        onConsented={consented}
+        onCancel={() => go('home')}
+      />
+    );
+  } else if (route === 'home') {
     screen = (
       <Home
         words={words}
         recordedCount={recorded.length}
         family={family}
         settings={settings}
+        child={profile.child}
         micError={micError}
         go={go}
-        onStart={async () => {
-          const mic = await ensureMic();
-          if (mic) go('practice');
-        }}
+        onStart={start}
+        onLoadSample={loadSample}
       />
     );
   } else if (route === 'words' || route.startsWith('add:')) {
@@ -187,6 +258,8 @@ export default function App() {
         onHome={() => go('home')}
       />
     );
+  } else if (route === 'progress') {
+    screen = <Progress go={go} settings={settings} />;
   } else if (route === 'settings') {
     screen = (
       <Settings
@@ -194,7 +267,12 @@ export default function App() {
         onChange={updateSettings}
         family={family}
         onFamily={updateFamily}
+        words={words}
+        child={profile.child}
+        consent={profile.consent}
+        onProfile={refreshProfile}
         onCleared={reloadWords}
+        go={go}
         onBack={() => go('home')}
       />
     );
@@ -205,5 +283,15 @@ export default function App() {
     setTimeout(() => go('home'));
   }
 
-  return <div className={`app route-${route.split(':')[0]}`}>{screen}</div>;
+  return (
+    <DesktopShell
+      screen={screenName}
+      hasWords={recorded.length > 0}
+      childName={profile.child?.name}
+      onTrySample={route === 'home' ? () => loadSample().catch(() => {}) : undefined}
+      onStart={route === 'home' ? start : undefined}
+    >
+      <div className={`app route-${screenName}`}>{screen}</div>
+    </DesktopShell>
+  );
 }

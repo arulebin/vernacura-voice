@@ -1,0 +1,474 @@
+/* Desktop layout (src/screens/DesktopPanel.jsx). Below 1024 px the shell's wrappers
+   are display: contents and the panel is hidden: phones keep their layout exactly.
+   At 1024 px and wider: explainer panel on the left, the app in a phone frame on
+   the right. Colours and fonts come from the :root tokens in styles.css. */
+
+.dk-shell,
+.dk-stage,
+.dk-app {
+  display: contents;
+}
+
+.dk-panel {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .dk-shell {
+    --dk-gutter: clamp(16px, 3vh, 32px);
+    --dk-bezel: 10px;
+    --dk-bezel-color: #2a1c12;
+    --dk-on-terracotta: #fff;
+    --dk-frame-h: calc(100dvh - 2 * var(--dk-gutter));
+    --dk-inner-h: calc(var(--dk-frame-h) - 2 * var(--dk-bezel));
+    display: grid;
+    grid-template-columns: minmax(0, 45fr) minmax(0, 55fr);
+    height: 100dvh;
+    overflow: hidden;
+    background:
+      radial-gradient(ellipse 40% 60% at 72% 50%, color-mix(in srgb, var(--turmeric) 22%, transparent), transparent 70%),
+      var(--paper);
+  }
+
+  /* ---------- left: the explainer ---------- */
+
+  .dk-panel {
+    display: flex;
+    align-items: center;
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--dk-gutter) clamp(16px, 2vw, 40px) var(--dk-gutter) clamp(32px, 5vw, 88px);
+    color: var(--ink);
+    font-family: var(--ui);
+  }
+
+  .dk-inner {
+    width: 100%;
+    max-width: 580px;
+    margin: auto 0 auto auto;
+    display: flex;
+    flex-direction: column;
+    gap: clamp(10px, 1.9vh, 20px);
+  }
+
+  .dk-panel p,
+  .dk-panel h2,
+  .dk-panel h3,
+  .dk-panel ol,
+  .dk-panel ul {
+    margin: 0;
+  }
+
+  .dk-brand {
+    line-height: 1.1;
+  }
+
+  .dk-wordmark {
+    font-size: 1.55rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+
+  .dk-accent {
+    color: var(--terracotta);
+  }
+
+  .dk-wordmark-ta {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--ink-2);
+    line-height: 1.4;
+  }
+
+  .dk-pitch {
+    font-size: clamp(1.75rem, min(2.5vw, 4.6vh), 2.6rem);
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+
+  .dk-pitch-ta {
+    display: block;
+    margin-top: 8px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    line-height: 1.5;
+    color: var(--ink-2);
+  }
+
+  /* ---------- the three steps ---------- */
+
+  .dk-steps {
+    list-style: none;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: clamp(6px, 1.1vh, 10px);
+  }
+
+  .dk-step {
+    display: grid;
+    grid-template-columns: 36px 1fr;
+    gap: 14px;
+    padding: clamp(10px, 1.5vh, 14px) 16px;
+    border-radius: 18px;
+    border: 2px solid transparent;
+    background: color-mix(in srgb, var(--card) 70%, transparent);
+    transition: border-color 0.2s ease, background-color 0.2s ease;
+  }
+
+  .dk-step.is-active {
+    background: var(--card);
+    border-color: var(--turmeric);
+    box-shadow: var(--shadow);
+  }
+
+  .dk-num {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: var(--turmeric);
+    color: var(--turmeric-ink);
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 1.05rem;
+  }
+
+  .dk-step-body {
+    min-width: 0;
+  }
+
+  .dk-step-title {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    font-size: 1.05rem;
+    font-weight: 750;
+    line-height: 1.3;
+  }
+
+  .dk-icon {
+    display: inline-flex;
+    color: var(--terracotta);
+  }
+
+  .dk-icon svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .dk-here {
+    white-space: nowrap;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--leaf);
+    background: var(--leaf-soft);
+    border-radius: 999px;
+    padding: 2px 9px;
+  }
+
+  .dk-step-text {
+    margin-top: 2px;
+    font-size: 0.93rem;
+    line-height: 1.45;
+    color: var(--ink);
+  }
+
+  .dk-quote {
+    margin-top: 4px !important;
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 2px 10px;
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--terracotta-2);
+  }
+
+  .dk-quote [lang='ta'] {
+    line-height: 1.4;
+  }
+
+  .dk-stars {
+    color: var(--turmeric);
+    letter-spacing: 0.08em;
+    font-size: 1rem;
+    text-shadow: 0 1px 0 rgba(150, 100, 0, 0.35);
+  }
+
+  .dk-quote-en {
+    font-weight: 500;
+    font-size: 0.85rem;
+    color: var(--ink-2);
+  }
+
+  /* ---------- why voice, tip, actions, facts ---------- */
+
+  .dk-why {
+    text-wrap: pretty;
+    font-size: 1.05rem;
+    line-height: 1.45;
+    padding-left: 14px;
+    border-left: 4px solid var(--terracotta);
+  }
+
+  .dk-tip {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 0.95rem;
+    line-height: 1.45;
+    color: var(--ink-2);
+    animation: dk-fade 0.25s ease both;
+  }
+
+  .dk-tip-label {
+    font-size: 0.74rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--leaf);
+  }
+
+  .dk-tip-text [lang='ta'] {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .dk-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .dk-btn {
+    min-height: 52px;
+    padding: 12px 24px;
+    border-radius: 16px;
+    border: 2px solid transparent;
+    font: inherit;
+    font-weight: 700;
+    font-size: 1.05rem;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    transition: transform 0.08s ease, box-shadow 0.08s ease;
+  }
+
+  .dk-btn:active {
+    transform: translateY(2px);
+  }
+
+  .dk-btn:focus-visible {
+    outline: 3px solid var(--sky);
+    outline-offset: 3px;
+  }
+
+  .dk-btn-primary {
+    background: var(--terracotta);
+    color: var(--dk-on-terracotta);
+    box-shadow: 0 3px 0 var(--terracotta-2);
+  }
+
+  .dk-btn-start {
+    background: var(--turmeric);
+    color: var(--turmeric-ink);
+    box-shadow: 0 4px 0 #c58c00;
+  }
+
+  .dk-btn-start:active {
+    box-shadow: 0 2px 0 #c58c00;
+  }
+
+  .dk-facts {
+    list-style: none;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 0;
+    font-size: 0.85rem;
+    font-weight: 650;
+    color: var(--ink-2);
+  }
+
+  .dk-facts li {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .dk-facts li + li::before {
+    content: '';
+    width: 4px;
+    height: 4px;
+    margin: 0 10px;
+    border-radius: 50%;
+    background: var(--turmeric);
+  }
+
+  /* ---------- right: the app in a phone frame ---------- */
+
+  .dk-stage {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    min-height: 0;
+    padding: var(--dk-gutter);
+  }
+
+  .dk-app {
+    display: block;
+    position: relative;
+    width: min(100%, 440px);
+    height: var(--dk-frame-h);
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+    background: var(--paper);
+    border: var(--dk-bezel) solid var(--dk-bezel-color);
+    border-radius: 44px;
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.5) inset,
+      0 30px 60px -20px rgba(90, 55, 20, 0.35),
+      0 12px 24px -12px rgba(90, 55, 20, 0.25);
+  }
+
+  /* The app's screens size themselves to the viewport; inside the frame they size
+     to the frame instead. */
+  .dk-app .app,
+  .dk-app .practice {
+    min-height: var(--dk-inner-h);
+  }
+
+  .dk-app .practice {
+    max-width: none;
+  }
+
+  .dk-app .picture:not(.picture-small) {
+    width: min(100%, 340px);
+  }
+
+  .dk-app .picture-emoji {
+    font-size: 9rem;
+  }
+
+  .dk-app .picture-small .picture-emoji {
+    font-size: 5rem;
+  }
+
+  /* ---------- therapist: a laptop screen, so a wide frame ---------- */
+
+  .dk-shell.is-wide {
+    grid-template-columns: minmax(300px, 30fr) minmax(0, 70fr);
+  }
+
+  .dk-shell.is-wide .dk-panel {
+    padding-left: clamp(24px, 3vw, 48px);
+  }
+
+  .dk-shell.is-wide .dk-pitch {
+    font-size: 1.5rem;
+  }
+
+  .dk-shell.is-wide .dk-facts {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .dk-shell.is-wide .dk-facts li + li::before {
+    display: none;
+  }
+
+  .dk-shell.is-wide .dk-app {
+    width: 100%;
+    max-width: 1100px;
+    border-width: 1px;
+    border-color: var(--line);
+    border-radius: 20px;
+    --dk-bezel: 1px;
+  }
+
+  .dk-shell.is-wide .dk-app .app,
+  .dk-shell.is-wide .dk-app .th-root {
+    min-height: calc(var(--dk-frame-h) - 2px);
+  }
+}
+
+@media (min-width: 1024px) and (prefers-color-scheme: dark) {
+  .dk-shell {
+    --dk-bezel-color: #4a3729;
+    --dk-on-terracotta: #2a1200;
+  }
+}
+
+/* Shorter laptop screens: keep everything above the fold. */
+@media (min-width: 1024px) and (max-height: 920px) {
+  .dk-quote-en {
+    display: none;
+  }
+  .dk-step {
+    padding-block: 8px;
+  }
+  .dk-step-text {
+    font-size: 0.9rem;
+    line-height: 1.4;
+  }
+  .dk-why {
+    font-size: 0.98rem;
+  }
+  .dk-tip.is-home {
+    display: none;
+  }
+}
+
+@media (min-width: 1024px) and (max-height: 820px) {
+  .dk-tip-label,
+  .dk-steps.has-active .dk-step:not(.is-active) .dk-quote {
+    display: none;
+  }
+  .dk-pitch {
+    font-size: 1.85rem;
+  }
+}
+
+@media (min-width: 1024px) and (max-height: 720px) {
+  .dk-pitch-ta,
+  .dk-quote {
+    display: none;
+  }
+}
+
+@keyframes dk-fade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dk-tip,
+  .dk-step,
+  .dk-btn {
+    animation: none;
+    transition: none;
+  }
+}
