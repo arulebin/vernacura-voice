@@ -1,0 +1,128 @@
+// Inline SVG charts sized to their container in pixels, so text stays readable.
+import { useEffect, useRef, useState } from 'react';
+import { BAND_COLOUR, bandOf, clamp, isNum, truncate, wordInfo } from './lib.js';
+
+export function useWidth(ref, fallback = 560) {
+  const [width, setWidth] = useState(fallback);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const update = () => {
+      const w = Math.round(el.clientWidth);
+      if (w > 0) setWidth(Math.max(240, w));
+    };
+    update();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', update);
+      return () => window.removeEventListener('resize', update);
+    }
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [ref]);
+  return width;
+}
+
+export function ScoreChart({ results }) {
+  const wrapRef = useRef(null);
+  const W = useWidth(wrapRef);
+  const labelW = clamp(Math.round(W * 0.3), 92, 170);
+  const valueW = 40;
+  const padR = 6;
+  const plotX = labelW;
+  const plotW = Math.max(60, W - labelW - valueW - padR);
+  const axisH = 20;
+  const barH = 16;
+  const baseRow = 34;
+  const overrideExtra = 16;
+  const x = (score) => plotX + (plotW * clamp(score, 0, 100)) / 100;
+
+  let y = axisH;
+  const rows = results.map((r) => {
+    const top = y;
+    const h = baseRow + (r.override ? overrideExtra : 0);
+    y += h;
+    return { r, top, w: wordInfo(r) };
+  });
+  const H = y + 4;
+  const maxChars = Math.max(4, Math.floor((labelW - 10) / 8.5));
+
+  const desc = results
+    .map((r) => {
+      const w = wordInfo(r);
+      return `${w.label}: ${isNum(r.best) ? Math.round(r.best) : 'no score'}${r.override ? ', parent marked correct' : ''}`;
+    })
+    .join('; ');
+
+  return (
+    <div ref={wrapRef} className="th-chart">
+      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Best score per word. ${desc}`}>
+        <title>{`Best score per word. ${desc}`}</title>
+        {[0, 25, 50, 75, 100].map((t) => (
+          <g key={t}>
+            <line
+              x1={x(t)}
+              x2={x(t)}
+              y1={axisH - 4}
+              y2={H - 4}
+              className={t === 50 || t === 75 ? 'th-chart__threshold' : 'th-chart__grid'}
+            />
+            <text x={x(t)} y={12} textAnchor={t === 0 ? 'start' : t === 100 ? 'end' : 'middle'} className="th-chart__tick">
+              {t}
+            </text>
+          </g>
+        ))}
+        {rows.map(({ r, top, w }, i) => {
+          const cy = top + barH / 2 + 6;
+          const barTop = top + 6;
+          const score = isNum(r.best) ? clamp(r.best, 0, 100) : null;
+          const colour = BAND_COLOUR[bandOf(score)];
+          return (
+            <g key={`${r.wordId}-${i}`}>
+              <text x={0} y={cy + 4} className="th-chart__label">
+                {w.emoji ? `${w.emoji} ` : ''}
+                {truncate(w.label, maxChars)}
+              </text>
+              <rect x={plotX} y={barTop} width={plotW} height={barH} rx={4} className="th-chart__track" />
+              {score != null && score > 0 ? (
+                <rect x={plotX} y={barTop} width={Math.max(3, x(score) - plotX)} height={barH} rx={4} fill={colour} />
+              ) : null}
+              {r.override ? (
+                <>
+                  <circle cx={x(100) - 8} cy={cy} r={6} className="th-chart__override" />
+                  <text x={plotX} y={barTop + barH + 13} className="th-chart__note">
+                    ○ parent marked correct
+                  </text>
+                </>
+              ) : null}
+              <text x={W - padR} y={cy + 4} textAnchor="end" className="th-chart__value">
+                {score == null ? '—' : Math.round(score)}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+    </div>
+  );
+}
+
+export function ChartLegend({ ring = true }) {
+  return (
+    <ul className="th-legend" aria-label="Chart legend">
+      <li>
+        <span className="th-legend__sw th-legend__sw--high" /> 75 and above
+      </li>
+      <li>
+        <span className="th-legend__sw th-legend__sw--mid" /> 50–74
+      </li>
+      <li>
+        <span className="th-legend__sw th-legend__sw--low" /> below 50
+      </li>
+      {ring ? (
+        <li>
+          <span className="th-legend__ring" /> parent marked correct (not counted in best)
+        </li>
+      ) : null}
+    </ul>
+  );
+}
