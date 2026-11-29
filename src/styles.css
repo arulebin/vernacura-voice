@@ -1822,3 +1822,29 @@ small .gloss,
     animation: none;
   }
 }
+
+/* ---------- home: practise next ---------- */
+
+.home-next {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  border: 2px solid var(--sky);
+  background: var(--card);
+  text-align: left;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.home-next .ui {
+  display: flex;
+  flex-direction: column;
+}
+
+.home-next-low {
+  margin: 0;
+}

@@ -4,8 +4,10 @@
 // for 5 words) so a first session can be tried at once; sample words are labelled.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { weeklyGoal, stickers as countStickers } from '../store/db.js';
-import { getReplies, replyUrl, markHeard } from '../api.js';
+import { weeklyGoal, stickers as countStickers, progressByWord } from '../store/db.js';
+import { getReplies, replyUrl, markHeard, getWordList } from '../api.js';
+import { practiseNext } from './next-lib.js';
+import { TX } from '../data/ui-text-parent.js';
 import { tryPlayUrl } from '../audio/player.js';
 import { say } from '../voice/speak.js';
 import { Phrase } from './Practice.jsx';
@@ -97,6 +99,20 @@ export default function Home({
   const [playing, setPlaying] = useState(false);
   const [playFailed, setPlayFailed] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [next, setNext] = useState({ toRecord: [], lowest: [] });
+
+  // "Practise next": the therapist's suggestions still to record, else the weakest words.
+  useEffect(() => {
+    let alive = true;
+    const recordedIds = new Set(words.filter((w) => w.refs?.length > 0).map((w) => w.id));
+    Promise.all([progressByWord().catch(() => []), getWordList(family).catch(() => null)]).then(([progress, suggested]) => {
+      if (alive) setNext(practiseNext({ progress, suggested: suggested || [], recordedIds, limit: 2 }));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [words, family]);
+  const nameOf = (id) => words.find((w) => w.id === id)?.label || WORDS.find((w) => w.id === id)?.ta || id;
 
   const refreshReplies = useCallback(async () => {
     setReplies(await getReplies(family));
@@ -224,6 +240,20 @@ export default function Home({
           </p>
         )}
       </section>
+
+      {next.toRecord.length > 0 ? (
+        <button type="button" className="home-next" onClick={() => go(`add:${next.toRecord[0]}`)}>
+          <span aria-hidden="true">🎙️</span>
+          <TX k="homeNextRecord" showEnglish={en} vars={{ w: next.toRecord.map(nameOf).join(', ') }} />
+        </button>
+      ) : (
+        next.lowest.length > 0 && (
+          <p className="hint home-next-low">
+            <span aria-hidden="true">🎯 </span>
+            <TX k="homeNextLow" showEnglish={en} vars={{ w: next.lowest.map(nameOf).join(', ') }} />
+          </p>
+        )
+      )}
 
       {recordedCount === 0 && onLoadSample && <SampleCard onLoad={onLoadSample} showEnglish={en} />}
 

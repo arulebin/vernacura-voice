@@ -12,6 +12,7 @@ import { WordName, ScoreStars, starsFor } from './Practice.jsx';
 import { TX, tx } from '../data/ui-text-parent.js';
 import { TP, tp, labelP, WEEKDAYS, MONTHS } from '../data/ui-text-progress.js';
 import { calendarWeeks, orderWithSuggested, sparklinePath, WEEKLY_GOAL } from './progress-lib.js';
+import { practiseNext } from './next-lib.js';
 import './progress.css';
 
 const FAMILY_KEY = 'vernacura.family';
@@ -35,7 +36,7 @@ function wordInfo(wordId, labels) {
   };
 }
 
-export default function Progress({ go, settings, family }) {
+export default function Progress({ go, settings, family, words = [] }) {
   const en = Boolean(settings?.showEnglish);
   const [state, setState] = useState({ status: 'loading', progress: [], days: new Set(), labels: new Map() });
   const [suggested, setSuggested] = useState([]);
@@ -71,6 +72,12 @@ export default function Progress({ go, settings, family }) {
   const cards = useMemo(() => orderWithSuggested(state.progress, suggested), [state.progress, suggested]);
   const practisedAny = state.progress.some((p) => p.sessions > 0);
   const thisWeek = weeks[weeks.length - 1];
+  const recordedIds = useMemo(() => new Set(words.filter((w) => w.refs?.length > 0).map((w) => w.id)), [words]);
+  const next = useMemo(
+    () => practiseNext({ progress: state.progress, suggested, recordedIds }),
+    [state.progress, suggested, recordedIds],
+  );
+  const anyUnsure = state.progress.some((p) => p.uncertain > 0);
 
   return (
     <main className="screen progress">
@@ -108,6 +115,10 @@ export default function Progress({ go, settings, family }) {
         </section>
       )}
 
+      {state.status === 'ready' && (next.toRecord.length > 0 || next.lowest.length > 0) && (
+        <NextCard next={next} labels={state.labels} go={go} showEnglish={en} />
+      )}
+
       {state.status === 'ready' && practisedAny && (
         <Calendar weeks={weeks} thisWeek={thisWeek} showEnglish={en} />
       )}
@@ -133,6 +144,11 @@ export default function Progress({ go, settings, family }) {
               />
             ))}
           </ul>
+          {anyUnsure && (
+            <p className="hint pg-unsure-note">
+              <TX k="unsureExplain" showEnglish={en} />
+            </p>
+          )}
           {practisedAny && (
             <p className="hint">
               {settings?.showNumbers ? <TP k="scoresGuide" showEnglish={en} /> : <TX k="starsGuide" showEnglish={en} />}
@@ -141,6 +157,60 @@ export default function Progress({ go, settings, family }) {
         </section>
       )}
     </main>
+  );
+}
+
+/** Therapist-suggested words still to record (one tap opens the recorder) and the weakest practised ones. */
+function NextCard({ next, labels, go, showEnglish: en }) {
+  const chip = (id) => {
+    const info = wordInfo(id, labels);
+    return (
+      <>
+        <span aria-hidden="true">{info.emoji}</span> <span lang="ta">{info.label}</span>
+        {en && info.en && <small className="gloss">{info.en}</small>}
+      </>
+    );
+  };
+  return (
+    <section className="pg-next" aria-labelledby="pg-next-title">
+      <h2 id="pg-next-title">
+        <TX k="nextTitle" showEnglish={en} />
+      </h2>
+      {next.toRecord.length > 0 && (
+        <>
+          <p className="hint">
+            <TX k="nextRecord" showEnglish={en} />
+          </p>
+          <div className="pg-next__list">
+            {next.toRecord.map((id) => (
+              <button key={id} type="button" className="pg-next__chip is-record" onClick={() => go(`add:${id}`)}>
+                <span className="pg-next__mic" aria-hidden="true">
+                  🎙️
+                </span>
+                {chip(id)}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {next.lowest.length > 0 && (
+        <>
+          <p className="hint">
+            <TX k="nextLow" showEnglish={en} />
+          </p>
+          <ul className="pg-next__list">
+            {next.lowest.map((id) => (
+              <li key={id} className="pg-next__chip">
+                {chip(id)}
+              </li>
+            ))}
+          </ul>
+          <p className="hint">
+            <TX k="nextLowHint" showEnglish={en} />
+          </p>
+        </>
+      )}
+    </section>
   );
 }
 

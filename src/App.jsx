@@ -365,7 +365,7 @@ export default function App() {
       />
     );
   } else if (route === 'progress') {
-    screen = <Progress go={go} settings={settings} />;
+    screen = <Progress go={go} settings={settings} family={family} words={words} />;
   } else if (route === 'settings') {
     screen = (
       <Settings
