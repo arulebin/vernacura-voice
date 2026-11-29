@@ -1,6 +1,6 @@
 // Inline SVG charts sized to their container in pixels, so text stays readable.
 import { useEffect, useRef, useState } from 'react';
-import { BAND_COLOUR, bandOf, clamp, isNum, isSampleResult, truncate, wordInfo } from './lib.js';
+import { BAND_COLOUR, bandOf, clamp, isMatchedExtra, isNum, isOverride, isSampleResult, truncate, wordInfo } from './lib.js';
 
 export function useWidth(ref, fallback = 560) {
   const [width, setWidth] = useState(fallback);
@@ -27,7 +27,10 @@ export function useWidth(ref, fallback = 560) {
 function rowNotes(r, session) {
   const notes = [];
   if (isSampleResult(r, session)) notes.push({ key: 'sample', text: '▨ sample voice (synthetic)', className: 'th-chart__note--sample' });
-  if (r.override) notes.push({ key: 'override', text: '○ parent marked correct', className: '' });
+  if (isOverride(r)) notes.push({ key: 'override', text: '○ parent marked correct', className: '' });
+  if (isMatchedExtra(r)) {
+    notes.push({ key: 'matched', text: '◇ matched an earlier approved attempt', className: 'th-chart__note--matched' });
+  }
   return notes;
 }
 
@@ -104,7 +107,8 @@ export function ScoreChart({ results, session }) {
                   className={sample ? 'th-chart__bar th-chart__bar--sample' : 'th-chart__bar'}
                 />
               ) : null}
-              {r.override ? <circle cx={x(100) - 8} cy={cy} r={6} className="th-chart__override" /> : null}
+              {isOverride(r) ? <circle cx={x(100) - 8} cy={cy} r={6} className="th-chart__override" /> : null}
+              {isMatchedExtra(r) && score != null ? <path d={diamond(x(score), cy, 7)} className="th-chart__matched" /> : null}
               {notes.length ? (
                 <text x={plotX} y={barTop + barH + 13} className="th-chart__note">
                   {notes.map((n, j) => (
@@ -125,7 +129,10 @@ export function ScoreChart({ results, session }) {
   );
 }
 
-export function ChartLegend({ ring = true, sample = false }) {
+/** SVG path of a diamond centred on (cx, cy) with half-diagonal r. */
+export const diamond = (cx, cy, r) => `M${cx} ${cy - r}L${cx + r} ${cy}L${cx} ${cy + r}L${cx - r} ${cy}Z`;
+
+export function ChartLegend({ ring = true, matched = false, sample = false }) {
   return (
     <ul className="th-legend" aria-label="Chart legend">
       <li>
@@ -140,6 +147,11 @@ export function ChartLegend({ ring = true, sample = false }) {
       {ring ? (
         <li>
           <span className="th-legend__ring" /> parent marked correct (not counted in best)
+        </li>
+      ) : null}
+      {matched ? (
+        <li>
+          <span className="th-legend__diamond" /> matched an earlier approved attempt (not the parent recording)
         </li>
       ) : null}
       {sample ? (

@@ -8,6 +8,8 @@ import {
   fmtDateTime,
   groupByFamily,
   hasReply,
+  isMatchedExtra,
+  isOverride,
   resultsOf,
   SAMPLE_LABEL,
   sampleState,
@@ -76,6 +78,8 @@ export function SessionRow({ session, onOpen }) {
   const avg = averageBest(results);
   const sample = sampleState(session);
   const dur = durationLabel(session.startedAt, session.endedAt);
+  const overrides = results.filter(isOverride).length;
+  const matched = results.filter(isMatchedExtra).length;
   return (
     <li>
       <button type="button" className={`th-row${sample === 'all' ? ' is-sample' : ''}`} onClick={() => onOpen(session.id)}>
@@ -100,6 +104,8 @@ export function SessionRow({ session, onOpen }) {
           <span className="th-badges">
             {session.hasNote ? <span className="th-badge th-badge--note">Note</span> : null}
             {hasReply(session) ? <span className="th-badge th-badge--reply">Replied</span> : null}
+            {overrides ? <span className="th-badge th-badge--override">{overrides} parent marked correct</span> : null}
+            {matched ? <span className="th-badge th-badge--matched">◇ {matched} matched an approved attempt</span> : null}
           </span>
         </span>
         <span className="th-row__chev" aria-hidden="true">

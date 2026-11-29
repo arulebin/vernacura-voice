@@ -1,6 +1,6 @@
 // One family: Trend and Word list tabs.
-import { FAMILY_RE, sampleState } from './lib.js';
-import { SampleBanner } from './Flags.jsx';
+import { FAMILY_RE, reRecordWords, sampleState } from './lib.js';
+import { ReRecordCallout, SampleBanner } from './Flags.jsx';
 import TrendView from './TrendView.jsx';
 import WordListEditor from './WordListEditor.jsx';
 
@@ -26,6 +26,7 @@ export default function FamilyPanel({ family, tab, sessions, pin, onTab, onClose
         </div>
       </div>
       <SampleBanner state={familySample} scope="family" />
+      <ReRecordCallout words={reRecordWords(sessions)} scope="family" />
       <div className="th-tabs" role="tablist" aria-label="Family views">
         <button
           type="button"

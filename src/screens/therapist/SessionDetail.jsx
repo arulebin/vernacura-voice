@@ -5,16 +5,22 @@ import {
   durationLabel,
   EXPLAINER,
   fmtDateTime,
+  FLAGS_EXPLAINER,
+  isMatchedExtra,
   isNum,
+  isOverride,
   isSampleResult,
+  reRecordWords,
   resultsOf,
   sampleState,
   wordInfo,
 } from './lib.js';
-import { SampleBanner, SampleTag } from './Flags.jsx';
+import { MatchedTag, OverrideTag, ReRecordCallout, SampleBanner, SampleTag } from './Flags.jsx';
 import { ChartLegend, ScoreChart } from './charts.jsx';
 import AuthAudio from './AuthAudio.jsx';
 import ReplyRecorder from './ReplyRecorder.jsx';
+
+const MATCHED_HINT = 'Best score came from an earlier approved attempt, not the parent recording';
 
 export default function SessionDetail({ session, pin, onClose, onAuthFail, onReplied }) {
   const results = resultsOf(session);
@@ -25,6 +31,9 @@ export default function SessionDetail({ session, pin, onClose, onAuthFail, onRep
   const reply = session.reply && typeof session.reply === 'object' ? session.reply : null;
   const sample = sampleState(session);
   const isSample = (r) => isSampleResult(r, session);
+  const anyOverride = results.some(isOverride);
+  const anyMatched = results.some(isMatchedExtra);
+  const reRecord = reRecordWords([session]);
 
   return (
     <section className="th-detail">
@@ -35,6 +44,7 @@ export default function SessionDetail({ session, pin, onClose, onAuthFail, onRep
       </div>
 
       <SampleBanner state={sample} />
+      <ReRecordCallout words={reRecord} />
 
       <div className="th-card th-summary">
         <div>
@@ -62,7 +72,7 @@ export default function SessionDetail({ session, pin, onClose, onAuthFail, onRep
         <h3 className="th-card__title">Best score per word</h3>
         <p className="th-explainer">{EXPLAINER}</p>
         {results.length ? <ScoreChart results={results} session={session} /> : <p className="th-muted">No words in this session.</p>}
-        <ChartLegend sample={sample !== 'none'} />
+        <ChartLegend sample={sample !== 'none'} matched={anyMatched} />
       </div>
 
       <div className="th-card">
@@ -95,7 +105,8 @@ export default function SessionDetail({ session, pin, onClose, onAuthFail, onRep
                         </span>
                         {w.en ? <span className="th-word__en">{w.en}</span> : null}
                         {isSample(r) ? <SampleTag short /> : null}
-                        {r.override ? <span className="th-tag-override">parent marked correct</span> : null}
+                        {isOverride(r) ? <OverrideTag /> : null}
+                        {isMatchedExtra(r) ? <MatchedTag /> : null}
                       </td>
                       <td className="th-num">{tries}</td>
                       <td>
@@ -113,6 +124,11 @@ export default function SessionDetail({ session, pin, onClose, onAuthFail, onRep
                       </td>
                       <td className="th-num">
                         <strong>{isNum(r.best) ? Math.round(r.best) : '—'}</strong>
+                        {isMatchedExtra(r) ? (
+                          <span className="th-best-flag" title={MATCHED_HINT}>
+                            {' '}◇
+                          </span>
+                        ) : null}
                       </td>
                     </tr>
                   );
@@ -123,6 +139,7 @@ export default function SessionDetail({ session, pin, onClose, onAuthFail, onRep
         ) : (
           <p className="th-muted">No words in this session.</p>
         )}
+        {anyOverride || anyMatched ? <p className="th-flags-note">{FLAGS_EXPLAINER}</p> : null}
       </div>
 
       <div className="th-card">
@@ -159,6 +176,7 @@ export default function SessionDetail({ session, pin, onClose, onAuthFail, onRep
                         <span aria-hidden="true">{w.emoji}</span> {w.label}
                       </span>
                       {isSample(r) ? <SampleTag short /> : null}
+                      {isMatchedExtra(r) ? <MatchedTag /> : null}
                       <span className={`th-chip th-chip--${bandOf(r.best)}`}>
                         {isNum(r.best) ? Math.round(r.best) : '—'}
                       </span>

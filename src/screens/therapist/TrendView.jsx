@@ -1,9 +1,22 @@
 // Per family: sessions per week, each word's best score session by session, the latest note.
 import { useRef } from 'react';
 import { familyTrend, sessionsPerWeek, latestNote, sparklinePath } from '../progress-lib.js';
-import { BAND_COLOUR, bandOf, EXPLAINER, fmtDateTime, fmtDay, isSampleResult, resultFor, SAMPLE_LABEL, wordInfo } from './lib.js';
+import {
+  BAND_COLOUR,
+  bandOf,
+  EXPLAINER,
+  FLAGS_EXPLAINER,
+  fmtDateTime,
+  fmtDay,
+  isMatchedExtra,
+  isOverride,
+  isSampleResult,
+  resultFor,
+  SAMPLE_LABEL,
+  wordInfo,
+} from './lib.js';
 import { SampleTag } from './Flags.jsx';
-import { ChartLegend, useWidth } from './charts.jsx';
+import { ChartLegend, diamond, useWidth } from './charts.jsx';
 import AuthAudio from './AuthAudio.jsx';
 
 export default function TrendView({ sessions, pin, onOpen, onAuthFail }) {
@@ -19,9 +32,16 @@ export default function TrendView({ sessions, pin, onOpen, onAuthFail }) {
   const flagsAt = (wordId, i) => {
     const session = byId.get(trend.sessions[i] && trend.sessions[i].id);
     const r = session ? resultFor(session, wordId) : null;
-    return { sample: Boolean(r && isSampleResult(r, session)) };
+    return {
+      sample: Boolean(r && isSampleResult(r, session)),
+      override: isOverride(r),
+      matched: isMatchedExtra(r),
+    };
   };
+  const anyAt = (pred) => trend.words.some((w) => trend.sessions.some((_, i) => pred(flagsAt(w.wordId, i))));
   const anySample = trend.words.some((w) => w.points.some((p) => flagsAt(w.wordId, p.i).sample));
+  const anyOverride = anyAt((f) => f.override);
+  const anyMatched = anyAt((f) => f.matched);
 
   return (
     <div ref={wrapRef}>
@@ -47,6 +67,12 @@ export default function TrendView({ sessions, pin, onOpen, onAuthFail }) {
                 the latest score and the change since first.
               </p>
             ) : null}
+            {anyOverride || anyMatched ? (
+              <p className="th-muted th-trend__key">
+                {anyOverride ? 'A ring on the top line: the parent marked a try correct in that session. ' : ''}
+                {anyMatched ? 'A diamond: that best score matched an earlier approved attempt, not the parent recording.' : ''}
+              </p>
+            ) : null}
             <ul className="th-trend">
               {trend.words.map((w) => (
                 <WordTrend
@@ -59,7 +85,8 @@ export default function TrendView({ sessions, pin, onOpen, onAuthFail }) {
                 />
               ))}
             </ul>
-            <ChartLegend ring={false} sample={anySample} />
+            <ChartLegend ring={anyOverride} matched={anyMatched} sample={anySample} />
+            {anyOverride || anyMatched ? <p className="th-flags-note">{FLAGS_EXPLAINER}</p> : null}
           </>
         )}
       </div>
@@ -172,6 +199,10 @@ function WordTrend({ w, sessions, flagsAt, width, onOpen }) {
     points.map((p) => `${fmtDay(sessions[p.i] && sessions[p.i].t)}: ${Math.round(p.v)}${p.sample ? ' (sample voice)' : ''}`).join('; ') ||
     'no scored session';
   const lastI = points.length ? points[points.length - 1].i : -1;
+  const n = Math.max(1, sessions.length);
+  const xAt = (i) => (n <= 1 ? W / 2 : pad + ((W - 2 * pad) * i) / (n - 1)); // same spacing as sparklinePath
+  const overrideAt = sessions.map((_, i) => i).filter((i) => flagsAt(i).override);
+  const matchedCount = points.filter((p) => p.matched).length;
 
   return (
     <li className="th-trend__row">
@@ -184,6 +215,19 @@ function WordTrend({ w, sessions, flagsAt, width, onOpen }) {
         {sampleCount && !allSample ? (
           <span className="th-tag th-tag--sample" title={SAMPLE_LABEL}>
             sample voice in {sampleCount} of {points.length}
+          </span>
+        ) : null}
+        {overrideAt.length ? (
+          <span className="th-tag th-tag--override" title="The parent said a try was right">
+            parent marked correct{overrideAt.length > 1 ? ` ×${overrideAt.length}` : ''}
+          </span>
+        ) : null}
+        {matchedCount ? (
+          <span
+            className="th-tag th-tag--matched"
+            title="Best score matched an earlier approved attempt, not the parent recording"
+          >
+            ◇ matched an earlier approved attempt{matchedCount > 1 ? ` ×${matchedCount}` : ''}
           </span>
         ) : null}
         <span className="th-trend__stats">
@@ -221,8 +265,29 @@ function WordTrend({ w, sessions, flagsAt, width, onOpen }) {
             50
           </text>
           {used.length > 1 ? <path d={line} className={`th-trend__line${allSample ? ' th-trend__line--sample' : ''}`} /> : null}
+          {overrideAt.map((i) => (
+            <circle key={`o${i}`} cx={xAt(i)} cy={y(100)} r={4} className="th-chart__override th-trend__ring">
+              <title>{`${fmtDay(sessions[i] && sessions[i].t)}: parent marked correct`}</title>
+            </circle>
+          ))}
           {points.map((p) => {
             const sp = sessions[p.i];
+            if (p.matched) {
+              return (
+                <path
+                  key={p.i}
+                  d={diamond(p.x, p.y, p.i === lastI ? 6.5 : 5.5)}
+                  fill={p.sample ? '#ffffff' : BAND_COLOUR[bandOf(p.v)]}
+                  stroke={p.sample ? BAND_COLOUR[bandOf(p.v)] : undefined}
+                  className={`th-trend__dot th-trend__dot--matched${p.sample ? ' th-trend__dot--sample' : ''}`}
+                  onClick={sp ? () => onOpen(sp.id) : undefined}
+                >
+                  <title>
+                    {`${fmtDay(sp && sp.t)}: ${Math.round(p.v)}, matched an earlier approved attempt${p.sample ? ', sample voice (synthetic)' : ''} (click to open the session)`}
+                  </title>
+                </path>
+              );
+            }
             return (
               <circle
                 key={p.i}
