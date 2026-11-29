@@ -211,11 +211,36 @@ function median(values) {
   return v[Math.floor(v.length / 2)];
 }
 
+// Prepared references (trimmed audio, MFCCs, pitch) for this page load, keyed by a
+// fingerprint of the recording: a second session starts without preparing them again
+// (the word list is decoded afresh after each session, so the arrays are new each time).
+const PREPARED = new Map();
+const PREPARED_MAX = 400;
+function fingerprint(pcm) {
+  let h = 2166136261;
+  const stride = Math.max(1, Math.floor(pcm.length / 97));
+  for (let i = 0; i < pcm.length; i += stride) {
+    h ^= Math.round(pcm[i] * 32767) & 0xffff;
+    h = Math.imul(h, 16777619);
+  }
+  return `${pcm.length}:${h >>> 0}`;
+}
+function preparedRef(pcm) {
+  const key = fingerprint(pcm);
+  let r = PREPARED.get(key);
+  if (!r) {
+    r = prepareReference(pcm);
+    PREPARED.set(key, r);
+    if (PREPARED.size > PREPARED_MAX) PREPARED.delete(PREPARED.keys().next().value);
+  }
+  return r;
+}
+
 function prepareWords(words, sampleIds = new Set()) {
   return words.map((w) => {
     // Approved child attempts are marked `extra`, so the scorer never mistakes
     // a match against the child's own earlier voice for the parent talking.
-    const refs = w.refs.map((pcm, i) => ({ ...prepareReference(pcm), extra: Boolean(w.extras?.[i]) }));
+    const refs = w.refs.map((pcm, i) => ({ ...preparedRef(pcm), extra: Boolean(w.extras?.[i]) }));
     const parentRefs = refs.filter((r) => !r.extra);
     return {
       ...w,
