@@ -3,6 +3,8 @@
 // (child's name, recording consent: src/data/sample.js).
 // Routes: onboarding | consent | home | words | add:<wordId> | practice | summary |
 //         progress | settings | therapist
+// Every route is also a hash in the browser history (src/route.js), so the phone's Back
+// button moves within the app. Leaving a practice session (Back, End) asks first, in-page.
 // Recording routes (words, add:*, practice) need the parent's consent first; without
 // it they open the consent step and continue to the route once the parent agrees.
 
@@ -22,6 +24,7 @@ import { WORDS } from './data/words.js';
 import { getWords } from './store/db.js';
 import { isOnboarded, markOnboarded, readChild, readConsent, hasConsent, loadSampleFamily } from './data/sample.js';
 import { normaliseLang, setAppLang } from './data/lang.js';
+import { hashFor, routeFromHash, landingRoute } from './route.js';
 import { LangContext } from './data/ui-text.js';
 import './desktop.css';
 
@@ -70,8 +73,33 @@ function loadFamily() {
 
 const readProfile = () => ({ child: readChild(), consent: readConsent() });
 
+// Where the app opens: the hash's route when it can be reopened (src/route.js), through
+// the consent step when that route records.
+function initialRoute() {
+  let hash = '';
+  try {
+    hash = window.location.hash;
+  } catch {
+    /* no location */
+  }
+  const r = landingRoute(routeFromHash(hash), { onboarded: isOnboarded() });
+  if (needsConsent(r) && !hasConsent()) return { route: 'consent', after: r };
+  return { route: r, after: 'home' };
+}
+
+function writeHistory(route, replace) {
+  try {
+    const url = hashFor(route);
+    if (replace) window.history.replaceState({ vr: route }, '', url);
+    else if (window.location.hash !== url) window.history.pushState({ vr: route }, '', url);
+  } catch {
+    /* history blocked (sandboxed frame): routing still works in memory */
+  }
+}
+
 export default function App() {
-  const [route, setRoute] = useState(() => (isOnboarded() ? 'home' : 'onboarding'));
+  const [init] = useState(initialRoute);
+  const [route, setRoute] = useState(init.route);
   const [settings, setSettings] = useState(loadSettings);
   const [family, setFamily] = useState(loadFamily);
   const [profile, setProfile] = useState(readProfile);
@@ -79,7 +107,15 @@ export default function App() {
   const [session, setSession] = useState(null);
   const [micError, setMicError] = useState('');
   const micRef = useRef(null);
-  const afterConsent = useRef('home'); // where the consent step continues to
+  const afterConsent = useRef(init.after); // where the consent step continues to
+  const routeRef = useRef(init.route);
+  const sessionRef = useRef(null);
+  sessionRef.current = session;
+  // Set by Practice while a session runs: asks the parent (in-page) before leaving it.
+  const leaveGuard = useRef(null);
+  const registerLeave = useCallback((fn) => {
+    leaveGuard.current = fn || null;
+  }, []);
 
   const reloadWords = useCallback(async () => {
     let saved = [];
@@ -152,17 +188,63 @@ export default function App() {
     }
   }, []);
 
-  const go = useCallback((r) => {
-    if (r === 'consent') {
-      afterConsent.current = 'settings'; // only Settings opens the consent step directly
-      setRoute(r);
-    } else if (needsConsent(r) && !hasConsent()) {
-      afterConsent.current = r;
-      setRoute('consent');
-    } else {
-      setRoute(r);
-    }
+  const navigate = useCallback((r, { replace = false } = {}) => {
+    routeRef.current = r;
+    setRoute(r);
+    writeHistory(r, replace);
     window.scrollTo?.(0, 0);
+  }, []);
+
+  /**
+   * Opens a route. opts.replace swaps the current history entry instead of adding one
+   * (consent → its target, practice → summary), so Back never lands on a finished step.
+   * opts.force skips the practice leave check (Practice itself, when the session is over).
+   */
+  const go = useCallback(
+    (r, opts = {}) => {
+      if (routeRef.current === 'practice' && r !== 'practice' && leaveGuard.current && !opts.force) {
+        leaveGuard.current();
+        return;
+      }
+      if (r === 'consent') {
+        afterConsent.current = 'settings'; // only Settings opens the consent step directly
+      } else if (needsConsent(r) && !hasConsent()) {
+        afterConsent.current = r;
+        r = 'consent';
+      }
+      navigate(r, opts);
+    },
+    [navigate],
+  );
+
+  // The first entry gets this route's hash; Back/Forward move between routes.
+  useEffect(() => {
+    writeHistory(routeRef.current, true);
+    const onPop = () => {
+      if (routeRef.current === 'practice' && leaveGuard.current) {
+        // Back during a session: stay (put the entry back) and ask in-page.
+        writeHistory('practice', false);
+        leaveGuard.current();
+        return;
+      }
+      let target = null;
+      try {
+        target = routeFromHash(window.location.hash);
+      } catch {
+        /* no location */
+      }
+      let r = landingRoute(target, { onboarded: isOnboarded(), hasSession: Boolean(sessionRef.current) });
+      if (needsConsent(r) && !hasConsent()) {
+        afterConsent.current = r;
+        r = 'consent';
+      }
+      routeRef.current = r;
+      setRoute(r);
+      if (r !== target) writeHistory(r, true);
+      window.scrollTo?.(0, 0);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
   }, []);
 
   const start = useCallback(async () => {
@@ -192,9 +274,9 @@ export default function App() {
     afterConsent.current = 'home';
     if (next === 'practice') {
       const mic = await ensureMic();
-      go(mic ? 'practice' : 'home');
+      go(mic ? 'practice' : 'home', { replace: true });
     } else {
-      go(next);
+      go(next, { replace: true });
     }
   }, [ensureMic, go, refreshProfile]);
 
@@ -220,7 +302,7 @@ export default function App() {
         onLang={setLang}
         onFinish={finishOnboarding}
         onConsented={consented}
-        onCancel={() => go('home')}
+        onCancel={() => go('home', { replace: route === 'consent' })}
       />
     );
   } else if (route === 'home') {
@@ -258,10 +340,13 @@ export default function App() {
         mic={micRef.current}
         ensureMic={ensureMic}
         settings={settings}
+        registerLeave={registerLeave}
         onDone={async (s) => {
+          leaveGuard.current = null;
           setSession(s);
+          sessionRef.current = s;
           await reloadWords();
-          go(s ? 'summary' : 'home');
+          go(s ? 'summary' : 'home', { replace: true, force: true });
         }}
       />
     );

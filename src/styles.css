@@ -1651,3 +1651,23 @@ small .gloss,
   margin: 0 auto;
   max-width: 34em;
 }
+
+/* ---------- leaving a practice session (in-page confirm) ---------- */
+
+.leave-sheet {
+  z-index: 6;
+}
+
+.leave-title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.leave-sheet .hint {
+  margin: 0;
+}
+
+.leave-sheet .row .btn {
+  flex: 1;
+}

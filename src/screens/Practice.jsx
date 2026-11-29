@@ -14,6 +14,7 @@ import { addAttempts, addRef, prevBest, saveSession } from '../store/db.js';
 import { Pair, t, useLang } from '../data/ui-text.js';
 import { appLang, isTamil, wordParts } from '../data/lang.js';
 import { samplePlan } from '../data/sample.js';
+import { TX } from '../data/ui-text-parent.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -208,9 +209,13 @@ function cohortFor(prepared, wordId) {
   return prepared.filter((w) => w.id !== wordId).map((w) => w.refs.filter((r) => !r.extra)).filter((r) => r.length);
 }
 
-export default function Practice({ words, mic, ensureMic, settings, onDone }) {
+export default function Practice({ words, mic, ensureMic, settings, onDone, registerLeave }) {
   const [view, setView] = useState({ phase: 'intro', stars: 0 });
   const [status, setStatus] = useState('starting'); // starting | running | paused | saving | nomic
+  const [leaving, setLeaving] = useState(false); // the in-page "end the practice here?" sheet
+  const statusRef = useRef(status);
+  statusRef.current = status;
+  const leftRef = useRef(false); // the parent chose to end the session early
   const [burst, setBurst] = useState(0);
   const [meterRef, onLevel] = useLevel();
   // Sample-family words skip the parent-voice checks; a sample-only session is 3 words.
@@ -242,7 +247,11 @@ export default function Practice({ words, mic, ensureMic, settings, onDone }) {
   const finish = useCallback(
     async (finalStatus) => {
       setStatus('saving');
+      setLeaving(false);
+      registerLeave?.(null);
       const a = acc.current;
+      // Ended by the parent: keep only the words with a scored try.
+      if (leftRef.current) a.results = a.results.filter((r) => r.tries > 0);
       const endedAt = Date.now();
       // Only words that made it into the results are saved: no orphan attempts or references.
       const kept = new Set(a.results.map((r) => r.wordId));
@@ -265,7 +274,7 @@ export default function Practice({ words, mic, ensureMic, settings, onDone }) {
           : null,
       );
     },
-    [onDone],
+    [onDone, registerLeave],
   );
 
   const runPart = useCallback(
@@ -367,12 +376,31 @@ export default function Practice({ words, mic, ensureMic, settings, onDone }) {
   );
 
   const end = () => {
-    if (status === 'paused') return finish('ended_early');
+    leftRef.current = true;
+    setLeaving(false);
+    if (statusRef.current === 'paused') return finish('ended_early');
     ctlRef.current?.abort();
     micRef.current?.stop();
     stopPlayback();
     channelRef.current.close();
   };
+
+  // End, the phone's Back button and leaving from elsewhere all ask first (in-page).
+  const askLeave = useCallback(() => {
+    const s = statusRef.current;
+    if (s === 'saving') return;
+    if (s === 'nomic') {
+      registerLeave?.(null);
+      onDone(null);
+      return;
+    }
+    setLeaving(true);
+  }, [onDone, registerLeave]);
+
+  useEffect(() => {
+    registerLeave?.(askLeave);
+    return () => registerLeave?.(null);
+  }, [registerLeave, askLeave]);
 
   const retryMic = async () => {
     const m = await ensureMic();
@@ -401,7 +429,7 @@ export default function Practice({ words, mic, ensureMic, settings, onDone }) {
             <span key={i} className={i < (view.index || 0) ? 'dot done' : i === view.index ? 'dot now' : 'dot'} />
           ))}
         </div>
-        <button className="btn btn-quiet btn-end" onClick={end} disabled={status === 'saving'}>
+        <button className="btn btn-quiet btn-end" onClick={askLeave} disabled={status === 'saving'}>
           ✕ <span>End</span>
         </button>
       </header>
@@ -451,6 +479,25 @@ export default function Practice({ words, mic, ensureMic, settings, onDone }) {
             </button>
             <button className="btn btn-secondary" onClick={() => finish('paused')}>
               Finish
+            </button>
+          </div>
+        </div>
+      )}
+
+      {leaving && (
+        <div className="pause-sheet leave-sheet" role="alertdialog" aria-modal="true" aria-labelledby="leave-title">
+          <p id="leave-title" className="leave-title">
+            <TX k="leaveTitle" showEnglish={settings.showEnglish} />
+          </p>
+          <p className="hint">
+            <TX k="leaveBody" showEnglish={settings.showEnglish} />
+          </p>
+          <div className="row">
+            <button className="btn btn-primary" onClick={() => setLeaving(false)} autoFocus>
+              <TX k="leaveNo" showEnglish={settings.showEnglish} />
+            </button>
+            <button className="btn btn-secondary" onClick={end}>
+              <TX k="leaveYes" showEnglish={settings.showEnglish} />
             </button>
           </div>
         </div>
