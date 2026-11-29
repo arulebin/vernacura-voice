@@ -767,3 +767,57 @@ test('a partial session ended mid-word keeps the flags of the word in progress',
   assert.equal(out.status, 'ended_early');
   assert.deepEqual(out.results.map((r) => [r.wordId, r.tries, r.matchedExtra, r.sampleVoice]), [['a', 1, true, true]]);
 });
+
+// ---------- attempts are handed over as soon as they are final ----------
+
+test('onAttempt: each scored try once, after its command window; a correct after its Undo window', async () => {
+  const seen = [];
+  const m = mock({ scores: [40, 60], commands: [{}, { command: 'correct', heard: 'correct' }] });
+  let undoAsked = false;
+  m.deps.offerUndo = async () => {
+    undoAsked = true;
+    assert.equal(seen.length, 1, 'the corrected try is not handed over before the Undo window ends');
+    return false;
+  };
+  m.deps.onAttempt = (a) => seen.push({ ...a });
+  const out = await run([word('a')], m);
+  assert.ok(undoAsked);
+  assert.deepEqual(seen.map((a) => [a.try, a.score, a.override]), [[1, 40, false], [2, 100, true]]);
+  assert.equal(out.attempts.length, 2);
+});
+
+test('onAttempt after an undo hands over the real score', async () => {
+  const seen = [];
+  const m = mock({ scores: [60, 90], commands: [{ command: 'correct', heard: 'correct' }] });
+  m.deps.offerUndo = async () => true;
+  m.deps.onAttempt = (a) => seen.push({ ...a });
+  await run([word('a')], m);
+  assert.deepEqual(seen.map((a) => [a.try, a.score, a.override]), [[1, 60, false], [2, 90, false]]);
+});
+
+test('ending during a command window: that try is in out.attempts but was not handed over yet', async () => {
+  const ctl = new AbortController();
+  const seen = [];
+  const m = mock({ scores: [30, 30] });
+  let n = 0;
+  m.deps.onAttempt = (a) => seen.push(a);
+  m.deps.listenForCommand = async () => {
+    if (++n === 2) ctl.abort();
+    return { command: null, heard: '' };
+  };
+  const out = await run([word('a')], m, undefined, { signal: ctl.signal });
+  assert.equal(out.status, 'ended_early');
+  assert.equal(out.attempts.length, 2);
+  assert.equal(seen.length, 1, 'the screen saves the rest when it saves the partial session');
+  assert.deepEqual(out.results.map((r) => [r.wordId, r.tries]), [['a', 2]]);
+});
+
+test('an onAttempt that throws does not stop the session', async () => {
+  const m = mock({ scores: [90, 90] });
+  m.deps.onAttempt = () => {
+    throw new Error('disk full');
+  };
+  const out = await run([word('a'), word('b')], m);
+  assert.equal(out.status, 'done');
+  assert.equal(out.results.length, 2);
+});

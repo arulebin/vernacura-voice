@@ -1848,3 +1848,47 @@ small .gloss,
 .home-next-low {
   margin: 0;
 }
+
+/* ---------- home: a session that stopped early, the outbox ---------- */
+
+.home-resume {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  padding: 8px;
+  border-radius: var(--radius);
+  border: 2px solid var(--turmeric);
+  background: var(--card);
+}
+
+.home-resume-open {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px 10px;
+  border: none;
+  background: none;
+  text-align: left;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.home-resume-open .ui {
+  display: flex;
+  flex-direction: column;
+}
+
+.home-resume-dismiss {
+  flex: none;
+}
+
+.outbox-status {
+  margin: 0;
+  font-weight: 600;
+}
+
+.outbox-sent {
+  color: var(--leaf);
+}

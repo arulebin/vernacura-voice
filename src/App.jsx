@@ -321,6 +321,11 @@ export default function App() {
         onStart={start}
         onLoadSample={loadSample}
         onLang={setLang}
+        onShowSession={(s) => {
+          setSession(s);
+          sessionRef.current = s;
+          go('summary');
+        }}
       />
     );
   } else if (route === 'words' || route.startsWith('add:')) {

@@ -278,6 +278,9 @@ export default function Practice({ words, mic, ensureMic, settings, onDone, regi
   }
   const startedRef = useRef(false);
   const prepared = useRef(null);
+  // Each final try is stored at once (a reload loses at most the try in progress).
+  const savedAttempts = useRef(new WeakSet());
+  const saving = useRef(Promise.resolve());
   const acc = useRef({ sessionId: `s${Date.now()}`, startedAt: Date.now(), results: [], attempts: [], newRefs: {}, bestClips: {}, selected: [], oddSounds: 0 });
 
   const sendCommand = useCallback((cmd) => {
@@ -298,10 +301,12 @@ export default function Practice({ words, mic, ensureMic, settings, onDone, regi
       // Ended by the parent: keep only the words with a scored try.
       if (leftRef.current) a.results = a.results.filter((r) => r.tries > 0);
       const endedAt = Date.now();
-      // Only words that made it into the results are saved: no orphan attempts or references.
+      // Only words that made it into the results keep new references. Tries already stored as
+      // they happened are not stored again.
       const kept = new Set(a.results.map((r) => r.wordId));
-      const attempts = a.attempts.filter((x) => kept.has(x.wordId));
       try {
+        await saving.current;
+        const attempts = a.attempts.filter((x) => kept.has(x.wordId) && !savedAttempts.current.has(x));
         if (attempts.length) await addAttempts(attempts.map((x) => ({ ...x, sessionId: a.sessionId })));
         for (const [wordId, pcms] of Object.entries(a.newRefs)) {
           if (!kept.has(wordId)) continue;
@@ -379,6 +384,11 @@ export default function Practice({ words, mic, ensureMic, settings, onDone, regi
         looksLikeParent: (pitch, parentPitch) => looksLikeParent(pitch, parentPitch),
         prevBest: (id) => prevBest(id, a.sessionId).catch(() => null),
         offerUndo,
+        onAttempt: (x) => {
+          savedAttempts.current.add(x);
+          const row = { ...x, sessionId: a.sessionId };
+          saving.current = saving.current.then(() => addAttempts([row])).catch(() => {});
+        },
         sleep,
       };
 

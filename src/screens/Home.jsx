@@ -4,8 +4,18 @@
 // for 5 words) so a first session can be tried at once; sample words are labelled.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { weeklyGoal, stickers as countStickers, progressByWord } from '../store/db.js';
-import { getReplies, replyUrl, markHeard, getWordList } from '../api.js';
+import {
+  weeklyGoal,
+  stickers as countStickers,
+  progressByWord,
+  interruptedSessions,
+  saveSession,
+  listSessions,
+  markSessionSent,
+} from '../store/db.js';
+import { getReplies, replyUrl, markHeard, getWordList, postSession } from '../api.js';
+import { getFamilyCode } from '../store/family.js';
+import { sessionFromAttempts, flushOutboxOnce } from '../session/recover.js';
 import { practiseNext } from './next-lib.js';
 import { TX } from '../data/ui-text-parent.js';
 import { tryPlayUrl } from '../audio/player.js';
@@ -92,6 +102,7 @@ export default function Home({
   onStart,
   onLoadSample,
   onLang,
+  onShowSession,
 }) {
   const [goal, setGoal] = useState({ days: 0, goal: 5 });
   const [stickerCount, setStickerCount] = useState(0);
@@ -112,6 +123,57 @@ export default function Home({
       alive = false;
     };
   }, [words, family]);
+  // A session that stopped early (reload, closed tab): its tries are stored, offer them.
+  const [interrupted, setInterrupted] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    interruptedSessions()
+      .then((groups) => alive && setInterrupted(groups[0] || null))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const keepInterrupted = async (open) => {
+    const g = interrupted;
+    if (!g) return;
+    const s = sessionFromAttempts(g.id, g.attempts, (id) => {
+      const w = words.find((x) => x.id === id) || WORDS.find((x) => x.id === id);
+      return { label: w?.label || w?.ta, emoji: w?.emoji };
+    });
+    setInterrupted(null);
+    // A session row makes it an ordinary (unsent) session: it is not offered again.
+    await saveSession({ id: s.id, startedAt: s.startedAt, endedAt: s.endedAt, results: s.results, sent: false, recovered: true }).catch(
+      () => {},
+    );
+    if (open) onShowSession?.(s);
+  };
+
+  // Sessions the parent asked to send that could not go: send them now and when online.
+  const [outbox, setOutbox] = useState(null); // { state: 'sending' | 'sent' | 'waiting', n }
+  const flush = useCallback(async () => {
+    let waiting = 0;
+    try {
+      waiting = (await listSessions()).filter((r) => !r.sent && r.outbox).length;
+    } catch {
+      return;
+    }
+    if (!waiting) return;
+    setOutbox({ state: 'sending', n: waiting });
+    const r = await flushOutboxOnce({
+      list: listSessions,
+      post: postSession,
+      markSent: markSessionSent,
+      family: () => getFamilyCode() || family,
+    }).catch(() => ({ failed: waiting, sent: 0 }));
+    setOutbox(r.failed ? { state: 'waiting', n: r.failed } : { state: 'sent', n: r.sent });
+  }, [family]);
+  useEffect(() => {
+    flush();
+    window.addEventListener('online', flush);
+    return () => window.removeEventListener('online', flush);
+  }, [flush]);
+
   const nameOf = (id) => words.find((w) => w.id === id)?.label || WORDS.find((w) => w.id === id)?.ta || id;
 
   const refreshReplies = useCallback(async () => {
@@ -195,6 +257,28 @@ export default function Home({
             </span>
           </span>
         </button>
+      )}
+
+      {interrupted && (
+        <div className="home-resume">
+          <button type="button" className="home-resume-open" onClick={() => keepInterrupted(true)}>
+            <span aria-hidden="true">📋</span>
+            <TX k="interrupted" showEnglish={en} />
+          </button>
+          <button type="button" className="btn btn-quiet home-resume-dismiss" onClick={() => keepInterrupted(false)}>
+            <TX k="dismiss" showEnglish={en} />
+          </button>
+        </div>
+      )}
+
+      {outbox && (
+        <p className={`hint outbox-status outbox-${outbox.state}`} role="status">
+          <TX
+            k={outbox.state === 'sending' ? 'outboxSending' : outbox.state === 'sent' ? 'outboxSent' : 'outboxWaiting'}
+            showEnglish={en}
+            vars={{ n: outbox.n }}
+          />
+        </p>
       )}
 
       <section className="start-wrap">

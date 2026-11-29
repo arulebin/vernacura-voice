@@ -201,6 +201,9 @@ function selectFrom(words, bests, n) {
  *               prevBest, sleep, takeCommand?, prepareRef?, offerUndo? }
  *              offerUndo(ms) → Promise<boolean>: after a "correct", the parent may take it back
  *              within `ms` (true = undo). Without it a correct is final.
+ *              onAttempt(attempt): called once per scored try as soon as it is final (after its
+ *              command window, or after the Undo window of a "correct"), so the screen can store
+ *              it at once and a reload loses at most the try in progress.
  * Each result also carries `matchedExtra: true` when its best score matched an approved child
  * attempt (scoreAttempt's bestRefExtra) rather than the parent's own recording, and
  * `sampleVoice: true` when the word's references are the sample voice.
@@ -271,6 +274,16 @@ export async function runSession({
   out.oddSounds = oddSounds;
   let bests = new Map();
   let current = null; // the word in progress: { flush() } pushes its result on abort
+  const committed = new Set();
+  const commit = (a) => {
+    if (!d.onAttempt || committed.has(a)) return;
+    committed.add(a);
+    try {
+      d.onAttempt(a);
+    } catch {
+      /* storage trouble must not stop the session */
+    }
+  };
 
   // 1 s noise check; while loud, say `noisy` and recheck every 5 s up to 3 times.
   async function noiseGate() {
@@ -478,6 +491,7 @@ export async function runSession({
       if (phrase) await say(phrase);
 
       const cmd = await commandWindow();
+      if (cmd !== 'correct') commit(attempt);
       if (cmd === 'pause') return pauseNow();
       if (cmd === 'next') return finish('next');
       if (cmd === 'correct') {
@@ -510,7 +524,10 @@ export async function runSession({
         await say('great');
         const undone = undoing ? Boolean(await step(undoing)) : false;
         emit({ undo: false });
-        if (!undone) return finish('next');
+        if (!undone) {
+          commit(attempt);
+          return finish('next');
+        }
 
         // Undo: the try counts as it was scored, and the added reference is gone.
         attempt.score = score;
@@ -524,6 +541,7 @@ export async function runSession({
         if (mine.includes(rec.pcm)) mine.splice(mine.indexOf(rec.pcm), 1);
         if (!mine.length) delete out.newRefs[word.id];
         if (added && refs.includes(added)) refs.splice(refs.indexOf(added), 1);
+        commit(attempt);
         emit({ phase: 'feedback', band: shown, stars, score, tryNo });
         if (endWord) return finish('next');
         mode = b === 'cue' ? (tryNo + 1 === 2 ? 'slow' : 'first') : 'full';

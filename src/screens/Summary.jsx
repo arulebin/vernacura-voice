@@ -3,7 +3,7 @@
 // transcript → send_ask → yes/no (spoken or tapped) → upload → sent.
 
 import { useEffect, useRef, useState } from 'react';
-import { weeklyGoal, markSessionSent } from '../store/db.js';
+import { weeklyGoal, markSessionSent, saveOutbox } from '../store/db.js';
 import { postSession } from '../api.js';
 import { encodeWav, toBase64 } from '../audio/wav.js';
 import { playPcm, stopPlayback } from '../audio/player.js';
@@ -108,7 +108,7 @@ export default function Summary({ session, family, settings, mic, ensureMic, onH
     for (const [wordId, pcm] of Object.entries(session.bestClips || {})) {
       if (pcm?.length) clips[wordId] = wavB64(pcm);
     }
-    const res = await postSession({
+    const payload = {
       family,
       startedAt: session.startedAt,
       endedAt: session.endedAt,
@@ -117,13 +117,17 @@ export default function Summary({ session, family, settings, mic, ensureMic, onH
       transcript: text || '',
       ...(noteRef.current?.length ? { noteWav: wavB64(noteRef.current) } : {}),
       bestClips: clips,
-    });
-    if (!alive.current) return;
+    };
+    const res = await postSession(payload);
     if (res?.id) {
       markSessionSent(session.id).catch(() => {});
+      if (!alive.current) return;
       setStep('sent');
       await speak('sent');
     } else {
+      // The parent asked to send it: keep the upload; Home sends it when the phone is online.
+      saveOutbox(session.id, payload).catch(() => {});
+      if (!alive.current) return;
       setStep('failed');
     }
   };
@@ -181,10 +185,12 @@ export default function Summary({ session, family, settings, mic, ensureMic, onH
     await askToSend((text || latest || '').trim());
   };
 
-  // Hands-free: the note flow starts by itself once the summary is up.
+  // Hands-free: the note flow starts by itself once the summary is up, once per session.
+  // A session rebuilt after a reload waits for a tap instead.
   useEffect(() => {
-    if (!session || started.current) return;
+    if (!session || started.current || session.recovered || session.noteStarted) return;
     started.current = true;
+    session.noteStarted = true;
     const t = setTimeout(() => recordNote(), 900);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -332,7 +338,7 @@ export default function Summary({ session, family, settings, mic, ensureMic, onH
         {step === 'failed' && (
           <div className="row">
             <p className="error">
-              <T k="sendFailed" showEnglish={en} />
+              <TX k="sendQueued" showEnglish={en} />
             </p>
             <button className="btn btn-primary" onClick={() => send(transcript)}>
               <T k="tryAgain" showEnglish={en} />

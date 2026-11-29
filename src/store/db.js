@@ -1,11 +1,13 @@
 // IndexedDB store for the parent app (SPEC.md D). Database `vernacura` v1:
 //   words    { id, label, refs:[{ wav: ArrayBuffer, extra? }], createdAt }
 //   attempts { id (auto), sessionId, wordId, try, score, override, uncertain?, ts }
-//   sessions { id, startedAt, endedAt, results, sent }
+//   sessions { id, startedAt, endedAt, results, sent, outbox?, recovered? }
+//     outbox: the upload the parent asked to send that could not go yet (src/session/recover.js)
 // Recordings are stored as 16-bit WAV and come back out as Float32Array PCM.
 
 import { encodeWav, decodeWav } from '../audio/wav.js';
 import { practiceDaySet, wordProgress, toMs } from '../screens/progress-lib.js';
+import { orphanGroups } from '../session/recover.js';
 
 const DB_NAME = 'vernacura';
 const DB_VERSION = 1;
@@ -194,7 +196,39 @@ export async function markSessionSent(id) {
   const s = await store('sessions', 'readwrite');
   const row = await done(s.get(id));
   if (!row) return;
-  await done((await store('sessions', 'readwrite')).put({ ...row, sent: true }));
+  const { outbox, ...rest } = row; // the upload is not needed once it went
+  await done((await store('sessions', 'readwrite')).put({ ...rest, sent: true }));
+}
+
+/**
+ * Keeps an upload the parent asked to send but that could not go (offline, server down),
+ * so it is sent later by itself (recover.js flushOutbox). payload: postSession's input.
+ */
+export async function saveOutbox(id, payload) {
+  const s = await store('sessions', 'readwrite');
+  const row = await done(s.get(id));
+  const base = row || {
+    id,
+    startedAt: payload?.startedAt,
+    endedAt: payload?.endedAt,
+    results: payload?.results || [],
+  };
+  await done((await store('sessions', 'readwrite')).put({ ...base, sent: false, outbox: payload }));
+}
+
+/**
+ * Tries stored for sessions that have no session row (the page was reloaded or closed
+ * mid-session), grouped: [{ id, attempts, lastTs }], newest first. excludeId: a session
+ * still running.
+ */
+export async function interruptedSessions(excludeId) {
+  const db = await openDb();
+  const tx = db.transaction(['attempts', 'sessions']);
+  const [rows, keys] = await Promise.all([
+    done(tx.objectStore('attempts').getAll()),
+    done(tx.objectStore('sessions').getAllKeys()),
+  ]);
+  return orphanGroups(rows, new Set(keys)).filter((g) => g.id !== excludeId);
 }
 
 /** Newest first. */
