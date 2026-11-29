@@ -52,7 +52,7 @@ export default function FamilyPanel({ family, tab, sessions, pin, onTab, onClose
       {current === 'trend' ? (
         <TrendView sessions={sessions} pin={pin} onOpen={onOpen} onAuthFail={onAuthFail} />
       ) : (
-        <WordListEditor key={family} family={family} pin={pin} onAuthFail={onAuthFail} />
+        <WordListEditor key={family} family={family} pin={pin} sessions={sessions} onAuthFail={onAuthFail} />
       )}
     </section>
   );
