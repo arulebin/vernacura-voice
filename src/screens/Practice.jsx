@@ -193,9 +193,13 @@ export default function Practice({ words, mic, ensureMic, settings, onDone }) {
       setStatus('saving');
       const a = acc.current;
       const endedAt = Date.now();
+      // Only words that made it into the results are saved: no orphan attempts or references.
+      const kept = new Set(a.results.map((r) => r.wordId));
+      const attempts = a.attempts.filter((x) => kept.has(x.wordId));
       try {
-        if (a.attempts.length) await addAttempts(a.attempts.map((x) => ({ ...x, sessionId: a.sessionId })));
+        if (attempts.length) await addAttempts(attempts.map((x) => ({ ...x, sessionId: a.sessionId })));
         for (const [wordId, pcms] of Object.entries(a.newRefs)) {
+          if (!kept.has(wordId)) continue;
           for (const pcm of pcms) await addRef(wordId, pcm);
         }
         if (a.results.length) {

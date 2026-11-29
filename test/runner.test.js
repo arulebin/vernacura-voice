@@ -454,3 +454,45 @@ test('pause during a cue (after a scored try) keeps the word and acts before the
   assert.equal(m.log.filter((l) => l.startsWith('rec:')).length, 1);
   assert.deepEqual(out.results.map((r) => [r.wordId, r.tries, r.best]), [['a', 1, 30]]);
 });
+
+// ---------- ending mid-word ----------
+
+test('ending the session mid-word keeps that word when it has a scored try', async () => {
+  const ctl = new AbortController();
+  const m = mock({ scores: [30, 30, 30] });
+  m.deps.listenForCommand = async () => {
+    ctl.abort(); // parent taps End during the command window after try 1
+    return { command: null, heard: '' };
+  };
+  const out = await run([word('a'), word('b')], m, undefined, { signal: ctl.signal });
+  assert.equal(out.status, 'ended_early');
+  assert.equal(out.attempts.length, 1);
+  assert.deepEqual(out.results.map((r) => [r.wordId, r.tries, r.best]), [['a', 1, 30]]);
+  assert.ok(out.bestClips.a instanceof Float32Array);
+});
+
+test('ending mid-word with no scored try adds no result', async () => {
+  const ctl = new AbortController();
+  const m = mock({ scores: [90] });
+  m.deps.record = async () => {
+    ctl.abort();
+    return { status: 'ok', pcm: new Float32Array(160) };
+  };
+  const out = await run([word('a')], m, undefined, { signal: ctl.signal });
+  assert.equal(out.status, 'ended_early');
+  assert.equal(out.results.length, 0);
+  assert.equal(out.attempts.length, 0);
+});
+
+test('a word finished before the abort is not pushed twice', async () => {
+  const ctl = new AbortController();
+  const m = mock({ scores: [90, 30] });
+  let calls = 0;
+  m.deps.listenForCommand = async () => {
+    if (++calls === 2) ctl.abort();
+    return { command: null, heard: '' };
+  };
+  const out = await run([word('a'), word('b')], m, undefined, { signal: ctl.signal });
+  assert.deepEqual(out.results.map((r) => r.wordId), ['a', 'b']);
+  assert.deepEqual(out.results.map((r) => r.tries), [1, 1]);
+});

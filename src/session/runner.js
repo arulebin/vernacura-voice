@@ -209,6 +209,7 @@ export async function runSession({
 
   let oddSounds = 0;
   let bests = new Map();
+  let current = null; // the word in progress: { flush() } pushes its result on abort
 
   // 1 s noise check; while loud, say `noisy` and recheck every 5 s up to 3 times.
   async function noiseGate() {
@@ -273,13 +274,20 @@ export async function runSession({
     let maxTries = RULES.maxTries;
     let relisten = false; // after `child_speak`: open the mic again, no model replay
 
+    let finished = false;
     const finish = (outcome) => {
+      finished = true;
       const real = scored.filter((a) => !a.override).map((a) => a.score);
       res.best = real.length ? Math.max(...real) : null;
       out.results.push(res);
       const top = [...scored].sort((a, b) => b.score - a.score)[0];
       if (top?.pcm) out.bestClips[word.id] = top.pcm;
       return outcome;
+    };
+    current = {
+      flush: () => {
+        if (!finished && res.tries > 0) finish();
+      },
     };
     const pauseNow = async () => {
       if (res.tries > 0) finish();
@@ -450,6 +458,7 @@ export async function runSession({
 
     for (let i = 0; i < selected.length; i++) {
       const outcome = await practiseWord(selected[i], i);
+      current = null;
       if (outcome === 'paused') {
         out.status = 'paused';
         return out;
@@ -465,6 +474,8 @@ export async function runSession({
     return out;
   } catch (e) {
     if (e === ABORT) {
+      // Ended mid-word: keep that word if it has a scored try, so its attempts are not orphans.
+      current?.flush();
       out.status = 'ended_early';
       emit({ phase: 'done', listening: false });
       return out;
