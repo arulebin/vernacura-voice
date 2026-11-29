@@ -1,8 +1,10 @@
 // Builds the demo video from what e2e/demo-capture.mjs filmed.
 //
-//   npm run build && node e2e/demo-capture.mjs     (films the app, ~3.5 min)
-//   node scripts/compose-demo.mjs --draft           (fast review render, ~2 min)
-//   node scripts/compose-demo.mjs                   (final render)
+//   npm run build && node e2e/demo-capture.mjs     (films the app, ~7 min with the setup)
+//   node scripts/compose-demo.mjs --plan            (timings only: demo-out/compose/plan.json)
+//   node scripts/compose-demo.mjs --draft           (fast review render)
+//   node scripts/compose-demo.mjs                   (final render, plus the thumbnail)
+//   node scripts/compose-demo.mjs --thumb           (the thumbnail only)
 //
 // Needs: Chrome (CHROME_PATH), ffmpeg 7+ with libass (on PATH), python with edge-tts 7
 // (scripts/gen_tts.py, for the English voice-over), Windows fonts Segoe UI + Nirmala UI
@@ -10,18 +12,21 @@
 //
 // Reads demo-out/capture/ (screencast frames with timestamps, events.json, media/) and writes:
 //   demo-out/vernacura-demo.mp4 (or vernacura-demo-draft.mp4 with --draft): 1920x1080,
-//     H.264/AAC, 30 fps; title card, phone recording on the left, shot label + captions +
-//     narration text + notes on the right, end card
+//     H.264/AAC, 30 fps. Title card; the 1440x900 desktop recording 1:1 at the top left;
+//     captions for every spoken line in the band under it; shot label, narration text and
+//     notes in the column on the right; end card.
 //   demo-out/vernacura-demo.srt: the English voice-over and the meaning of every caption
 //   demo-out/chapters.txt: mm:ss chapter list for the YouTube description
+//   demo-out/thumbnail.jpg: 1280x720 (final render only)
 //   demo-out/compose/: work files (plan.json lists shot starts, VO times, holds, speed-ups)
 // It prints a warning when the total runs over 2:55 (MAX_TOTAL); shorten VO lines or waits.
 //
 // - Soundtrack: rebuilt from the log, not recorded: every <audio> playback (exact file, start,
 //   offset, rate, stop), every beep (880 Hz oscillator) and every clip fed to the scripted mic,
 //   each placed at its own timestamp. The screencast frames carry timestamps on the same clock.
-// - Edit: one mapping from capture time to output time. Silent waits may be sped up and a frame
-//   may be held so the English voice-over fits between Tamil lines; both are labelled on screen.
+// - Edit: one mapping from capture time to output time. Silent waits may be sped up or cut and
+//   a frame may be held so the English voice-over fits between Tamil lines; each is labelled on
+//   screen. Nothing with sound is ever sped up or cut.
 // - Captions (English, transliteration, Tamil) come from the logged sounds themselves.
 
 import { chromium } from 'playwright-core';
@@ -37,11 +42,13 @@ const CAP = path.join(OUT, 'capture');
 const WORK = path.join(OUT, 'compose');
 const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const FPS = 30;
-const TITLE = 4.5; // title card seconds
-const END = 5.5; // end card seconds
-const PHONE = { x: 150, y: 40, w: 478, h: 1000 }; // 430x900 CSS px scaled to 1000 px high
+const END = 6.2; // end card seconds
+const DESK = { x: 16, y: 16, w: 1440, h: 900 }; // the 1440x900 capture, 1:1
+const COL = { x: 1488, r: 24 }; // right column: left edge, right margin
+const BAND_Y = 930; // caption band under the recording
 const MAX_TOTAL = 175; // 2:55
 const DRAFT = process.argv.includes('--draft');
+let TITLE = 5; // title card seconds; grows to fit the first narration line
 
 const sh = (cmd, args, opts = {}) => execFileSync(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28, ...opts }).toString();
 const dur = (f) => Number(sh('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f]).trim());
@@ -71,6 +78,8 @@ const TRANSLIT = {
   done_session: 'innaikku payirchi mudinjadhu!',
   paused: 'konjam niruththiyirukken',
   new_reply: 'therapist badhil anuppiyirukkaanga',
+  ask_name: 'kuzhandhaiyoda per enna? sollunga.',
+  consent_thanks: 'nandri! ippo aarambikkalaam.',
 };
 const ENGLISH = {
   ask_ok: 'Does it sound right?',
@@ -80,6 +89,29 @@ const ENGLISH = {
   good: 'Well said! Say it once more',
   how_today: 'How was today? Tell me.',
   send_ask: 'Send it to the therapist?',
+};
+// Long first-run lines: only the part heard before the parent moved on, one caption per sentence.
+// [from s, to s (null = end), caption] in the phrase's own time.
+const PHRASE_PARTS = {
+  welcome: [
+    [0, null, {
+      en: 'Welcome! Practise words with your child at home, in your own voice.',
+      tr: 'vanakkam! veettulaye unga kuralla kuzhandhaiyoda vaarththaigala payirchi pannalaam.',
+      ta: 'வணக்கம்! வீட்டுலயே உங்க குரல்ல குழந்தையோட வார்த்தைகள பயிற்சி பண்ணலாம்.',
+    }],
+  ],
+  consent: [
+    [0, 5.0, {
+      en: 'The app records the words you and your child say.',
+      tr: 'neengalum kuzhandhaiyum solra vaarththaigala indha aap padhivu pannum.',
+      ta: 'நீங்களும் குழந்தையும் சொல்ற வார்த்தைகள இந்த ஆப் பதிவு பண்ணும்.',
+    }],
+    [5.0, null, {
+      en: 'It sends them to the therapist only when you say yes.',
+      tr: 'neenga sarinnu sonnaa mattum dhaan therapistukku anuppum.',
+      ta: 'நீங்க சரின்னு சொன்னா மட்டும் தான் தெரபிஸ்டுக்கு அனுப்பும்.',
+    }],
+  ],
 };
 const WORDS = {
   paal: { en: 'Milk', tr: 'paal', ta: 'பால்' },
@@ -93,6 +125,7 @@ const MIC_CAPTIONS = {
   parent_paal_1: { who: 'PARENT · take 1', en: 'Milk', tr: 'paal', ta: 'பால்' },
   parent_paal_2: { who: 'PARENT · take 2', en: 'Milk', tr: 'paal', ta: 'பால்' },
   child_paal: { who: 'CHILD', en: 'Milk', tr: 'paal', ta: 'பால்' },
+  child_pandhu: { who: 'CHILD', en: 'Ball', tr: 'pandhu', ta: 'பந்து' },
   child_oon: { who: 'CHILD · a wrong sound', en: '"oon" instead of "meen" (fish)', tr: 'oon', ta: 'ஊன்' },
   child_mee: { who: 'CHILD · a closer try', en: '"mee" for "meen" (fish)', tr: 'mee', ta: 'மீ' },
   tv_noise: { who: 'TV ON', en: '(loud TV noise near the phone)', tr: '', ta: '' },
@@ -100,11 +133,19 @@ const MIC_CAPTIONS = {
   therapist_reply: { who: 'THERAPIST', en: "You're doing well. Practise fish a bit more this week.", tr: 'nallaa panreenga. indha vaaram meen innum konjam payirchi pannunga.', ta: REPLY_TA },
 };
 const TAPS = {
+  'type-name': { who: 'PARENT TYPES', en: "The child's name: Kavin", tr: 'kavin', ta: 'கவின்', len: 2.2 },
+  'tap-consent': { who: 'PARENT TAPS ✓', en: 'I agree', tr: 'sari', ta: 'சரி' },
+  'tap-own': { who: 'PARENT TAPS', en: 'Record our own words', tr: 'enga vaarththaigala padhivu panrom', ta: 'எங்க வார்த்தைகள பதிவு பண்றோம்' },
+  'tab-sounds': { who: 'TAB', en: 'Sounds', tr: 'oligal', ta: 'ஒலிகள்', len: 1.6 },
+  'tab-sentences': { who: 'TAB', en: 'Little sentences', tr: 'chinna vaakkiyangal', ta: 'சின்ன வாக்கியங்கள்', len: 1.6 },
+  'tab-words': { who: 'TAB', en: 'Words', tr: 'vaarththaigal', ta: 'வார்த்தைகள்', len: 1.2 },
   'tap-yes': { who: 'PARENT TAPS', en: 'Yes', tr: 'sari', ta: 'சரி' },
   'tap-send': { who: 'PARENT TAPS', en: 'Yes, send', tr: 'sari', ta: 'சரி' },
   'tap-next': { who: 'PARENT TAPS A COMMAND', en: 'Next', tr: 'adutthathu', ta: 'அடுத்தது' },
   'tap-correct': { who: 'PARENT TAPS A COMMAND', en: 'Correct', tr: 'karekt', ta: 'கரெக்ட்' },
   'tap-start': { who: 'ONE TAP', en: 'Start practice', tr: 'payirchi aarambikkalaam', ta: 'பயிற்சி ஆரம்பிக்கலாம்' },
+  'pick-meen': { who: 'THERAPIST TICKS', en: 'Fish, then flower', tr: 'meen, poo', ta: 'மீன், பூ', len: 1.4 },
+  'list-saved': { who: 'THERAPIST SAVES', en: 'The suggested words for this family', tr: '', ta: '', len: 1.6 },
   'tap-banner': { who: 'PARENT TAPS', en: 'The reply banner', tr: '', ta: '' },
 };
 
@@ -113,60 +154,59 @@ const TAPS = {
 // shorter than the line, the frame is held ("paused for narration").
 
 const VO = [
-  { id: 'vo01', at: { title: 0.4 }, text: 'Therapists give families words to practise at home, but between visits nobody tells the parent if the child is getting closer.' },
-  { id: 'vo03', at: { mark: 'home', plus: 0.2 }, text: 'First, the parent records milk, twice.' },
-  { id: 'vo04', at: { after: 'ask_ok', n: 1 }, text: "The parent's own voice is the target, so their dialect is right." },
-  { id: 'vo05', at: { mark: 'home-ready', plus: 0.1 }, text: 'One tap, then hands-free.' },
-  { id: 'vo06', at: { after: 'great', n: 1 }, text: "Scored on the phone, against the parent's recording. The child only sees stars." },
-  { id: 'vo07', at: { after: 'listen', n: 1 }, text: 'A wrong sound. The app says "listen", and slows the word down.' },
-  { id: 'vo08', at: { after: 'good', n: 1 }, text: "Closer. The parent's Correct marks it right." },
-  { id: 'vo09', at: { after: 'noisy', n: 1 }, text: 'Now the TV is on. The app asks for it to be turned down, then checks the room again.' },
-  { id: 'vo10', at: { mark: 'ph:பந்து:listening', plus: 0.4 }, text: 'Then the child stays quiet. The word plays once more, and silence never counts as a failed try.' },
-  { id: 'vo11', at: { after: 'parent_note', n: 1 }, text: "At the end, the parent sees each word's score, and speaks a note." },
-  { id: 'vo12', at: { after: 'sent', n: 1 }, text: "The note, the scores and each word's best attempt go to the therapist." },
-  { id: 'vo13', at: { mark: 'therapist-list', plus: 0.2 }, text: 'The therapist sees which words moved, hears the best attempt, and replies by voice.' },
-  { id: 'vo14', at: { mark: 'reply-sent', plus: 0.3 }, text: 'At home, one tap plays the reply.' },
+  { id: 'vo01', at: { title: 0.5 }, text: 'Between therapy visits, nobody tells a parent if their child is getting closer.' },
+  { id: 'vo03', at: { mark: 'words-grid', plus: 0.3 }, text: 'Ninety two things to practise: sounds, words and little sentences.' },
+  { id: 'vo05', at: { after: 'ask_ok', n: 1 }, text: "Their own voice is the target, so the family's dialect is right." },
+  { id: 'vo07', at: { after: 'great', n: 1 }, text: 'Scored on the phone. The child only sees stars.' },
+  { id: 'vo08', at: { after: 'listen', n: 1 }, text: 'A wrong sound. The app says listen, and slows the word down.' },
+  { id: 'vo10', at: { after: 'noisy', n: 1 }, text: 'The TV is on. The app asks for quiet, then checks again.' },
+  { id: 'vo11', at: { after: 'parent_note', n: 1 }, text: "The parent sees each word's score, and speaks a note." },
+  { id: 'vo12', at: { mark: 'therapist-list', plus: 0.2 }, text: "The therapist sees the family's trend, sets the words to practise, and replies by voice." },
+  { id: 'vo14', at: { mark: 'progress', plus: 0.3 }, text: "Practice days and each word's trend, read from this phone." },
   { id: 'vo15', at: { end: 0.6 }, text: "A tap can't tell how a child said a word. Only voice can." },
 ];
 
 // ---------- shots ----------
 
 const SHOTS = [
-  { label: '1/10 Problem', from: { title: 0 } },
-  { label: '2/10 Add a word', from: { mark: 'words-grid', plus: -1.3 } },
-  { label: '3/10 Start', from: { mark: 'home-ready', plus: 0 } },
-  { label: '4/10 Scoring', from: { mark: 'ph:பால்:noise', plus: 0 } },
-  { label: '5/10 Cue', from: { mark: 'ph:மீன்:noise', plus: 0 } },
-  { label: '6/10 Commands', from: { mark: 'ph:மீன்:feedback', nth: 2, plus: -0.2 } },
-  { label: '7/10 Noise and silence', from: { mark: 'ph:பந்து:noise', plus: 0 } },
+  { label: '1/10 The problem', from: { title: 0 } },
+  { label: '2/10 First run', from: { mark: 'welcome', plus: -0.4 } },
+  { label: '3/10 What to practise', from: { mark: 'words-grid', plus: -0.3 } },
+  { label: '4/10 Add a word', from: { mark: 'recorder', plus: -0.4 } },
+  { label: '5/10 Practice', from: { mark: 'home-ready', plus: -0.2 } },
+  { label: '6/10 A wrong sound', from: { mark: 'ph:மீன்:noise', plus: 0 } },
+  { label: '7/10 Noise', from: { mark: 'ph:பந்து:noise', plus: 0 } },
   { label: '8/10 Note and send', from: { mark: 'summary', plus: 0 } },
-  { label: '9/10 Therapist', from: { mark: 'therapist-pin', plus: -1.0 } },
-  { label: '10/10 Reply', from: { mark: 'reply-sent', plus: 1.5 } },
+  { label: '9/10 Therapist', from: { mark: 'therapist-pin', plus: -0.6 } },
+  { label: '10/10 Back home', from: { mark: 'reply-sent', plus: 1.0 } },
+  { label: 'Run it yourself', from: { end: 0 }, chapterOnly: true },
 ];
 const NOTES = [
   // [from shot index, to shot index (exclusive)], text
-  [[0, 1], 'Filmed in Chrome on this laptop, with the app served by its own Node server (what docker compose up runs). No API keys, no accounts.'],
-  [[1, 2], "The parent's two takes go in through the microphone and become the reference for this word."],
-  [[3, 6], 'Settings at their defaults: the parent-voice (pitch) check is ON. The child is a pitch-raised voice, so it is scored as a child.'],
-  [[3, 4], 'Commands can be spoken (அடுத்தது, கரெக்ட்…) in Chrome; tapped here because this recording runs without the online speech service.'],
-  [[5, 6], 'Commands can be spoken (அடுத்தது, கரெக்ட்…) in Chrome; tapped here because this recording runs without the online speech service.'],
+  [[1, 2], "In Chrome the parent can say the name and answer சரி. This recording runs without Chrome's online speech service, so the name is typed and ✓ is tapped."],
+  [[2, 3], 'மீன் and பந்து were recorded the same way before filming, and two short sessions were run, so there is some history to show later.'],
+  [[3, 4], "The parent's two takes go in through the microphone and become the reference for this word."],
+  [[4, 7], 'Settings at their defaults: the parent voice (pitch) check is ON. The child is a pitch raised voice, so it is scored as a child.'],
+  [[4, 6], 'Commands can be spoken (அடுத்தது, கரெக்ட்…) in Chrome; tapped here.'],
   [[6, 7], 'The "TV" is synthetic pink noise played into the microphone.'],
-  [[7, 8], "No transcript here: dictation needs Chrome's online speech service, which this recording runs without. The audio note is attached and sent."],
-  [[8, 9], 'Therapist screen, opened with the demo PIN 1234.'],
+  [[7, 8], "No transcript here: dictation needs Chrome's online speech service. The audio note is attached and sent."],
+  [[8, 9], 'Therapist screen, opened with the demo PIN 1234. The trend includes the two sessions run before filming.'],
+  [[9, 10], 'The calendar and the trends are read from this phone.'],
 ];
-const DISCLAIMER = 'Voices in this demo are synthetic text-to-speech; a pitch-raised voice plays the child.';
+const DISCLAIMER = 'Voices in this demo are synthetic text to speech; a pitch raised voice plays the child.';
 
 // ---------- load the capture ----------
 
 const events = JSON.parse(fs.readFileSync(path.join(CAP, 'events.json'), 'utf8'));
 const frames = JSON.parse(fs.readFileSync(path.join(CAP, 'frames.json'), 'utf8'));
 const marks = events.filter((e) => e.type === 'mark');
+const hasMark = (name) => marks.some((x) => x.name === name);
 const markT = (name, nth = 1) => {
   const m = marks.filter((x) => x.name === name)[nth - 1];
   if (!m) throw new Error(`no mark ${name}`);
   return m.t;
 };
-const RAW0 = markT('sync-start-off') + 250; // film starts on the home screen, after the sync flash
+const RAW0 = markT('app-load') + 150; // film starts as the app loads, after the sync flash
 const RAW1 = markT('sync-end-on') - 120;
 
 function buildSounds() {
@@ -189,9 +229,8 @@ function buildSounds() {
     } else if (e.src.includes('/api/replies/')) {
       kind = 'reply';
     } else {
-      const m = lastMarkBefore(t0, /^(ph:|rec-start|saved|best-attempt|reply-say|tap-banner|summary)/);
+      const m = lastMarkBefore(t0, /^(ph:|rec-start|saved|reply-say|tap-banner|summary|therapist-session)/);
       if (m?.name === 'rec-start') kind = 'review';
-      else if (m?.name === 'best-attempt') kind = 'best';
       else if (m?.name?.startsWith('ph:')) {
         kind = m.phase === 'cue' ? 'cue' : 'model';
         key = wordId(m.word);
@@ -213,11 +252,11 @@ function buildSounds() {
 
 class Edit {
   constructor() {
-    this.speeds = []; // { a, b, speed } in raw ms, non-overlapping
+    this.speeds = []; // { a, b, speed } in raw ms, non-overlapping; speed Infinity = a cut
     this.holds = []; // { at (raw ms), dur (s) }
   }
   out(t) {
-    // Output seconds (after the title card) at raw ms t. A hold at `at` counts once t > at.
+    // Output seconds at raw ms t. A hold at `at` counts once t > at.
     let s = 0;
     let cur = RAW0;
     const segs = [...this.speeds].sort((x, y) => x.a - y.a);
@@ -246,13 +285,6 @@ class Edit {
   speedAt(t) {
     return this.speeds.find((g) => t >= g.a && t < g.b)?.speed || 1;
   }
-  holdAt(T) {
-    // a hold occupies [out(at), out(at)+dur)
-    return this.holds.find((h) => {
-      const s = this.out(h.at);
-      return T >= s && T < s + h.dur;
-    });
-  }
 }
 
 function resolve(at, sounds, edit, appEnd) {
@@ -260,9 +292,10 @@ function resolve(at, sounds, edit, appEnd) {
   if (at.end != null) return { T: appEnd + at.end };
   let t;
   if (at.mark) t = markT(at.mark, at.nth || 1);
-  else if (at.after) {
-    const s = sounds.filter((x) => (x.kind === 'phrase' || x.kind === 'mic') && x.key === at.after)[(at.n || 1) - 1];
-    if (!s) throw new Error(`no phrase ${at.after}`);
+  else if (at.after || at.afterAny) {
+    const keys = at.afterAny || [at.after];
+    const s = sounds.filter((x) => (x.kind === 'phrase' || x.kind === 'mic') && keys.includes(x.key))[(at.n || 1) - 1];
+    if (!s) throw new Error(`no phrase ${keys.join('/')}`);
     t = s.t1;
   }
   t += (at.plus || 0) * 1000;
@@ -270,6 +303,11 @@ function resolve(at, sounds, edit, appEnd) {
 }
 
 // ---------- assets ----------
+
+const CSS = `
+  *{margin:0;box-sizing:border-box} body{width:1920px;height:1080px;overflow:hidden;font-family:'Segoe UI',system-ui,sans-serif;color:#2a1c12;
+    background:radial-gradient(1200px 900px at 20% 30%,#fff6e6 0%,#ffeccd 60%,#fbdfb2 100%)}
+  .ta{font-family:'Nirmala UI','Latha',sans-serif}`;
 
 async function renderAssets() {
   fs.mkdirSync(path.join(WORK, 'fonts'), { recursive: true });
@@ -279,50 +317,49 @@ async function renderAssets() {
   }
   sh('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=frequency=880:duration=0.2:sample_rate=48000', '-af',
     'volume=0.3,afade=t=in:d=0.015,afade=t=out:st=0.15:d=0.05', '-ac', '1', path.join(WORK, 'beep.wav')]);
-  const css = `
-    *{margin:0;box-sizing:border-box} body{width:1920px;height:1080px;overflow:hidden;font-family:'Segoe UI',system-ui,sans-serif;color:#2a1c12;
-      background:radial-gradient(1200px 900px at 20% 30%,#fff6e6 0%,#ffeccd 60%,#fbdfb2 100%)}
-    .ta{font-family:'Nirmala UI','Latha',sans-serif}`;
   const pages = {
-    bg: `<style>${css}
-      .phone{position:absolute;left:${PHONE.x - 14}px;top:${PHONE.y - 14}px;width:${PHONE.w + 28}px;height:${PHONE.h + 28}px;border-radius:46px;
-        background:#2a1c12;box-shadow:0 30px 60px rgba(90,55,20,.28),0 6px 16px rgba(90,55,20,.25)}
-      .brand{position:absolute;left:770px;top:52px;font-size:30px;font-weight:600;letter-spacing:.3px;color:#a83a15}
-      .brand small{font-weight:400;color:#5c4636;font-size:24px;margin-left:14px}
-      .card{position:absolute;left:770px;top:262px;width:1080px;height:560px;border-radius:28px;background:#fffaf2;border:2px solid #e7cfa9;
-        box-shadow:0 2px 0 rgba(90,55,20,.12),0 10px 30px rgba(90,55,20,.08)}
-      .rule{position:absolute;left:770px;top:1000px;width:1080px;height:2px;background:#e7cfa9}
-      </style><div class="phone"></div><div class="brand">Vernacura voice<small>Tamil speech practice at home</small></div>
-      <div class="card"></div><div class="rule"></div>`,
-    mask: `<style>body{width:${PHONE.w}px;height:${PHONE.h}px;background:#000;margin:0}div{width:100%;height:100%;border-radius:34px;background:#fff}</style><div></div>`,
-    title: `<style>${css}
+    bg: `<style>${CSS}
+      .desk{position:absolute;left:${DESK.x - 2}px;top:${DESK.y - 2}px;width:${DESK.w + 4}px;height:${DESK.h + 4}px;border-radius:16px;
+        background:#e7cfa9;box-shadow:0 18px 40px rgba(90,55,20,.18),0 4px 12px rgba(90,55,20,.14)}
+      .brand{position:absolute;left:${COL.x}px;top:30px;font-size:24px;font-weight:600;color:#a83a15}
+      .brand small{display:block;font-weight:400;color:#5c4636;font-size:19px;margin-top:2px}
+      .vrule{position:absolute;left:${COL.x - 16}px;top:30px;width:2px;height:1020px;background:#ecd6b4}
+      .band{position:absolute;left:${DESK.x}px;top:${BAND_Y - 6}px;width:${DESK.w}px;height:2px;background:#ecd6b4}
+      </style><div class="desk"></div><div class="vrule"></div><div class="band"></div>
+      <div class="brand">Vernacura voice<small>Tamil speech practice at home</small></div>`,
+    mask: `<style>body{width:${DESK.w}px;height:${DESK.h}px;background:#000;margin:0}div{width:100%;height:100%;border-radius:14px;background:#fff}</style><div></div>`,
+    title: `<style>${CSS}
       .wrap{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:0 170px}
       .k{font-size:30px;letter-spacing:4px;text-transform:uppercase;color:#a83a15;font-weight:600}
       h1{font-size:132px;line-height:1.02;font-weight:700;margin:22px 0 26px;letter-spacing:-2px}
-      .sub{font-size:48px;line-height:1.25;color:#5c4636;max-width:1350px}
-      .sub .ta{font-size:44px;color:#2a1c12}
-      .team{margin-top:64px;font-size:34px;color:#2a1c12}.team b{font-weight:600}
-      .dis{position:absolute;left:170px;bottom:70px;font-size:26px;color:#5c4636}
+      .sub{font-size:48px;line-height:1.25;color:#5c4636;max-width:1400px}
+      .sub .ta{font-size:42px;color:#2a1c12}
+      .prob{margin-top:46px;font-size:38px;line-height:1.3;color:#2a1c12;max-width:1400px;padding-left:24px;border-left:6px solid #f2b51c}
+      .team{margin-top:46px;font-size:32px;color:#2a1c12}.team b{font-weight:600}
+      .dis{position:absolute;left:170px;bottom:60px;font-size:26px;color:#5c4636}
       .dot{display:inline-block;width:18px;height:18px;border-radius:50%;background:#f2b51c;margin-right:16px;vertical-align:middle}
       </style><div class="wrap"><div class="k"><span class="dot"></span>Scaler × Wispr hackathon · Round 2 · healthcare access</div>
-      <h1>Vernacura voice</h1><div class="sub">Tamil speech practice at home, run by the parent's voice<br><span class="ta">பேச்சுப் பயிற்சி, அம்மா அப்பா குரலில்</span></div>
+      <h1>Vernacura voice</h1><div class="sub">Tamil speech practice at home, in the parent's own voice<br><span class="ta">வீட்டிலேயே பேச்சுப் பயிற்சி, பெற்றோரின் சொந்தக் குரலில்</span></div>
+      <div class="prob">Therapists give families words to practise at home. Between visits, nobody tells the parent if the child is getting closer.</div>
       <div class="team"><b>Team:</b> Ebin A, Akash Roshan S, Jeswin A H</div></div><div class="dis">${DISCLAIMER}</div>`,
-    end: `<style>${css}
+    end: `<style>${CSS}
       .wrap{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:0 170px}
       h1{font-size:110px;font-weight:700;letter-spacing:-1.5px;margin-bottom:40px}
       .row{display:flex;gap:22px;flex-wrap:wrap;margin-bottom:46px}
       .pill{font-size:40px;padding:14px 30px;border-radius:999px;background:#fffaf2;border:2px solid #e7cfa9}
       .pill code{font-family:Consolas,monospace;font-size:38px;color:#a83a15}
-      .url{font-size:58px;font-weight:600;color:#23764a}
+      .url{font-size:56px;font-weight:600;color:#23764a}
+      .live{margin-top:18px;font-size:40px;color:#2a1c12}.live b{font-weight:600}
       .team{margin-top:46px;font-size:32px;color:#5c4636}
-      .dis{position:absolute;left:170px;bottom:70px;font-size:26px;color:#5c4636}
+      .dis{position:absolute;left:170px;bottom:60px;font-size:26px;color:#5c4636}
       </style><div class="wrap"><h1>Vernacura voice</h1><div class="row"><span class="pill">Open source</span><span class="pill"><code>docker compose up</code></span>
       <span class="pill">No API keys</span></div><div class="url">github.com/arulebin/vernacura-voice</div>
+      <div class="live"><b>Live:</b> vernacura-voice.onrender.com</div>
       <div class="team">Team: Ebin A, Akash Roshan S, Jeswin A H</div></div><div class="dis">${DISCLAIMER}</div>`,
   };
   const browser = await chromium.launch({ executablePath: CHROME, headless: true });
   for (const [name, html] of Object.entries(pages)) {
-    const size = name === 'mask' ? { width: PHONE.w, height: PHONE.h } : { width: 1920, height: 1080 };
+    const size = name === 'mask' ? { width: DESK.w, height: DESK.h } : { width: 1920, height: 1080 };
     const page = await browser.newPage({ viewport: size, deviceScaleFactor: 1 });
     await page.setContent(`<!doctype html><meta charset="utf-8">${html}`);
     await page.evaluate(() => document.fonts.ready);
@@ -340,27 +377,29 @@ function makeVoiceOver() {
     const meta = path.join(dir, `${v.id}.txt`);
     const mp3 = path.join(dir, `${v.id}.mp3`);
     // Regenerate when the line's text changed.
-    const key = `${v.text}|+12%`;
+    const key = `${v.text}|+18%`;
     if (fs.existsSync(meta) && fs.readFileSync(meta, 'utf8') !== key) fs.rmSync(mp3, { force: true });
     fs.writeFileSync(meta, key);
-    jobs.push({ text: v.text, voice: 'en-IN-NeerjaNeural', rate: '+12%', out: mp3 });
+    if (!fs.existsSync(mp3)) jobs.push({ text: v.text, voice: 'en-IN-NeerjaNeural', rate: '+18%', out: mp3 });
   }
-  const jf = path.join(dir, 'jobs.json');
-  fs.writeFileSync(jf, JSON.stringify(jobs));
-  execFileSync('python', [path.join(root, 'scripts', 'gen_tts.py'), jf], { stdio: 'inherit' });
+  if (jobs.length) {
+    const jf = path.join(dir, 'jobs.json');
+    fs.writeFileSync(jf, JSON.stringify(jobs));
+    execFileSync('python', [path.join(root, 'scripts', 'gen_tts.py'), jf], { stdio: 'inherit' });
+  }
   for (const v of VO) {
     v.file = path.join(dir, `${v.id}.mp3`);
     v.dur = dur(v.file) - 0.1; // edge-tts adds a little trailing silence
   }
 }
 
-// ---------- plan: speed-ups and holds ----------
+// ---------- plan: speed-ups, cuts and holds ----------
 
 function plan(sounds) {
   const edit = new Edit();
-  // Dead time sped up (silent stretches only; checked below).
+  // Dead time sped up or cut (silent stretches only; checked below).
   const silentStretch = (a, b, speed, margin = 400) => {
-    // largest sound-free run inside [a, b]
+    if (!(b > a)) return;
     let start = a;
     const runs = [];
     for (const s of sounds.filter((x) => x.t1 > a && x.t0 < b).sort((x, y) => x.t0 - y.t0)) {
@@ -370,36 +409,57 @@ function plan(sounds) {
     if (b > start) runs.push([start, b]);
     for (const [x, y] of runs) if (y - x > 2 * margin + 1200) edit.speeds.push({ a: x + margin, b: y - margin, speed });
   };
-  // The second silent wait on the ball (the first one carries narration).
-  silentStretch(markT('ph:பந்து:noise', 2), markT('ph:பந்து:feedback'), 3);
+  const M = (name, plus = 0, nth = 1) => (marks.filter((x) => x.name === name)[nth - 1]?.t ?? NaN) + plus * 1000;
+  const CUT = Infinity;
+  // A labelled cut may remove whole sounds (and trim one that runs into it); see keepSounds.
+  const cutWith = (a, b, label) => {
+    if (b > a) edit.speeds.push({ a, b, speed: CUT, label, sounds: true });
+  };
+  const ph = (key, n = 1) => sounds.filter((x) => x.kind === 'phrase' && x.key === key)[n - 1];
+  const ruled = ph('rules');
+  const started = ph('start');
+  if (ruled && started) cutWith(ruled.t0 - 250, started.t1 + 200, 'cut: the spoken intro');
+  const thanks = ph('consent_thanks');
+  if (thanks) cutWith(thanks.t0 - 100, thanks.t1 + 100, 'cut: a thank-you line');
+  const reply = sounds.find((x) => x.kind === 'reply');
+  if (reply) cutWith(reply.t0 + 2300, M('reply-heard') + 200, 'cut: the rest of the reply');
+  // The TV wait: after the narration, the rest of the 5 s recheck is sped up.
+  const noisy = ph('noisy');
+  if (noisy) silentStretch(noisy.t1 + 4000, M('ph:பந்து:model'), 3, 300);
   // Waiting between screens.
-  silentStretch(markT('tap-send'), markT('therapist-pin') - 900, 2);
-  silentStretch(markT('best-attempt') + 2600, markT('reply-say'), 2);
-  silentStretch(markT('reply-say') + 5200, markT('reply-sent'), 2);
+  silentStretch(M('tap-send'), M('therapist-pin') - 700, CUT);
+  silentStretch(M('reply-say') + 5200, M('reply-sent'), 2);
+  silentStretch(M('list-saved') + 700, M('reply-say'), 2, 300); // back, open the session, scroll to the reply
+  silentStretch(M('pick-poo') - 200, M('list-saved') + 600, 2, 200);
+  silentStretch(M('summary'), M('note-say'), 2, 300);
   edit.speeds.sort((x, y) => x.a - y.a);
+  // Sounds inside a labelled cut go; one running into it is trimmed (and faded) at the cut.
+  for (const g of edit.speeds.filter((x) => x.sounds)) {
+    for (let i = sounds.length - 1; i >= 0; i--) {
+      const s = sounds[i];
+      if (s.t1 <= g.a || s.t0 >= g.b) continue;
+      if (s.t0 >= g.a && s.t1 <= g.b) sounds.splice(i, 1);
+      else if (s.t0 < g.a) Object.assign(s, { t1: g.a, fade: true });
+      else throw new Error(`a sound runs out of a cut: ${s.file}`);
+    }
+  }
   for (const g of edit.speeds) {
     const hit = sounds.find((s) => s.t1 > g.a && s.t0 < g.b);
     if (hit) throw new Error(`speed-up over a sound: ${hit.file}`);
   }
   // Voice-over: start each line in a silence; hold the frame when the silence is too short.
   const appEnd = () => edit.out(RAW1);
-  const placed = [];
   let prevEnd = 0;
   for (const v of VO) {
-    const r = resolve(v.at, sounds, edit, appEnd());
-    if (v.at.end != null) {
-      placed.push(v);
-      continue;
-    }
+    if (v.at.end != null) continue;
     if (v.at.title != null) {
-      // spills from the title card into the first app frames: hold the first frame
-      v.T = r.T;
-      const room = edit.out(sounds[0].t0) - v.T - 0.35;
-      if (v.dur > room) edit.holds.push({ at: RAW0 + 1, dur: +(v.dur - room).toFixed(2), why: v.id, label: false });
+      // the title card is made long enough for its line
+      v.T = v.at.title;
+      TITLE = Math.max(TITLE, v.T + v.dur + 0.7);
       prevEnd = v.T + v.dur;
-      placed.push(v);
       continue;
     }
+    const r = resolve(v.at, sounds, edit, appEnd());
     let t = r.t;
     // never start under a sound that is still playing
     for (const s of sounds) if (s.t0 <= t && s.t1 > t) t = s.t1 + 150;
@@ -409,7 +469,6 @@ function plan(sounds) {
     const gapEnd = (next ? edit.out(next.t0) : appEnd()) - 0.35;
     if (v.T + v.dur > gapEnd) edit.holds.push({ at: t + 1, dur: +(v.T + v.dur - gapEnd).toFixed(2), why: v.id, label: true });
     prevEnd = v.T + v.dur;
-    placed.push(v);
   }
   return { edit, appEnd: appEnd() };
 }
@@ -431,83 +490,90 @@ const srtTime = (s) => {
 const esc = (s) => s.replace(/\{/g, '(').replace(/\}/g, ')');
 const C = { ink: '&H121C2A&', ink2: '&H36465C&', terra: '&H153AA8&', leaf: '&H4A7623&' };
 
-function captionFor(s) {
+/** Caption items for one sound: [{ t0, t1 (raw ms), c }] */
+function captionsFor(s) {
+  const one = (c) => (c ? [{ t0: s.t0, t1: s.t1, c }] : []);
   if (s.kind === 'phrase') {
+    const parts = PHRASE_PARTS[s.key];
+    if (parts) {
+      return parts
+        .map(([a, b, c]) => ({ t0: s.t0 + a * 1000, t1: b == null ? s.t1 : Math.min(s.t1, s.t0 + b * 1000), c: { who: 'APP SAYS', ...c } }))
+        .filter((x) => x.t1 > x.t0 + 200);
+    }
     const p = PHRASES[s.key];
-    if (!p) return null;
-    return { who: 'APP SAYS', en: ENGLISH[s.key] || p.en, tr: TRANSLIT[s.key] || '', ta: p.ta };
+    if (!p) return [];
+    return one({ who: 'APP SAYS', en: ENGLISH[s.key] || p.en, tr: TRANSLIT[s.key] || '', ta: p.ta });
   }
-  if (s.kind === 'mic') return MIC_CAPTIONS[s.key] || null;
-  if (s.kind === 'model' && WORDS[s.key]) return { who: "APP PLAYS THE PARENT'S RECORDING", ...WORDS[s.key] };
-  if (s.kind === 'cue' && WORDS[s.key])
-    return { who: s.rate < 1 ? 'APP PLAYS THE WORD SLOWER (0.8×)' : 'APP PLAYS A CUE', ...WORDS[s.key] };
-  if (s.kind === 'review') return { who: 'APP PLAYS TAKE 1 BACK', ...WORDS.paal };
-  if (s.kind === 'best') return { who: "CHILD'S BEST ATTEMPT (therapist screen)", ...WORDS.paal };
-  if (s.kind === 'reply') return { ...MIC_CAPTIONS.therapist_reply, who: "THERAPIST'S REPLY PLAYS AT HOME" };
-  return null;
+  if (s.kind === 'mic') return one(MIC_CAPTIONS[s.key] || null);
+  if (s.kind === 'model' && WORDS[s.key]) return one({ who: "APP PLAYS THE PARENT'S RECORDING", ...WORDS[s.key] });
+  if (s.kind === 'cue' && WORDS[s.key]) return one({ who: s.rate < 1 ? 'APP PLAYS THE WORD SLOWER (0.8×)' : 'APP PLAYS A CUE', ...WORDS[s.key] });
+  if (s.kind === 'review') return one({ who: 'APP PLAYS TAKE 1 BACK', ...WORDS.paal });
+  if (s.kind === 'reply') return one({ ...MIC_CAPTIONS.therapist_reply, who: "THERAPIST'S REPLY PLAYS AT HOME" });
+  return [];
 }
 
 function buildCaptions(sounds, edit, appEnd, total) {
   const items = [];
-  for (const s of sounds) {
-    const c = captionFor(s);
-    if (c) items.push({ T0: edit.out(s.t0), T1: edit.out(s.t1), c });
-  }
+  for (const s of sounds) for (const x of captionsFor(s)) items.push({ T0: edit.out(x.t0), T1: edit.out(x.t1), c: x.c });
   for (const [name, c] of Object.entries(TAPS)) {
-    if (marks.some((m) => m.name === name)) {
+    if (hasMark(name)) {
       const T = edit.out(markT(name));
-      items.push({ T0: T, T1: T + 1.6, c });
+      items.push({ T0: T, T1: T + (c.len || 1.6), c });
     }
   }
   items.sort((a, b) => a.T0 - b.T0);
   for (let i = 0; i < items.length; i++) {
     const nxt = items[i + 1];
-    let end = Math.max(items[i].T1 + 3, items[i].T0 + 3.5);
+    let end = Math.max(items[i].T1 + 2.5, items[i].T0 + 3);
     if (nxt) end = Math.min(end, nxt.T0 - 0.02);
     items[i].T1 = Math.min(end, appEnd);
   }
 
   const shotStarts = SHOTS.map((sh) => resolve(sh.from, sounds, edit, appEnd).T);
   const lines = [];
-  const ev = (layer, a, b, text, style = 'Base') => lines.push(`Dialogue: ${layer},${assTime(a)},${assTime(b)},${style},,0,0,0,,${text}`);
-  // shot labels
-  SHOTS.forEach((s, i) => {
-    if (s.chapterOnly) return;
+  // libass misdraws the next event on a layer after a zero-length one: skip those.
+  const ev = (layer, a, b, text, style = 'Base') => b - a >= 0.04 && lines.push(`Dialogue: ${layer},${assTime(a)},${assTime(b)},${style},,0,0,0,,${text}`);
+  const labelled = SHOTS.filter((s) => !s.chapterOnly);
+  // shot labels (right column, top)
+  labelled.forEach((s, i) => {
     const a = Math.max(i === 0 ? TITLE : shotStarts[i], TITLE);
-    const b = i + 1 < shotStarts.length ? shotStarts[i + 1] : appEnd;
+    const b = i + 1 < labelled.length ? shotStarts[i + 1] : appEnd;
     const [num, ...rest] = s.label.split(' ');
-    ev(2, a, b, `{\\an7\\pos(776,120)\\fs34\\b1\\c${C.terra}\\bord0\\shad0}${num}  {\\fs62\\c${C.ink}}${esc(rest.join(' '))}`);
+    ev(2, a, b, `{\\fs26\\b1\\c${C.terra}\\fsp1}${num}\\N{\\fs8} \\N{\\fs50\\fsp0\\c${C.ink}}${esc(rest.join(' '))}`, 'Label');
   });
-  // captions: speaker tag, English, transliteration, Tamil (top of the card)
+  // captions: speaker tag + English, transliteration, Tamil (the band under the recording)
   for (const it of items) {
     const { who, en, tr, ta } = it.c;
-    let t = `{\\fs27\\b1\\c${C.terra}\\fsp2}${esc(who)}\\N{\\fs16} \\N{\\fsp0\\fs54\\b1\\c${C.ink}}${esc(en)}`;
-    if (tr) t += `\\N{\\fs14} \\N{\\fs38\\b0\\i1\\c${C.ink2}}${esc(tr)}`;
-    if (ta) t += `\\N{\\fs14} \\N{\\fnNirmala UI\\fs46\\i0\\b0\\c${C.ink}}${esc(ta)}`;
+    let t = `{\\fs23\\b1\\c${C.terra}\\fsp2}${esc(who)}   {\\fsp0\\fs37\\b1\\c${C.ink}}${esc(en)}`;
+    if (tr) t += `\\N{\\fs27\\b0\\i1\\c${C.ink2}}${esc(tr)}`;
+    if (ta) t += `\\N{\\fnNirmala UI\\fs34\\i0\\b0\\c${C.ink}}${esc(ta)}`;
     ev(3, it.T0, it.T1, t, 'Cap');
   }
-  // narration text at the bottom of the card, for viewers watching without sound
+  // narration text in the right column, for viewers watching without sound
   for (const v of VO) {
     if (v.T < TITLE || v.T > appEnd) continue;
-    ev(1, v.T, Math.min(v.T + v.dur + 0.6, appEnd), `{\\fs21\\b1\\c${C.leaf}\\fsp2}NARRATION\\N{\\fs8} \\N{\\fsp0\\fs31\\b0\\i1\\c${C.ink2}}${esc(v.text)}`, 'Narr');
+    ev(1, v.T, Math.min(v.T + v.dur + 0.8, appEnd), `{\\fs20\\b1\\c${C.leaf}\\fsp2}NARRATION\\N{\\fs8} \\N{\\fsp0\\fs31\\b0\\i1\\c${C.ink2}}${esc(v.text)}`, 'Narr');
   }
-  // notes: every note of a shot, stacked, bottom-aligned above the rule
+  // notes: every note of a shot, stacked, bottom-aligned above the disclaimer
   const fnTa = (x) => x.replace(/([஀-௿…]+)/g, '{\\fnNirmala UI}$1{\\fnSegoe UI}');
-  for (let i = 0; i < SHOTS.length; i++) {
+  for (let i = 0; i < labelled.length; i++) {
     const texts = NOTES.filter(([[x, y]]) => i >= x && i < y).map(([, x]) => fnTa(x));
     if (!texts.length) continue;
     const A = Math.max(shotStarts[i], TITLE);
-    const B = i + 1 < shotStarts.length ? shotStarts[i + 1] : appEnd;
-    ev(1, A, B, texts.join('\\N{\\fs12} \\N{\\fs29}'), 'Note');
+    const B = i + 1 < labelled.length ? shotStarts[i + 1] : appEnd;
+    ev(1, A, B, `{\\fs19\\b1\\c${C.terra}\\fsp2}NOTE\\N{\\fs6} \\N{\\fsp0\\fs25\\b0\\c${C.ink2}}` + texts.join('\\N{\\fs10} \\N{\\fs25}'), 'Note');
   }
-  ev(1, TITLE, appEnd, `{\\an7\\pos(776,1020)\\fs26\\c${C.ink2}\\bord0\\shad0}${DISCLAIMER}`);
-  // edit labels: holds and speed-ups, on the phone
+  ev(1, TITLE, appEnd, `{\\fs20\\c${C.ink2}}${DISCLAIMER}`, 'Disc');
+  // edit labels: holds, speed-ups and cuts, over the top of the recording
+  const tag = (txt) => `{\\an8\\pos(${DESK.x + 736},${DESK.y + 10})\\fs25\\b1\\bord9\\3c&H121C2A&\\c&HFFFFFF&\\shad0\\3a&H30&}  ${txt}  `;
   for (const h of edit.holds.filter((x) => x.label)) {
     const a = edit.out(h.at - 1);
-    ev(4, a, a + h.dur, `{\\an8\\pos(${PHONE.x + PHONE.w / 2},${PHONE.y + 14})\\fs26\\b1\\bord9\\3c&H121C2A&\\c&HFFFFFF&\\shad0\\3a&H30&}  paused for narration  `);
+    ev(4, a, a + h.dur, tag('paused for narration'));
   }
   for (const g of edit.speeds) {
-    ev(4, edit.out(g.a), edit.out(g.b), `{\\an8\\pos(${PHONE.x + PHONE.w / 2},${PHONE.y + 14})\\fs26\\b1\\bord9\\3c&H121C2A&\\c&HFFFFFF&\\shad0\\3a&H30&}  sped up ${g.speed}×  `);
+    const a = edit.out(g.a);
+    if (g.speed === Infinity) ev(4, a, a + 1.8, tag(`${g.label || 'cut: waiting'} (${Math.round((g.b - g.a) / 1000)} s)`));
+    else ev(4, a, edit.out(g.b), tag(`sped up ${g.speed}×`));
   }
   const ass = `[Script Info]
 ScriptType: v4.00+
@@ -518,10 +584,12 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Base,Segoe UI,40,&H00121C2A,&H00121C2A,&H00121C2A,&H00000000,0,0,0,0,100,100,0,0,3,0,0,7,776,90,40,1
-Style: Cap,Segoe UI,40,&H00121C2A,&H00121C2A,&H00121C2A,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,830,110,300,1
-Style: Narr,Segoe UI,31,&H0036465C,&H0036465C,&H0036465C,&H00000000,0,0,0,0,100,100,0,0,1,0,0,1,830,110,290,1
-Style: Note,Segoe UI,29,&H0036465C,&H0036465C,&H0036465C,&H00000000,0,0,0,0,100,100,0,0,1,0,0,1,776,90,98,1
+Style: Base,Segoe UI,40,&H00121C2A,&H00121C2A,&H00121C2A,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,${COL.x},${COL.r},40,1
+Style: Label,Segoe UI,40,&H00121C2A,&H00121C2A,&H00121C2A,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,${COL.x},${COL.r},112,1
+Style: Narr,Segoe UI,31,&H0036465C,&H0036465C,&H0036465C,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,${COL.x},${COL.r},268,1
+Style: Note,Segoe UI,25,&H0036465C,&H0036465C,&H0036465C,&H00000000,0,0,0,0,100,100,0,0,1,0,0,1,${COL.x},${COL.r},96,1
+Style: Disc,Segoe UI,20,&H0036465C,&H0036465C,&H0036465C,&H00000000,0,0,0,0,100,100,0,0,1,0,0,1,${COL.x},${COL.r},30,1
+Style: Cap,Segoe UI,37,&H00121C2A,&H00121C2A,&H00121C2A,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,${DESK.x + 22},${1920 - DESK.x - DESK.w},${BAND_Y},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -534,12 +602,12 @@ ${lines.join('\n')}
   for (const v of VO) srt.push({ a: v.T, b: v.T + v.dur, text: v.text });
   for (const it of items) {
     const { who, en, ta } = it.c;
-    const tag = who.charAt(0) + who.slice(1).toLowerCase();
-    srt.push({ a: it.T0, b: it.T1, text: `[${tag}] ${en}${ta ? ` (${ta})` : ''}` });
+    const tagTxt = who.charAt(0) + who.slice(1).toLowerCase();
+    srt.push({ a: it.T0, b: it.T1, text: `[${tagTxt}] ${en}${ta ? ` (${ta})` : ''}` });
   }
-  srt.push({ a: 0, b: TITLE, text: 'Vernacura voice: Tamil speech practice at home, run by the parent\'s voice. Team: Ebin A, Akash Roshan S, Jeswin A H.' });
-  srt.push({ a: TITLE, b: TITLE + 6, text: `[Note] ${DISCLAIMER}` });
-  srt.push({ a: total - END, b: total, text: 'Open source · docker compose up · no API keys · github.com/arulebin/vernacura-voice' });
+  srt.push({ a: 0, b: Math.min(4, TITLE), text: "Vernacura voice: Tamil speech practice at home, in the parent's own voice. Team: Ebin A, Akash Roshan S, Jeswin A H." });
+  srt.push({ a: TITLE, b: TITLE + 5, text: `[Note] ${DISCLAIMER}` });
+  srt.push({ a: total - END, b: total - END + 3, text: 'Open source · docker compose up · no API keys · github.com/arulebin/vernacura-voice · live: vernacura-voice.onrender.com' });
   srt.sort((x, y) => x.a - y.a);
   fs.writeFileSync(
     path.join(OUT, 'vernacura-demo.srt'),
@@ -585,12 +653,13 @@ function buildPhoneList(edit, appEnd) {
 function buildAudio(sounds, edit, total) {
   const inputs = [];
   const parts = [];
-  const gain = { phrase: 1.0, model: 1.0, cue: 1.0, review: 1.0, best: 1.3, reply: 1.0, beep: 0.5, mic: 1.0, vo: 1.05 };
-  const add = (file, startT, { offset = 0, len, rate = 1, g = 1 }) => {
+  const gain = { phrase: 1.0, model: 1.0, cue: 1.0, review: 1.0, reply: 1.0, beep: 0.5, mic: 1.0, vo: 1.05 };
+  const add = (file, startT, { offset = 0, len, rate = 1, g = 1, fade = false }) => {
     const i = inputs.length / 2;
     inputs.push('-i', file);
     let f = `[${i}:a]aformat=sample_rates=48000:channel_layouts=mono,atrim=start=${offset.toFixed(3)}${len ? `:duration=${len.toFixed(3)}` : ''},asetpts=PTS-STARTPTS`;
     if (Math.abs(rate - 1) > 0.001) f += `,atempo=${rate.toFixed(4)}`;
+    if (fade && len) f += `,afade=t=out:st=${Math.max(0, len / rate - 0.15).toFixed(3)}:d=0.15`;
     f += `,volume=${g},adelay=${Math.round(startT * 1000)}:all=1[s${i}]`;
     parts.push(f);
   };
@@ -600,7 +669,7 @@ function buildAudio(sounds, edit, total) {
     if (edit.speedAt(s.t0) !== 1) throw new Error('sound inside a speed-up');
     if (Math.abs(T1 - T0 - (s.t1 - s.t0) / 1000) > 0.05) console.warn(`sound spans a hold: ${path.basename(s.file)} at ${T0.toFixed(1)}s`);
     const len = ((s.t1 - s.t0) / 1000) * s.rate;
-    add(s.file, T0, { offset: s.offset, len: s.src === 'mic' ? undefined : len, rate: s.rate, g: gain[s.kind] ?? 1 });
+    add(s.file, T0, { offset: s.offset, len: s.src === 'mic' && !s.fade ? undefined : len, rate: s.rate, g: gain[s.kind] ?? 1, fade: s.fade });
   }
   for (const v of VO) add(v.file, v.T, { g: gain.vo });
   const n = inputs.length / 2;
@@ -622,33 +691,65 @@ function execFileSyncStderr(args) {
   return spawnSync('ffmpeg', args, { encoding: 'utf8', maxBuffer: 1 << 26 }).stderr || '';
 }
 
+// ---------- thumbnail ----------
+
+async function makeThumbnail() {
+  // The milk word with its 3 stars: a settled frame just before the parent's Next.
+  const t = hasMark('tap-next') ? markT('tap-next') - 300 : markT('home-ready');
+  const f = [...frames].reverse().find((x) => x.t <= t) || frames[0];
+  const img = fs.readFileSync(path.join(CAP, 'frames', f.f)).toString('base64');
+  const s = 0.835; // the phone frame (x 812..1278 of the capture) fills the right half
+  const html = `<!doctype html><meta charset="utf-8"><style>${CSS}
+    body{width:1280px;height:720px}
+    .shot{position:absolute;left:660px;top:0;width:${Math.round(470 * s) + 60}px;height:720px;overflow:hidden;
+      -webkit-mask-image:linear-gradient(90deg,transparent,#000 36px,#000 calc(100% - 36px),transparent)}
+    .shot img{position:absolute;left:-${Math.round(790 * s)}px;top:-${Math.round(14 * s)}px;width:${Math.round(1440 * s)}px;height:${Math.round(900 * s)}px}
+    .t{position:absolute;left:64px;top:120px;width:580px}
+    .k{font-size:24px;letter-spacing:3px;text-transform:uppercase;color:#a83a15;font-weight:600}
+    h1{font-size:84px;line-height:1;font-weight:700;letter-spacing:-1.5px;margin:18px 0 24px}
+    p{font-size:40px;line-height:1.18;font-weight:600;color:#2a1c12}
+    .ta{display:block;margin-top:18px;font-size:30px;font-weight:600;color:#5c4636}
+    </style><div class="shot"><img src="data:image/jpeg;base64,${img}"></div>
+    <div class="t"><div class="k">Tamil speech practice</div><h1>Vernacura voice</h1>
+    <p>Practice at home, scored against the parent's own voice<span class="ta">பெற்றோரின் சொந்தக் குரலில்</span></p></div>`;
+  const browser = await chromium.launch({ executablePath: CHROME, headless: true });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+  await page.setContent(html);
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: path.join(OUT, 'thumbnail.jpg'), type: 'jpeg', quality: 92 });
+  await browser.close();
+  console.log(`thumbnail from frame ${f.f}`);
+}
+
 // ---------- main ----------
 
 async function main() {
   fs.mkdirSync(WORK, { recursive: true });
-  await renderAssets();
+  if (process.argv.includes('--thumb')) return makeThumbnail(); // the thumbnail only
   makeVoiceOver();
   const sounds = buildSounds();
   const { edit, appEnd } = plan(sounds);
   const total = appEnd + END;
-  console.log(`app footage ${(appEnd - TITLE).toFixed(1)} s, total ${total.toFixed(1)} s, holds ${edit.holds.map((h) => `${h.why}:${h.dur.toFixed(1)}`).join(' ')}`);
+  console.log(`title ${TITLE.toFixed(1)} s, app footage ${(appEnd - TITLE).toFixed(1)} s, total ${total.toFixed(1)} s, holds ${edit.holds.map((h) => `${h.why}:${h.dur.toFixed(1)}`).join(' ')}`);
   console.log(`speed-ups ${edit.speeds.map((g) => `${((g.b - g.a) / 1000).toFixed(1)}s@${g.speed}x`).join(' ')}`);
   if (total > MAX_TOTAL) console.warn(`TOO LONG: ${total.toFixed(1)} s > ${MAX_TOTAL} s`);
-  for (const v of VO) v.T = v.at.end != null ? appEnd + v.at.end : v.T;
+  for (const v of VO) if (v.at.end != null) v.T = appEnd + v.at.end;
   const { shotStarts } = buildCaptions(sounds, edit, appEnd, total);
   fs.writeFileSync(
     path.join(WORK, 'plan.json'),
-    JSON.stringify({ total, appEnd, shots: SHOTS.map((s, i) => [s.label, shotStarts[i]]), vo: VO.map((v) => [v.id, v.T, v.dur]), holds: edit.holds, speeds: edit.speeds }, null, 1),
+    JSON.stringify({ title: TITLE, total, appEnd, shots: SHOTS.map((s, i) => [s.label, shotStarts[i]]), vo: VO.map((v) => [v.id, v.T, v.dur]), holds: edit.holds, speeds: edit.speeds.map((g) => ({ ...g, speed: g.speed === Infinity ? 'cut' : g.speed })) }, null, 1),
   );
+  if (process.argv.includes('--plan')) return;
+  await renderAssets();
   buildPhoneList(edit, appEnd);
   const mix = buildAudio(sounds, edit, total);
 
   const outFile = path.join(OUT, DRAFT ? 'vernacura-demo-draft.mp4' : 'vernacura-demo.mp4');
   const fc = [
-    `[1:v]settb=AVTB,setpts=PTS-STARTPTS+${TITLE}/TB,scale=${PHONE.w}:${PHONE.h}:flags=lanczos,format=rgba[ph]`,
+    `[1:v]settb=AVTB,setpts=PTS-STARTPTS+${TITLE}/TB,scale=${DESK.w}:${DESK.h}:flags=lanczos,format=rgba[ph]`,
     `[2:v]format=gray,setpts=PTS-STARTPTS+${TITLE}/TB[mk]`,
     `[ph][mk]alphamerge[phm]`,
-    `[0:v][phm]overlay=${PHONE.x}:${PHONE.y}:eof_action=pass:shortest=0[v1]`,
+    `[0:v][phm]overlay=${DESK.x}:${DESK.y}:eof_action=pass:shortest=0[v1]`,
     `[3:v]format=rgba,fade=t=out:st=${TITLE - 0.5}:d=0.5:alpha=1[ti]`,
     `[v1][ti]overlay=0:0:eof_action=pass[v2]`,
     `[4:v]format=rgba,fade=t=in:st=0:d=0.6:alpha=1,setpts=PTS-STARTPTS+${(total - END).toFixed(3)}/TB[en]`,
@@ -663,7 +764,7 @@ async function main() {
       '-loop', '1', '-framerate', String(FPS), '-t', total.toFixed(3), '-i', 'bg.png',
       '-f', 'concat', '-safe', '0', '-i', 'phone.txt',
       '-loop', '1', '-framerate', String(FPS), '-t', appLen.toFixed(3), '-i', 'mask.png',
-      '-loop', '1', '-framerate', String(FPS), '-t', String(TITLE), '-i', 'title.png',
+      '-loop', '1', '-framerate', String(FPS), '-t', TITLE.toFixed(3), '-i', 'title.png',
       '-loop', '1', '-framerate', String(FPS), '-t', String(END), '-i', 'end.png',
       '-i', mix,
       '-filter_complex', fc,
@@ -676,6 +777,7 @@ async function main() {
     { cwd: WORK },
   );
   console.log(`wrote ${outFile} (${total.toFixed(1)} s)`);
+  if (!DRAFT) await makeThumbnail();
 }
 
 main().catch((e) => {
