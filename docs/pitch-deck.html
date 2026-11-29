@@ -19,9 +19,11 @@
     --terracotta: #b9532f;
     --terracotta-soft: #f6e1d6;
     --turmeric: #d99a1e;
+    --turmeric-deep: #a8730c;
     --turmeric-soft: #fbedcc;
     --leaf: #3e7a55;
     --leaf-soft: #e1efe4;
+    --frame: #2b1d14;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; background: #d9cfc2; }
@@ -31,558 +33,578 @@
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
-  .ta, [lang="ta"] { font-family: "Noto Sans Tamil", "Figtree", sans-serif; }
-  .ta { color: var(--terracotta); font-weight: 600; }
+  .ta { font-family: "Noto Sans Tamil", "Figtree", sans-serif; color: var(--terracotta); font-weight: 600; }
   i.tr { color: var(--muted); }
+  b { font-weight: 700; }
 
+  /* ---------- page frame ---------- */
   .slide {
-    width: 1280px;
-    height: 720px;
-    margin: 24px auto;
-    padding: 48px 72px 56px;
+    width: 1280px; height: 720px; margin: 24px auto;
+    padding: 64px 88px 64px;
     background: var(--bg);
-    position: relative;
-    overflow: hidden;
-    break-after: page;
-    page-break-after: always;
-    display: flex;
-    flex-direction: column;
+    position: relative; overflow: hidden;
+    break-after: page; page-break-after: always;
+    display: flex; flex-direction: column;
   }
   .slide:last-child { break-after: auto; page-break-after: auto; }
   @media print {
     html, body { background: var(--bg); }
     .slide { margin: 0; }
   }
+  .pg { position: absolute; right: 88px; bottom: 28px; font-size: 14px; color: var(--muted); font-weight: 600; }
 
-  .kicker {
-    font-size: 16px; font-weight: 700; letter-spacing: .02em;
-    color: var(--terracotta); margin: 0 0 8px;
-  }
-  h1 { font-size: 64px; line-height: 1.05; margin: 0; font-weight: 800; letter-spacing: -.01em; }
-  h2 { font-size: 36px; line-height: 1.15; margin: 0 0 20px; font-weight: 800; letter-spacing: -.01em; }
-  h3 { font-size: 21px; margin: 0 0 8px; font-weight: 700; }
-  p, li { font-size: 20px; line-height: 1.42; margin: 0; }
-  ul, ol { margin: 0; padding-left: 26px; }
-  li + li { margin-top: 8px; }
-  p + p { margin-top: 10px; }
-  .muted { color: var(--muted); }
-  .small { font-size: 16px; line-height: 1.4; }
-  .src { font-size: 13.5px; color: var(--muted); line-height: 1.35; }
-  .foot {
-    position: absolute; left: 72px; right: 72px; bottom: 20px;
-    display: flex; justify-content: space-between; font-size: 13px; color: var(--muted);
-  }
-  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
-  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
-  .card {
-    background: var(--paper); border: 1px solid var(--line); border-radius: 16px; padding: 18px 22px;
-  }
-  .card p, .card li { font-size: 18px; }
-  .card.t { background: var(--terracotta-soft); border-color: #eccab8; }
-  .card.y { background: var(--turmeric-soft); border-color: #f0d9a0; }
-  .card.g { background: var(--leaf-soft); border-color: #c6dfcc; }
-  .big { font-size: 44px; font-weight: 800; line-height: 1; color: var(--terracotta); margin-bottom: 8px; }
-  .big.g { color: var(--leaf); }
-  .big.y { color: #a8730c; }
-  .pill {
-    display: inline-block; font-size: 14px; font-weight: 700; padding: 3px 10px; border-radius: 999px;
-    background: var(--turmeric-soft); color: #7a5208;
-  }
-  .pill.g { background: var(--leaf-soft); color: var(--leaf); }
-  .pill.t { background: var(--terracotta-soft); color: var(--terracotta); }
+  /* ---------- main slides ---------- */
+  .kicker { font-size: 18px; font-weight: 700; letter-spacing: .02em; color: var(--terracotta); margin: 0 0 14px; }
+  h1 { font-size: 80px; line-height: 1; margin: 0; font-weight: 800; letter-spacing: -.02em; }
+  h2 { font-size: 46px; line-height: 1.12; margin: 0; font-weight: 800; letter-spacing: -.015em; max-width: 1080px; }
+  .body { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+  .note { font-size: 19px; color: var(--muted); margin: 0; }
 
-  /* numbered steps: the number is real text, painted in order before the step */
-  .steps { list-style: none; padding: 0; margin: 0; }
-  .steps li {
-    display: grid; grid-template-columns: 30px 1fr; column-gap: 12px; align-items: start;
-    font-size: 16.5px; line-height: 1.38;
-  }
-  .steps li + li { margin-top: 9px; }
-  .steps .n {
-    width: 30px; height: 30px; border-radius: 50%; background: var(--terracotta); color: #fff;
-    font-weight: 800; font-size: 14px; display: flex; align-items: center; justify-content: center;
-  }
+  /* three numbers in a row */
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px; }
+  .stat { border-top: 6px solid var(--terracotta); padding-top: 22px; }
+  .stat:nth-child(2) { border-top-color: var(--turmeric); }
+  .stat:nth-child(3) { border-top-color: var(--leaf); }
+  .stat .num { font-size: 60px; font-weight: 800; line-height: 1; color: var(--terracotta); margin: 0; letter-spacing: -.01em; }
+  .stat:nth-child(2) .num { color: var(--turmeric-deep); }
+  .stat:nth-child(3) .num { color: var(--leaf); }
+  .pre { display: block; font-size: 22px; font-weight: 700; letter-spacing: 0; margin-bottom: 6px; color: var(--muted); }
+  .num { white-space: nowrap; }
+  .stat .lbl { font-size: 23px; line-height: 1.35; margin: 14px 0 0; }
 
-  /* one sentence per row, in place of tables */
-  .rows p {
-    font-size: 16.5px; line-height: 1.4; padding: 9px 0 9px 14px; margin: 0;
-    border-left: 4px solid var(--turmeric); background: var(--paper);
-    border-radius: 0 10px 10px 0;
+  /* funnel of four */
+  .funnel { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; align-items: start; }
+  .fstep { padding: 0 22px 0 0; }
+  .fstep .bar { border-radius: 14px 14px 0 0; margin-bottom: 20px; }
+  .fstep:nth-child(1) .bar { height: 190px; background: var(--terracotta-soft); }
+  .fstep:nth-child(2) .bar { margin-top: 70px; height: 120px; background: #f3cdb9; }
+  .fstep:nth-child(3) .bar { margin-top: 126px; height: 64px;  background: var(--turmeric-soft); }
+  .fstep:nth-child(4) .bar { margin-top: 168px; height: 22px;  background: var(--leaf); }
+  .fstep .num { font-size: 46px; font-weight: 800; line-height: 1; margin: 0; color: var(--terracotta); }
+  .fstep:nth-child(4) .num { color: var(--leaf); }
+  .fstep .lbl { font-size: 21px; line-height: 1.32; margin: 10px 0 0; }
+
+  /* numbered row of three */
+  .row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 32px; }
+  .row3 .item { background: var(--paper); border: 1px solid var(--line); border-radius: 20px; padding: 30px 30px 32px; }
+  .row3 .n {
+    width: 46px; height: 46px; border-radius: 50%; background: var(--terracotta); color: #fff;
+    font-weight: 800; font-size: 21px; display: flex; align-items: center; justify-content: center; margin: 0 0 20px;
   }
-  .rows p + p { margin-top: 8px; }
-  .rows.t p { border-left-color: var(--terracotta); }
-  .rows.g p { border-left-color: var(--leaf); }
-  .rows.dense p { font-size: 15.5px; padding: 7px 0 7px 14px; }
-  .rows.dense p + p { margin-top: 6px; }
-  .rows.roomy p { font-size: 17.5px; padding: 10px 0 10px 14px; }
-  .rows.roomy p + p { margin-top: 10px; }
+  .row3 .item:nth-child(2) .n { background: var(--turmeric); }
+  .row3 .item:nth-child(3) .n { background: var(--leaf); }
+  .row3 p { font-size: 27px; line-height: 1.3; margin: 0; font-weight: 600; }
+  .row3.quiet p { font-size: 24px; font-weight: 400; }
+  .row3.quiet p b { display: block; font-weight: 800; margin-bottom: 8px; }
 
-  /* title slide */
-  .title-slide { background: linear-gradient(135deg, #fbf5ea 0%, #f6e1d6 100%); justify-content: center; }
-  .title-slide .tag { font-size: 30px; margin-top: 18px; color: var(--ink); font-weight: 700; }
-  .title-slide .tag-ta { font-size: 21px; margin-top: 8px; color: var(--muted); }
-  .title-slide .sub { font-size: 23px; margin-top: 26px; max-width: 960px; color: var(--ink); }
-  .title-slide .meta { margin-top: 36px; font-size: 18px; color: var(--muted); }
+  /* text + image split */
+  .split { display: grid; grid-template-columns: 1fr auto; gap: 64px; flex: 1; min-height: 0; }
+  .split .txt { display: flex; flex-direction: column; justify-content: center; }
+  .split h2 { font-size: 44px; }
+  .lines { list-style: none; padding: 0; margin: 34px 0 0; }
+  .lines li { font-size: 25px; line-height: 1.32; padding: 0 0 0 22px; position: relative; }
+  .lines li + li { margin-top: 18px; }
+  .lines li::before { content: ""; position: absolute; left: 0; top: 7px; width: 6px; height: 22px; border-radius: 3px; background: var(--turmeric); }
+  .lines.t li::before { background: var(--terracotta); }
+  .lines.g li::before { background: var(--leaf); }
 
-  /* funnel */
-  .funnel p {
-    font-size: 17px; line-height: 1.38; padding: 10px 16px; margin: 0; border-radius: 10px;
-    background: var(--terracotta-soft);
+  figure { margin: 0; display: flex; flex-direction: column; align-items: center; }
+  figcaption { font-size: 17px; line-height: 1.35; color: var(--muted); margin-top: 14px; text-align: center; max-width: 380px; }
+  figcaption .ta { font-size: 16px; }
+
+  /* crop a region out of a 1440x900 screenshot: --x --y --w --h in source px, --s scale */
+  .crop {
+    position: relative; overflow: hidden; flex: none;
+    width: calc(var(--w) * 1px * var(--s)); height: calc(var(--h) * 1px * var(--s));
+    border-radius: calc(var(--r) * 1px * var(--s));
+    box-shadow: 0 18px 40px rgba(51, 36, 26, .16);
   }
-  .funnel p + p { margin-top: 8px; }
-  .funnel p:nth-child(2) { margin-left: 24px; background: var(--turmeric-soft); }
-  .funnel p:nth-child(3) { margin-left: 48px; background: var(--turmeric-soft); }
-  .funnel p:nth-child(4) { margin-left: 72px; background: var(--paper); border: 1px dashed var(--line); }
-  .funnel p:nth-child(5) { margin-left: 96px; background: var(--leaf-soft); }
-  .funnel b { font-weight: 800; }
+  .crop img { position: absolute; width: calc(1440px * var(--s)); left: calc(var(--x) * -1px * var(--s)); top: calc(var(--y) * -1px * var(--s)); }
+  .phone-crop { --x: 824; --y: 27; --w: 440; --h: 846; --r: 46; }
+  .trend-crop { --x: 459; --y: 27; --w: 954; --h: 846; --r: 18; }
+  /* phone-only screenshots (420x860) get a drawn frame to match */
+  .phone { border: 9px solid var(--frame); border-radius: 34px; overflow: hidden; box-shadow: 0 18px 40px rgba(51, 36, 26, .16); background: var(--bg); }
+  .phone img { display: block; }
 
-  .timeline { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin-top: 6px; }
-  .phase { padding: 20px 22px; border-top: 6px solid var(--terracotta); background: var(--paper); border-right: 1px solid var(--line); }
+  /* demo strip */
+  .demo { display: flex; justify-content: space-between; align-items: flex-start; gap: 30px; }
+
+  /* timeline */
+  .timeline { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; }
+  .phase { padding: 26px 30px 30px; border-top: 8px solid var(--terracotta); background: var(--paper); border-right: 1px solid var(--line); }
   .phase:nth-child(2) { border-top-color: var(--turmeric); }
   .phase:nth-child(3) { border-top-color: var(--leaf); border-right: 0; }
-  .phase .when { font-size: 15px; font-weight: 700; color: var(--muted); margin-bottom: 6px; }
-  .phase li { font-size: 17px; }
+  .phase .when { font-size: 18px; font-weight: 700; color: var(--muted); margin: 0 0 10px; }
+  .phase p { font-size: 26px; line-height: 1.3; margin: 0; font-weight: 600; }
+
+  /* dependency table */
+  .deps { display: grid; grid-template-columns: 1.25fr .7fr 1.3fr; column-gap: 28px; }
+  .deps .h { font-size: 16px; font-weight: 700; color: var(--muted); padding-bottom: 10px; border-bottom: 2px solid var(--line); margin: 0; }
+  .deps .c { font-size: 23px; line-height: 1.3; padding: 16px 0; border-bottom: 1px solid var(--line); margin: 0; }
+  .deps .c.w { font-weight: 700; }
+  .deps .c.cost { color: var(--leaf); font-weight: 700; }
+
+  /* title + closing */
+  .title-slide { background: linear-gradient(135deg, #fbf5ea 0%, #f6e1d6 100%); }
+  .title-slide .tag { font-size: 30px; line-height: 1.3; margin: 26px 0 0; font-weight: 600; max-width: 660px; }
+  .title-slide .team { font-size: 20px; margin: 40px 0 0; line-height: 1.5; }
+  .links p { font-size: 26px; line-height: 1.3; margin: 0; }
+  .links p + p { margin-top: 12px; }
+  .links .lab { color: var(--muted); font-weight: 600; }
+
+  /* ---------- appendix ---------- */
+  .apx { padding: 40px 56px 44px; }
+  .apx .kicker { font-size: 14px; margin-bottom: 6px; }
+  .apx h2 { font-size: 28px; margin: 0 0 18px; max-width: none; }
+  .apx .pg { right: 56px; bottom: 16px; font-size: 12px; }
+  .cols { display: grid; gap: 26px; flex: 1; min-height: 0; }
+  .cols.c2 { grid-template-columns: 1fr 1fr; }
+  .cols.c3 { grid-template-columns: repeat(3, 1fr); }
+  .apx h3 { font-size: 15px; font-weight: 800; color: var(--terracotta); margin: 0 0 6px; }
+  .apx h3 + p, .apx h3 + ul, .apx h3 + ol { margin-top: 0; }
+  .apx * + h3 { margin-top: 12px; }
+  .apx p, .apx li { font-size: 13.6px; line-height: 1.4; margin: 0; }
+  .apx p + p { margin-top: 6px; }
+  .apx ul, .apx ol { margin: 0; padding-left: 18px; }
+  .apx li + li { margin-top: 4px; }
+  .apx .src { font-size: 12.2px; color: var(--muted); }
+  .apx .card { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .apx .card.y { background: var(--turmeric-soft); border-color: #f0d9a0; }
+  .apx .card.g { background: var(--leaf-soft); border-color: #c6dfcc; }
+  .apx .card.t { background: var(--terracotta-soft); border-color: #eccab8; }
   code { font-size: .92em; }
 </style>
 </head>
 <body>
 
+<!-- ======================= MAIN DECK ======================= -->
+
 <!-- 1. Title -->
 <section class="slide title-slide">
-  <p class="kicker">Scaler x Wispr, Round 2, healthcare access</p>
-  <h1>Vernacura voice</h1>
-  <p class="tag">Speech practice at home, in the parent's own voice</p>
-  <p class="tag-ta">In Tamil: <i>veettileye pechu payirchi, amma appaavin kuralil</i> (<span class="ta" lang="ta">வீட்டிலேயே பேச்சுப் பயிற்சி, அம்மா அப்பாவின் குரலில்</span>)</p>
-  <p class="sub">Daily Tamil speech practice for children aged 2 to 6 with speech delay. The parent runs it by speaking Tamil and keeps both hands free to hold the child. The app scores each attempt against the parent's own recording of the word, and the family's therapist hears how the week went.</p>
-  <p class="meta">It is open source, starts with <code>docker compose up</code> and needs no API keys.</p>
+  <div class="split">
+    <div class="txt">
+      <p class="kicker">Scaler x Wispr, Round 2, healthcare access</p>
+      <h1>Vernacura voice</h1>
+      <p class="tag">Daily speech practice at home for children with speech delay, in the parent's own voice.</p>
+      <p class="team"><b>Team:</b> Ebin A, Akash Roshan S, Jeswin A H.<br>Kanyakumari district, Tamil Nadu.</p>
+    </div>
+    <figure>
+      <div class="crop phone-crop" style="--s:.62"><img src="img/14-home-sample-family.png" alt="Home screen with a large start practice button"></div>
+      <figcaption>The home screen, with the sample family loaded.</figcaption>
+    </figure>
+  </div>
 </section>
 
 <!-- 2. Problem -->
 <section class="slide">
   <p class="kicker">Problem</p>
-  <h2>Home practice happens alone, with no feedback</h2>
-  <div class="grid2" style="flex:1">
-    <div>
-      <ul>
-        <li>A speech therapist gives the family a list of words to practise every day at home.</li>
-        <li>Most Indian families see a therapist once a week or once a month, if at all.</li>
-        <li>Between visits there are 6 to 29 days when nobody tells the parent what to practise or whether the child is getting closer.</li>
-        <li>Therapists are few and mostly in cities. Families in small towns and villages travel for a session or go without.</li>
-      </ul>
-    </div>
-    <div style="display:flex;flex-direction:column;gap:18px">
-      <div class="card t">
-        <div class="big">About 2,500</div>
-        <p>speech-language pathologists and audiologists worked in India in 2015, for over a billion people.</p>
-        <p class="src" style="margin-top:6px">Source: Indian Speech and Hearing Association estimate, via Mohan, Anjum and Rao, Int J Telerehabilitation 2017.</p>
-      </div>
-      <div class="card y">
-        <div class="big y">4.41 per 100,000</div>
-        <p>people was the 2022 ratio of these professionals, from the Rehabilitation Council of India.</p>
-        <p class="src" style="margin-top:6px">Source: Ramkumar et al., via PMC7615870.</p>
-      </div>
+  <h2>A therapist sees the family once a week or once a month, but the child needs practice every day.</h2>
+  <div class="body">
+    <div class="stats">
+      <div class="stat"><p class="num"><span class="pre">Between visits: </span>6 to 29 days</p><p class="lbl">with no feedback.</p></div>
+      <div class="stat"><p class="num"><span class="pre">About </span>2,500</p><p class="lbl">speech and hearing professionals for over a billion people (ISHA, 2015).</p></div>
+      <div class="stat"><p class="num"><span class="pre">Only </span>4.41</p><p class="lbl">per 100,000 people (RCI, 2022).</p></div>
     </div>
   </div>
-  <div class="foot"><span>Vernacura voice</span><span>2</span></div>
+  <p class="pg">2</p>
 </section>
 
-<!-- 3. Who has it -->
+<!-- 3. Who and how many -->
 <section class="slide">
-  <p class="kicker">Who has the problem</p>
-  <h2>Parents of young children with speech or language delay</h2>
-  <div class="grid3">
-    <div class="card">
-      <h3>The child, aged 2 to 6</h3>
-      <p>The child cannot read or type and says single words unclearly. Practice needs many short, repeated tries with quick feedback.</p>
-    </div>
-    <div class="card">
-      <h3>The parent</h3>
-      <p>The parent speaks local Tamil, often mixed with Malayalam and English words, and may not read well. During practice the parent holds the child, so both hands are busy.</p>
-    </div>
-    <div class="card">
-      <h3>The therapist</h3>
-      <p>The therapist sees the family once a week or once a month and has no view of what happened at home in between.</p>
+  <p class="kicker">Who and how many</p>
+  <h2>Parents of children aged 2 to 6 with speech delay, starting in Kanyakumari, Tamil Nadu.</h2>
+  <div class="body">
+    <div class="funnel">
+      <div class="fstep"><div class="bar"></div><p class="num"><span class="pre">Ceiling: </span>4.9 million</p><p class="lbl">children aged 2 to 6 in Tamil Nadu.</p></div>
+      <div class="fstep"><div class="bar"></div><p class="num"><span class="pre">About </span>3 lakh</p><p class="lbl">with language delay (6.2%).</p></div>
+      <div class="fstep"><div class="bar"></div><p class="num"><span class="pre">About </span>8,000</p><p class="lbl">in Kanyakumari district.</p></div>
+      <div class="fstep"><div class="bar"></div><p class="num"><span class="pre">Year one: </span>50 to 100</p><p class="lbl">families, through 5 therapists.</p></div>
     </div>
   </div>
-  <div class="grid2" style="margin-top:24px">
-    <div class="card g">
-      <div class="big g">6.2%</div>
-      <p>of toddlers aged 12 to 35 months had language delay in an Indian community study.</p>
-      <p class="src" style="margin-top:6px">Source: Sidhu, Malhi and Jerath, Annals of Indian Academy of Neurology 2013; 16(3): 371 to 375.</p>
-    </div>
-    <div class="card">
-      <h3>Where we start</h3>
-      <p>Tamil-speaking families in the towns and villages of Kanyakumari district, Tamil Nadu, where the nearest therapist can be a long bus ride away. Tamil has about 69 million mother-tongue speakers in India (Census 2011).</p>
-    </div>
-  </div>
-  <div class="foot"><span>Vernacura voice</span><span>3</span></div>
+  <p class="pg">3</p>
 </section>
 
 <!-- 4. Solution -->
 <section class="slide">
   <p class="kicker">Solution</p>
-  <h2>A 5 to 10 minute daily session, run by voice and scored on the device</h2>
-  <div class="grid2">
-    <div>
-      <ul>
-        <li>The parent records each word twice, and the child copies that recording. The target is the parent's own voice, so the family's dialect counts as right.</li>
-        <li>The app compares the child's sound with the parent's and answers aloud in Tamil with stars. It gives cues when the child is stuck. It does not diagnose anything.</li>
-        <li>One tap starts the session. After that the parent runs it with short spoken Tamil commands.</li>
-        <li>At the end the parent speaks a note. With one spoken "yes" it goes to the therapist with the scores, and the therapist replies with a voice note.</li>
-        <li>On the first visit a short spoken setup asks for the child's name, the parent's consent and a few questions about the child. Nothing is recorded before the parent agrees.</li>
-      </ul>
+  <h2>The parent records a word, the child says it back, and the phone checks it against the parent's voice.</h2>
+  <div class="body">
+    <div class="row3">
+      <div class="item"><div class="n">1</div><p>The parent records the word twice.</p></div>
+      <div class="item"><div class="n">2</div><p>The child says it back and earns stars.</p></div>
+      <div class="item"><div class="n">3</div><p>The therapist replies by voice.</p></div>
     </div>
-    <div style="display:flex;flex-direction:column;gap:16px">
-      <div class="card g">
-        <h3>What this prototype is</h3>
-        <p>An open-source web app: React in the browser and a small Node server, started with one <code>docker compose up</code> and no keys. A sample family of five words in a synthetic voice lets anyone try a session at once. It has not been used with children yet.</p>
-      </div>
-      <div class="card y">
-        <h3>Where it fits</h3>
-        <p>The therapist still chooses the words and sees the child, and can now set each family's word list in the app. Vernacura covers the days between visits, when the family practises alone.</p>
-      </div>
-    </div>
+    <p class="note" style="margin-top:30px">A 5 to 10 minute daily session, run by spoken commands with both hands free.</p>
   </div>
-  <div class="foot"><span>Vernacura voice</span><span>4</span></div>
+  <p class="pg">4</p>
 </section>
 
-<!-- 5. Alternatives and why now -->
+<!-- 5. Why voice -->
 <section class="slide">
-  <p class="kicker">Alternatives and why now</p>
-  <h2>What families use today, and why this can work now</h2>
-  <div class="grid2" style="gap:32px">
-    <div class="rows t">
-      <p>Today a family practises from a paper word list and sends the therapist WhatsApp voice notes. Nothing scores the child's attempt, so the parent has to guess whether it was right.</p>
+  <p class="kicker">Why voice</p>
+  <h2>A tap can't tell how a child said a word.<br>Only voice can.</h2>
+  <div class="body">
+    <div class="row3 quiet">
+      <div class="item"><p><b>The child's voice is the input.</b>A three-year-old cannot read or type.</p></div>
+      <div class="item"><p><b>The parent's voice is the target.</b>So the family's dialect counts as right.</p></div>
+      <div class="item"><p><b>The parent's hands are busy.</b>So commands and notes are spoken.</p></div>
+    </div>
+  </div>
+  <p class="pg">5</p>
+</section>
+
+<!-- 6. Demo screens -->
+<section class="slide">
+  <p class="kicker">The app</p>
+  <h2>One family's day: record, practise, see the trend.</h2>
+  <div class="body">
+    <div class="demo">
+      <figure>
+        <div class="phone"><img src="img/03-record-paal-ask.png" alt="Record a word screen for milk" style="width:172px"></div>
+        <figcaption style="max-width:240px">The parent records “milk” (paal) and confirms it.</figcaption>
+      </figure>
+      <figure>
+        <div class="phone"><img src="img/05-practice-great.png" alt="Practice screen with three stars" style="width:172px"></div>
+        <figcaption style="max-width:300px">The child hears “Super, you said it well” (<i class="tr">super! nallaa sollitta!</i>, <span class="ta">சூப்பர்! நல்லா சொல்லிட்ட!</span>).</figcaption>
+      </figure>
+      <figure>
+        <div class="crop trend-crop" style="--s:.43"><img src="img/24-therapist-trend-markers.png" alt="Therapist view with a score line per word"></div>
+        <figcaption style="max-width:440px">The therapist sees each word's score across sessions.</figcaption>
+      </figure>
+    </div>
+  </div>
+  <p class="pg">6</p>
+</section>
+
+<!-- 7. Safety and trust -->
+<section class="slide">
+  <div class="split">
+    <div class="txt">
+      <p class="kicker">Safety and trust</p>
+      <h2>Consent comes first, and the app screens without diagnosing.</h2>
+      <ul class="lines t">
+        <li>Spoken consent before anything is recorded.</li>
+        <li>Some families are sent to a doctor or a hearing test first.</li>
+        <li>The child sees stars, never numbers.</li>
+        <li>Practice recordings stay on the phone until the parent says yes.</li>
+      </ul>
+    </div>
+    <figure>
+      <div class="crop phone-crop" style="--s:.62"><img src="img/22-intake-result.png" alt="Screening result screen advising a hearing test"></div>
+      <figcaption>Screening result: get a hearing test.</figcaption>
+    </figure>
+  </div>
+  <p class="pg">7</p>
+</section>
+
+<!-- 8. Works for everyone -->
+<section class="slide">
+  <div class="split">
+    <div class="txt">
+      <p class="kicker">Works for everyone</p>
+      <h2>It runs in Tamil or English, and the check compares sounds, so it works in any language.</h2>
+      <ul class="lines g">
+        <li>One switch changes what the app says, shows and hears.</li>
+        <li>A new language mainly needs word lists, pictures and voice prompts.</li>
+      </ul>
+    </div>
+    <figure>
+      <div class="crop phone-crop" style="--s:.62"><img src="img/23-english-practice.png" alt="English mode practice screen for mother"></div>
+      <figcaption>English mode, practising “mother” (amma).</figcaption>
+    </figure>
+  </div>
+  <p class="pg">8</p>
+</section>
+
+<!-- 9. Dependencies -->
+<section class="slide">
+  <p class="kicker">What it depends on</p>
+  <h2>No paid service runs during practice; hosting is the only cost.</h2>
+  <div class="body">
+    <div class="deps">
+      <p class="h">Depends on</p><p class="h">Cost</p><p class="h">If it stops</p>
+      <p class="c w">Our own scorer</p><p class="c cost">Free</p><p class="c">Nothing to switch off</p>
+      <p class="c w">Chrome speech recognition</p><p class="c cost">Free</p><p class="c">Buttons; notes kept as audio</p>
+      <p class="c w">edge-tts voice prompts</p><p class="c cost">Free</p><p class="c">Saved MP3s keep working</p>
+      <p class="c w">One small server</p><p class="c cost">Hosting</p><p class="c">Practice runs without it once loaded</p>
+    </div>
+  </div>
+  <p class="pg">9</p>
+</section>
+
+<!-- 10. Launch plan -->
+<section class="slide">
+  <p class="kicker">Launch plan</p>
+  <h2>We reach families through their therapists, and families use it free.</h2>
+  <div class="body">
+    <div class="timeline">
+      <div class="phase"><p class="when">First 12 weeks</p><p>Pilot with about 20 families and one therapist.</p></div>
+      <div class="phase"><p class="when">Year one</p><p>5 therapists, 50 to 100 families.</p></div>
+      <div class="phase"><p class="when">After year one</p><p>Other Tamil Nadu districts, then Malayalam.</p></div>
+    </div>
+    <p class="note" style="margin-top:28px">This is a plan. No pilot, users or partnerships exist yet.</p>
+  </div>
+  <p class="pg">10</p>
+</section>
+
+<!-- 11. Evidence and limits -->
+<section class="slide">
+  <p class="kicker">Evidence and limits</p>
+  <h2>We have tested the scorer on synthetic voices only, and no child has used it yet.</h2>
+  <div class="body">
+    <div class="stats">
+      <div class="stat"><p class="num">78%</p><p class="lbl">of same-word attempts scored 50+ on held-out synthetic voices.</p></div>
+      <div class="stat"><p class="num">51%</p><p class="lbl">of near-misses like paal to paa also scored 50+.</p></div>
+      <div class="stat"><p class="num">252</p><p class="lbl">unit tests, plus an end-to-end voice test in real Chrome.</p></div>
+    </div>
+  </div>
+  <p class="pg">11</p>
+</section>
+
+<!-- 12. Ask and links -->
+<section class="slide title-slide">
+  <p class="kicker">The ask</p>
+  <h2>We need one partner speech therapist and consented recordings of children to validate the scoring.</h2>
+  <div class="body">
+    <div class="links">
+      <p><span class="lab">Code:</span> github.com/arulebin/vernacura-voice</p>
+      <p><span class="lab">Live:</span> vernacura-voice.onrender.com</p>
+      <p><span class="lab">Demo video:</span> linked in the submission</p>
+    </div>
+    <p class="note" style="margin-top:34px;font-size:21px;color:var(--ink)">Families never pay. Thank you (<i class="tr">nandri</i>, <span class="ta">நன்றி</span>).</p>
+    <p class="note" style="margin-top:8px">Ebin A, Akash Roshan S, Jeswin A H</p>
+  </div>
+  <p class="pg">12</p>
+</section>
+
+<!-- ======================= APPENDIX ======================= -->
+
+<!-- A1. Session and feedback -->
+<section class="slide apx">
+  <p class="kicker">Appendix A1</p>
+  <h2>Appendix: a session, step by step, and what the child hears</h2>
+  <div class="cols c2">
+    <div>
+      <h3>The voice flow</h3>
+      <ol>
+        <li>Add a word. The parent picks the picture for "milk" and says the word twice after a beep (<i class="tr">paal</i>). The app asks "does it sound right?" (<i class="tr">sariyaa irukkaa?</i>) and the parent says "yes" (<i class="tr">sari</i>).</li>
+        <li>Start. One tap. The app asks the parent to switch off the TV (<i class="tr">tiviyai anaichidunga</i>).</li>
+        <li>Noise check. Before each turn the app listens to the room for 1 second. If it is loud, the app asks for the TV to be turned down.</li>
+        <li>Prompt. The picture fills the screen and the parent's recording plays.</li>
+        <li>Child speaks. The mic opens 300 ms after playback and waits up to 6 seconds.</li>
+        <li>Score and feedback. The browser scores the attempt. The app then speaks a Tamil line and shows stars.</li>
+        <li>Command window. For 4 seconds the parent can say "next" (<i class="tr">adutthathu</i>), "again" (<i class="tr">marupadiyum</i>), "correct" (<i class="tr">karekt</i>) or "pause" (<i class="tr">nirutthu</i>).</li>
+        <li>Summary. The parent sees each word's tries and best score.</li>
+        <li>Spoken note. The app asks "how was today? tell me" (<i class="tr">innaikku eppadi irundhadhu? sollunga</i>), then records and transcribes the answer.</li>
+        <li>Send. The app asks "send it to the therapist?" (<i class="tr">therapistukku anuppattumaa?</i>) and the parent says "yes" (<i class="tr">sari</i>).</li>
+        <li>Therapist. The therapist sees the chart, hears the note and the best attempts, and records a reply.</li>
+        <li>Reply. A banner appears on the parent's home screen, and one tap plays the reply.</li>
+      </ol>
+      <p class="src" style="margin-top:8px">The app answers aloud in Tamil with stars and gives cues when the child is stuck. It does not diagnose anything.</p>
+    </div>
+    <div>
+      <h3>Feedback rules: the child gets stars and Tamil lines, never a number</h3>
+      <ul>
+        <li>Score 75 or more: "super, you said it well" (<i class="tr">super! nallaa sollitta!</i>), 3 stars, and the next word.</li>
+        <li>Score 50 to 74 and better than this word's best from earlier sessions: "better than before, say it once more" (<i class="tr">munnavida nallaa sonna! innoru thadava sollu</i>), 2 stars, and the child tries again.</li>
+        <li>Score 50 to 74 otherwise: "good, say it once more" (<i class="tr">nallaa sonna! innoru thadava sollu</i>), 1 star, and the child tries again.</li>
+        <li>Score under 42: "listen" (<i class="tr">kelu</i>) straight away, 1 star and a cue. Before try 2 the whole word plays at 0.8 speed. Before try 3 the first sound plays, then a pause, then the word.</li>
+        <li>Scores from 42 to 58 (within 8 points of 50) are unsure: the child hears "good, say it once more" in place of a cue, and the attempt is flagged and counted on the parent's Progress screen.</li>
+        <li>Still under 75 after try 3: "you tried well" (<i class="tr">nallaa trai panna!</i>) and the next word.</li>
+        <li>Silence for 6 seconds: the word replays once and no try is used. A second silence moves on with "that's okay, let's see the next one" (<i class="tr">paravaayilla, adutthathu paakkalaam</i>). Silence never counts as a fail.</li>
+        <li>Crying or an odd sound: "that's okay" (<i class="tr">paravaayilla</i>) and the word is skipped. After two odd sounds the session ends warmly.</li>
+        <li>Parent talking over the child: "let the little one speak" (<i class="tr">kutti sollattum</i>) and the app listens again. This pitch check can be switched off in Settings.</li>
+      </ul>
+      <p style="margin-top:8px">The child only ever sees stars. The parent sees stars too, with a word for each result (great, getting there, keep practising); a Settings switch shows the 0 to 100 numbers, and the therapist always sees them. Stickers count sessions and never correct answers.</p>
+    </div>
+  </div>
+  <p class="pg">A1</p>
+</section>
+
+<!-- A2. First visit, screening, content, progress -->
+<section class="slide apx">
+  <p class="kicker">Appendix A2</p>
+  <h2>Appendix: first visit, screening, practice content and progress</h2>
+  <div class="cols c3">
+    <div>
+      <h3>First visit and consent</h3>
+      <p>On the first visit a short spoken setup asks for the language, the child's name, the parent's consent and a few screening questions. The app welcomes the family in Tamil and asks "what is your child's name? say it" (<i class="tr">kuzhandhaiyoda per enna? sollunga</i>). The name can be spoken or typed.</p>
+      <p>The app reads out what it records and that recordings go to the therapist only when the parent says yes, then asks "is that okay?" (<i class="tr">sariyaa?</i>). The parent says "yes" (<i class="tr">sari</i>) or taps ✓. Nothing is recorded before the parent agrees. The phone stores the time and how consent was given. Settings can withdraw it, and withdrawing also deletes the family's sessions, notes and replies from the server. India's DPDP Act 2023 requires verifiable parental consent for children's data; the pilot adds a written consent form and an ethics review with the partner clinic.</p>
+      <h3>Sample family</h3>
+      <p>"Try a sample family" loads five words (mother, father, milk, flower, fish) in a synthetic voice labelled "sample voice" (<i class="tr">maadhiri kural</i>), so anyone can run a session before the parent records anything.</p>
+    </div>
+    <div>
+      <h3>Spoken screening</h3>
+      <p>After consent the app asks five to seven questions about the child, one per screen, read aloud: first words, joining two words, following a small instruction, who understands the child, turning to sounds, and lost words. The parent taps an answer or says "yes" (<i class="tr">aamaa</i>) or "no" (<i class="tr">illa</i>).</p>
+      <ul style="margin-top:6px">
+        <li>Lost words or skills: "please see a child doctor soon".</li>
+        <li>First words or two-word phrases later than expected for the age, or not following a simple instruction: "see a doctor first" (<i class="tr">mudhalla doctorkitta kaattunga</i>), or a speech therapist in person.</li>
+        <li>Not turning to their name or to sounds: "get a hearing test" (<i class="tr">kaadhu parisodhanai pannunga</i>), because hearing matters for speech.</li>
+      </ul>
+      <p style="margin-top:6px">The same answers choose where practice begins: early sounds, first words, harder words or little sentences. Home repeats the advice, and the family can practise while they wait for the appointment.</p>
+      <p>The result screen says that only a doctor or a speech therapist can diagnose. The questions come from our Android intake, and the red flags follow the CDC's "act early" signs. A clinician still has to review the rules, and a native speaker the Tamil wording.</p>
+    </div>
+    <div>
+      <h3>Practice content</h3>
+      <p>92 items in three tabs: 16 sounds in the order children usually learn them, with the Tamil letter on the tile; 65 picture words; and 11 little sentences such as "drink milk" (<i class="tr">paal kudi</i>). Each item is marked early or harder.</p>
+      <h3>Progress for the parent</h3>
+      <p>Practice days over 5 weeks, a small line per word with stars for the latest best, and a card that says what to practise next. It is all read from the phone.</p>
+      <h3>Trends and word lists for the therapist</h3>
+      <p>Per family: sessions per week, each word's best score across sessions, and the latest note. The therapist opens the screen with a PIN and picks the family's words; on the parent's phone they carry a badge, come first and are marked "suggested by your therapist".</p>
+      <h3>Where it fits</h3>
+      <p>The therapist still chooses the words and sees the child. Vernacura covers the days between visits, when the family practises alone.</p>
+      <h3>English mode</h3>
+      <p>One switch makes the app speak, show and listen in English, with the Tamil underneath. Scoring compares sounds, so a parent can record words in any language and the child is scored against them.</p>
+    </div>
+  </div>
+  <p class="pg">A2</p>
+</section>
+
+<!-- A3. Dependencies and fallbacks -->
+<section class="slide apx">
+  <p class="kicker">Appendix A3</p>
+  <h2>Appendix: what it depends on, what it costs, and what happens if it changes</h2>
+  <div class="cols c2" style="grid-template-columns:1.15fr 1fr">
+    <div>
+      <h3>Dependencies and fallbacks</h3>
+      <p><b>Scoring.</b> Our MFCC + DTW scorer scores every attempt in the browser. Cost: zero. Risk: accuracy on child voices. It is our own code, so nothing external can switch it off.</p>
+      <p><b>Speech recognition.</b> Chrome's Web Speech API in Tamil (ta-IN), or English (en-IN) in English mode, turns the parent's spoken commands and end-of-day note into text. Cost: free, with no key. It needs internet, and the audio goes to Google, which can change or limit the service. We have not yet measured its accuracy on Kanyakumari Tamil. Fallback: every command has an on-screen button, and notes are saved as audio without a transcript. Later: on-device recognition, for example Whisper or the IndicConformer models, to remove the internet dependency.</p>
+      <p><b>Voice prompts.</b> The edge-tts tool generated the Tamil and English voice prompts and the sample family's words once, at build time, with Microsoft Edge neural voices. Cost: free, through an unofficial endpoint. If that endpoint stops working, the committed MP3s keep working. We plan to re-record the prompts with a human voice. The generated files are not covered by the MIT licence (see the NOTICE.md files).</p>
+      <p><b>Backup speech.</b> The browser's own speechSynthesis plays a line if an MP3 fails. Cost: free, on the device. If the device has no Tamil voice, the line is shown as large text.</p>
+      <p><b>Hosting.</b> A single small server running Node, Express and Docker, with files on disk. It holds the therapist inbox and voice replies. Each sent session uploads a few hundred KB of audio. Every part is open source and replaceable, and practice and scoring do not need the server once the page has loaded.</p>
+      <p style="margin-top:8px"><b>No paid API is called during practice, so the running cost is the server.</b></p>
+    </div>
+    <div>
+      <h3>The stack</h3>
+      <p>The app runs in the browser on React 18. Scoring is plain JavaScript written for this project. IndexedDB keeps the words, history and consent record on the device. The Tamil and English prompts are pre-recorded MP3s.</p>
+      <p>The server is Node 22 and Express, with JSON and WAV files on disk. It stores only what the parent chooses to send. One command, <code>docker compose up</code>, opens the app on localhost:3000, with no API keys, no accounts and no .env file. Unsent sessions wait and retry.</p>
+      <h3>Privacy</h3>
+      <p>Everything stays on the device until the parent says yes to sending, except spoken parent commands and note dictation, which Chrome sends to Google's speech service. A child who talks during a command window can also be heard by it. No speech-to-text runs on the child, and the child's audio never leaves the device to be scored.</p>
+      <p>Families are a random 6-digit code, with no names or phone numbers, and a secret token made on the parent's phone guards each family's data on the server. The demo therapist PIN must become real therapist accounts before any pilot.</p>
+      <h3>If speech recognition changes or is unavailable</h3>
+      <p>Commands fall back to buttons and notes to audio only. Scoring does not use speech recognition at all.</p>
+    </div>
+  </div>
+  <p class="pg">A3</p>
+</section>
+
+<!-- A4. Market, users, alternatives -->
+<section class="slide apx">
+  <p class="kicker">Appendix A4</p>
+  <h2>Appendix: the problem in numbers, the market, and what families use today</h2>
+  <div class="cols c3">
+    <div>
+      <h3>The problem</h3>
+      <p>A speech therapist gives the family a list of words to practise every day at home. Most Indian families see a therapist once a week or once a month, if at all. Between visits there are 6 to 29 days when nobody tells the parent what to practise or whether the child is getting closer.</p>
+      <p>About 2,500 speech-language pathologists and audiologists worked in India in 2015, for over a billion people (Indian Speech and Hearing Association estimate). The 2022 ratio of these professionals was 4.41 per 100,000 people (Rehabilitation Council of India). Therapists are few and mostly in cities; families in small towns and villages travel for a session or go without.</p>
+      <h3>The three users</h3>
+      <p><b>The child, aged 2 to 6,</b> cannot read or type and says single words unclearly. Practice needs many short, repeated tries with quick feedback.</p>
+      <p><b>The parent</b> speaks local Tamil, often mixed with Malayalam and English words, and may not read well. During practice the parent holds the child, so both hands are busy. Many parents find it much easier to speak Tamil than to type it.</p>
+      <p><b>The therapist</b> sees the family once a week or once a month and has no view of what happened at home in between.</p>
+    </div>
+    <div>
+      <h3>Addressable market: a loose ceiling and a small first year</h3>
+      <ul>
+        <li>Ceiling: 4.9 million children aged 2 to 6 live in Tamil Nadu (Census 2011).</li>
+        <li>About 3 lakh (300,000) of them have language delay, if the 6.2% toddler rate holds. 6.2% of toddlers aged 12 to 35 months had language delay in an Indian community study (Sidhu et al. 2013). It comes from a north Indian sample, so we use it as a rough estimate.</li>
+        <li>About 8,000 of those live in Kanyakumari district: 6.2% of its roughly 130,000 children aged 2 to 6 (Census 2011).</li>
+        <li>Only families a therapist already sees can use it. We do not know that number yet and will get it from the district early-intervention centre.</li>
+        <li>Year one: 5 therapists with 10 to 20 families each, which is 50 to 100 families. Reach grows with the number of therapists using it, and we count only families that a therapist has started on the app.</li>
+      </ul>
+      <p style="margin-top:6px">We start with Tamil-speaking families in the towns and villages of Kanyakumari district, where the nearest therapist can be a long bus ride away. Tamil alone has about 69 million mother-tongue speakers in India (Census 2011). A new language mainly needs word lists, pictures and voice prompts; the English mode already runs on the same scorer.</p>
+    </div>
+    <div>
+      <h3>What families use today</h3>
+      <p>A paper word list, and WhatsApp voice notes to the therapist. Nothing scores the child's attempt, so the parent has to guess whether it was right.</p>
       <p>English apps such as Speech Blubs and Articulation Station compare the child with a stranger's voice, in English.</p>
       <p>Indian apps such as Avaz and Jellow are communication aids: the child taps pictures and the app speaks for them. They do not listen to the child or score pronunciation practice.</p>
       <p>The closest research we found is a Flutter speech-therapy app for Malay-speaking aphasia patients (IEEE Xplore 9618759). This comes from our own search; we have not done a formal patent search.</p>
-    </div>
-    <div class="rows g">
-      <p>Cheap Android phones are now common in Indian homes, so most parents already have the device.</p>
-      <p>Chrome recognises spoken Tamil (ta-IN) for free, with no key, which covers the parent's commands and notes.</p>
-      <p>The signal processing that scores an attempt runs on the phone itself, so scoring needs no paid model and no server.</p>
+      <h3>Why this can work now</h3>
+      <p>Cheap Android phones are now common in Indian homes, so most parents already have the device. Chrome recognises spoken Tamil (ta-IN) for free, with no key. The signal processing that scores an attempt runs on the phone itself, so scoring needs no paid model and no server.</p>
     </div>
   </div>
-  <div class="foot"><span>Vernacura voice</span><span>5</span></div>
+  <p class="pg">A4</p>
 </section>
 
-<!-- 6. How it works -->
-<section class="slide">
-  <p class="kicker">How it works</p>
-  <h2>The voice flow, step by step</h2>
-  <div class="grid2" style="gap:34px">
-    <ol class="steps">
-      <li><span class="n">1.</span><span>Add a word. The parent picks the picture for "milk" and says the word twice after a beep (<i class="tr">paal</i>, <span class="ta">பால்</span>). The app asks "does it sound right?" (<i class="tr">sariyaa irukkaa?</i>, <span class="ta">சரியா இருக்கா?</span>) and the parent says "yes" (<i class="tr">sari</i>, <span class="ta">சரி</span>).</span></li>
-      <li><span class="n">2.</span><span>Start. One tap. The app asks the parent to switch off the TV (<i class="tr">tiviyai anaichidunga</i>, <span class="ta">டிவியை அணைச்சிடுங்க</span>).</span></li>
-      <li><span class="n">3.</span><span>Noise check. Before each turn the app listens to the room for 1 second. If it is loud, the app asks for the TV to be turned down.</span></li>
-      <li><span class="n">4.</span><span>Prompt. The picture fills the screen and the parent's recording plays.</span></li>
-      <li><span class="n">5.</span><span>Child speaks. The mic opens 300 ms after playback and waits up to 6 seconds.</span></li>
-      <li><span class="n">6.</span><span>Score and feedback. The browser scores the attempt. The app then speaks a Tamil line and shows stars.</span></li>
-    </ol>
-    <ol class="steps">
-      <li><span class="n">7.</span><span>Command window. For 4 seconds the parent can say "next" (<i class="tr">adutthathu</i>, <span class="ta">அடுத்தது</span>), "again" (<i class="tr">marupadiyum</i>, <span class="ta">மறுபடியும்</span>), "correct" (<i class="tr">karekt</i>, <span class="ta">கரெக்ட்</span>) or "pause" (<i class="tr">nirutthu</i>, <span class="ta">நிறுத்து</span>).</span></li>
-      <li><span class="n">8.</span><span>Summary. The parent sees each word's tries and best score.</span></li>
-      <li><span class="n">9.</span><span>Spoken note. The app asks "how was today? tell me" (<i class="tr">innaikku eppadi irundhadhu? sollunga</i>, <span class="ta">இன்னைக்கு எப்படி இருந்தது? சொல்லுங்க</span>), then records and transcribes the answer.</span></li>
-      <li><span class="n">10.</span><span>Send. The app asks "send it to the therapist?" (<i class="tr">therapistukku anuppattumaa?</i>, <span class="ta">தெரபிஸ்டுக்கு அனுப்பட்டுமா?</span>) and the parent says "yes" (<i class="tr">sari</i>).</span></li>
-      <li><span class="n">11.</span><span>Therapist. The therapist sees the chart, hears the note and the best attempts, and records a reply.</span></li>
-      <li><span class="n">12.</span><span>Reply. A banner appears on the parent's home screen, and one tap plays the reply.</span></li>
-    </ol>
-  </div>
-  <p class="small muted" style="margin-top:12px">Before step 1, on the first visit, a spoken setup asks for the language, the child's name, the parent's consent and a few screening questions. A family can also skip step 1 and start with the sample family. The next two slides show these.</p>
-  <div class="foot"><span>Vernacura voice</span><span>6</span></div>
-</section>
-
-<!-- 7. Around the session -->
-<section class="slide">
-  <p class="kicker">Around the session</p>
-  <h2>Consent first, words to choose from, and progress both sides can see</h2>
-  <div class="grid2" style="gap:22px">
-    <div class="rows roomy">
-      <p>First visit. The app welcomes the family in Tamil and asks "what is your child's name? say it" (<i class="tr">kuzhandhaiyoda per enna? sollunga</i>, <span class="ta">குழந்தையோட பேர் என்ன? சொல்லுங்க</span>). The name can be spoken or typed.</p>
-      <p>Consent. The app reads out what it records and that recordings go to the therapist only when the parent says yes, then asks "is that okay?" (<i class="tr">sariyaa?</i>, <span class="ta">சரியா?</span>). The parent says "yes" (<i class="tr">sari</i>, <span class="ta">சரி</span>) or taps ✓. The phone stores the time and how consent was given, and Settings can withdraw it, and withdrawing also deletes the family's copy on the server. India's DPDP Act 2023 requires verifiable parental consent for children's data.</p>
-      <p>Sample family. "Try a sample family" loads five words (mother, father, milk, flower, fish) in a synthetic voice labelled "sample voice" (<i class="tr">maadhiri kural</i>, <span class="ta">மாதிரி குரல்</span>), so a session can run before the parent records anything.</p>
-    </div>
-    <div class="rows roomy g">
-      <p>Practice content. 92 items in three tabs: 16 sounds in the order children usually learn them, with the Tamil letter on the tile; 65 picture words; and 11 little sentences such as "drink milk" (<i class="tr">paal kudi</i>, <span class="ta">பால் குடி</span>). Each item is marked early or harder.</p>
-      <p>Progress for the parent. Practice days over 5 weeks, a small line per word with stars for the latest best, and a card that says what to practise next. It is all read from the phone.</p>
-      <p>Trends and word lists for the therapist. Per family: sessions per week, each word's best score across sessions, and the latest note. The therapist picks the family's words with the PIN, and on the parent's phone they carry a badge and come first.</p>
-    </div>
-  </div>
-  <p class="small muted" style="margin-top:12px">English mode: one switch makes the app speak, show and listen in English, with the Tamil underneath. Scoring compares sounds, so a parent can record words in any language and the child is scored against them.</p>
-  <div class="foot"><span>Vernacura voice</span><span>7</span></div>
-</section>
-
-<!-- 8. Intake screening -->
-<section class="slide">
-  <p class="kicker">Clinical safety</p>
-  <h2>A short spoken screening sends some families to a doctor first</h2>
-  <div class="grid2" style="gap:26px;grid-template-columns:1.2fr 1fr">
-    <div class="rows roomy t">
-      <p>After consent the app asks five to seven questions about the child, one per screen, read aloud: first words, joining two words, following a small instruction, who understands the child, turning to sounds, and lost words. The parent taps an answer or says "yes" (<i class="tr">aamaa</i>, <span class="ta">ஆமா</span>) or "no" (<i class="tr">illa</i>, <span class="ta">இல்ல</span>).</p>
-      <p>Lost words or skills: "please see a child doctor soon".</p>
-      <p>First words or two-word phrases later than expected for the age, or not following a simple instruction: "see a doctor first" (<i class="tr">mudhalla doctorkitta kaattunga</i>, <span class="ta">முதல்ல டாக்டர்கிட்ட காட்டுங்க</span>), or a speech therapist in person.</p>
-      <p>Not turning to their name or to sounds: "get a hearing test" (<i class="tr">kaadhu parisodhanai pannunga</i>, <span class="ta">காது பரிசோதனை பண்ணுங்க</span>), because hearing matters for speech.</p>
-    </div>
-    <div style="display:flex;flex-direction:column;gap:16px">
-      <div class="card g">
-        <h3>A suggested start</h3>
-        <p>The same answers choose where practice begins: early sounds, first words, harder words or little sentences. Home repeats the advice, and the family can practise while they wait for the appointment.</p>
-      </div>
-      <div class="card y">
-        <h3>It screens; it does not diagnose</h3>
-        <p>The result screen says that only a doctor or a speech therapist can diagnose. The questions come from our Android intake, and the red flags follow the CDC's "act early" signs. A clinician still has to review the rules, and a native speaker the Tamil wording.</p>
-      </div>
-    </div>
-  </div>
-  <div class="foot"><span>Vernacura voice</span><span>8</span></div>
-</section>
-
-<!-- 9. Feedback rules -->
-<section class="slide">
-  <p class="kicker">What the child hears</p>
-  <h2>The child gets stars and Tamil lines, never a number</h2>
-  <div class="rows dense">
-    <p>Score 75 or more: the app says "super, you said it well" (<i class="tr">super! nallaa sollitta!</i>, <span class="ta">சூப்பர்! நல்லா சொல்லிட்ட!</span>), shows 3 stars and moves to the next word.</p>
-    <p>Score 50 to 74 and better than this word's best from earlier sessions: the app says "better than before, say it once more" (<i class="tr">munnavida nallaa sonna! innoru thadava sollu</i>, <span class="ta">முன்னவிட நல்லா சொன்ன! இன்னொரு தடவ சொல்லு</span>), shows 2 stars and the child tries again.</p>
-    <p>Score 50 to 74 otherwise: the app says "good, say it once more" (<i class="tr">nallaa sonna! innoru thadava sollu</i>, <span class="ta">நல்லா சொன்ன! இன்னொரு தடவ சொல்லு</span>), shows 1 star and the child tries again.</p>
-    <p>Score under 42: the app says "listen" (<i class="tr">kelu</i>, <span class="ta">கேளு</span>) straight away, shows 1 star and gives a cue. Scores from 42 to 58 are unsure, so the app gives encouragement instead of a cue and flags the attempt. Before try 2 the whole word plays at 0.8 speed. Before try 3 the first sound plays, then a pause, then the word.</p>
-    <p>Still under 75 after try 3: the app says "you tried well" (<i class="tr">nallaa trai panna!</i>, <span class="ta">நல்லா ட்ரை பண்ண!</span>) and moves to the next word.</p>
-    <p>Silence for 6 seconds: the word replays once and no try is used. A second silence moves on with "that's okay, let's see the next one" (<i class="tr">paravaayilla, adutthathu paakkalaam</i>, <span class="ta">பரவாயில்ல, அடுத்தது பாக்கலாம்</span>). Silence never counts as a fail.</p>
-    <p>Crying or an odd sound: the app says "that's okay" (<i class="tr">paravaayilla</i>, <span class="ta">பரவாயில்ல</span>) and skips the word. After two odd sounds the session ends warmly.</p>
-    <p>Parent talking over the child: the app says "let the little one speak" (<i class="tr">kutti sollattum</i>, <span class="ta">குட்டி சொல்லட்டும்</span>) and listens again. This pitch check can be switched off in Settings.</p>
-  </div>
-  <p class="small muted" style="margin-top:10px">The child only ever sees stars. The parent sees stars too, with a word for each result (great, getting there, keep practising); a Settings switch shows the 0 to 100 numbers, and the therapist always sees them. A score within 8 points of 50 counts as unsure: the child hears "good, say it once more" instead of a corrective cue, and the attempt is flagged and counted on the parent's Progress screen. Stickers count sessions and never correct answers.</p>
-  <div class="foot"><span>Vernacura voice</span><span>9</span></div>
-</section>
-
-<!-- 10. Why voice -->
-<section class="slide">
-  <p class="kicker">Why voice is essential</p>
-  <h2>The product cannot work without voice</h2>
-  <div class="grid2">
-    <div class="card t">
-      <h3>The child's voice is the input</h3>
-      <p>The app trains speech, so the only thing it can score is the child saying the word. A tap cannot show how a child said "milk" (<i class="tr">paal</i>, <span class="ta">பால்</span>). A three-year-old cannot read or type.</p>
-    </div>
-    <div class="card y">
-      <h3>The parent's voice is the target</h3>
-      <p>The reference for every word is a recording of the parent. A keyboard cannot produce it, and it makes Kanyakumari pronunciation the right answer.</p>
-    </div>
-    <div class="card g">
-      <h3>The parent's hands are busy</h3>
-      <p>The parent is holding a small child. Short spoken Tamil commands keep the session going without touching the screen.</p>
-    </div>
-    <div class="card">
-      <h3>Speaking is easier than typing</h3>
-      <p>Many parents find it much easier to speak Tamil than to type it. The end-of-day note to the therapist is spoken, and the therapist answers by voice.</p>
-    </div>
-  </div>
-  <div class="foot"><span>Vernacura voice</span><span>10</span></div>
-</section>
-
-<!-- 11. Demo flow -->
-<section class="slide">
-  <p class="kicker">Demo, as shown in the video</p>
-  <h2>One family's first day, in under three minutes</h2>
-  <div class="grid2" style="gap:34px">
-    <ol class="steps">
-      <li><span class="n">1.</span><span>The app runs on its own Node server, the same one <code>docker compose up</code> starts, with no API keys.</span></li>
-      <li><span class="n">2.</span><span>First visit: the Tamil welcome, the child's name, and the parent's consent with a tap on ✓.</span></li>
-      <li><span class="n">3.</span><span>The word tabs: sounds, words and little sentences. The parent records "milk" twice (<i class="tr">paal</i>, <span class="ta">பால்</span>) and hears "does it sound right?" (<i class="tr">sariyaa irukkaa?</i>, <span class="ta">சரியா இருக்கா?</span>).</span></li>
-      <li><span class="n">4.</span><span>One tap starts the session. The child says "milk" and hears "super, you said it well" (<i class="tr">super! nallaa sollitta!</i>, <span class="ta">சூப்பர்! நல்லா சொல்லிட்ட!</span>) with 3 stars. The score is worked out on the device.</span></li>
-      <li><span class="n">5.</span><span>A wrong sound on "fish" (<i class="tr">meen</i>, <span class="ta">மீன்</span>) gets "listen" (<i class="tr">kelu</i>, <span class="ta">கேளு</span>) and a cue. The parent marks the closer try "correct".</span></li>
-    </ol>
-    <ol class="steps">
-      <li><span class="n">6.</span><span>TV noise makes the app ask for the TV to be turned down, and the session goes on with "ball" (<i class="tr">pandhu</i>, <span class="ta">பந்து</span>).</span></li>
-      <li><span class="n">7.</span><span>The parent speaks a note and sends it to the therapist.</span></li>
-      <li><span class="n">8.</span><span>The therapist opens the screen with a PIN, sees the family's trend, sets the family's word list and records a voice reply.</span></li>
-      <li><span class="n">9.</span><span>The parent plays the reply with one tap, opens the Progress screen, and sees the therapist's words marked "suggested by your therapist" on the word grid.</span></li>
-    </ol>
-  </div>
-  <p class="small muted" style="margin-top:14px">The voices in the video are synthetic Tamil speech played into the microphone, with a pitch-raised voice as the child. The recording browser has no speech recognition, so the parent's commands are tapped there; the same commands work by voice in Chrome. The prototype has not yet been used with children.</p>
-  <div class="foot"><span>Vernacura voice</span><span>11</span></div>
-</section>
-
-<!-- 12. Technology -->
-<section class="slide">
-  <p class="kicker">Technology</p>
-  <h2>Scoring runs in the browser, with no model and no key</h2>
-  <div class="grid2" style="gap:32px">
+<!-- A5. Launch plan and pilot measures -->
+<section class="slide apx">
+  <p class="kicker">Appendix A5</p>
+  <h2>Appendix: launch plan, pilot measures and targets, and funding</h2>
+  <div class="cols c3">
     <div>
-      <h3>How an attempt is scored</h3>
-      <ol class="steps" style="margin-top:8px">
-        <li><span class="n">1.</span><span>Both recordings are resampled to 16 kHz and trimmed of silence.</span></li>
-        <li><span class="n">2.</span><span>Each becomes MFCC features: 25 ms frames every 10 ms, 26 mel bands and 8 coefficients (loudness dropped), normalised per recording.</span></li>
-        <li><span class="n">3.</span><span>A small child's voice sits higher than an adult's, so the attempt is also compared with its frequencies scaled by 1.1 to 1.5.</span></li>
-        <li><span class="n">4.</span><span>Dynamic time warping lines up a slow child with a faster parent, frame by frame.</span></li>
-        <li><span class="n">5.</span><span>The distance per step maps to a score from 0 to 100. The best match over all of the word's references counts.</span></li>
-        <li><span class="n">6.</span><span>An attempt the parent marks "correct" (<i class="tr">karekt</i>, <span class="ta">கரெக்ட்</span>) becomes an extra reference.</span></li>
-      </ol>
-      <p class="small muted" style="margin-top:10px">No speech-to-text runs on the child. The child's audio never leaves the device to be scored.</p>
+      <h3>First 12 weeks: feasibility pilot</h3>
+      <p>About 20 families of children aged 3 to 6 in Kanyakumari district. One speech therapist sets the word lists and reviews sessions. We measure practice, scoring accuracy and outcome. Parents see stars, and the numbers switch stays off, until the accuracy check passes.</p>
+      <h3>Year one: district rollout</h3>
+      <p>5 therapists from the district's early-intervention services and private speech clinics, each starting 10 to 20 of their own families: 50 to 100 families. Therapists are the channel: we reach families only through the therapist who already sees them. Families use it free, and hosting is the only running cost.</p>
+      <h3>After year one: more languages</h3>
+      <p>Other Tamil Nadu districts through the same kind of services and clinics. More Indian languages, one content pack at a time. Malayalam comes second, since Kanyakumari borders Kerala.</p>
+      <p class="src" style="margin-top:8px">Everything here is a plan. No pilot, users or partnerships exist yet.</p>
     </div>
-    <div class="rows">
-      <p>The app runs in the browser on React 18. Scoring is plain JavaScript written for this project. IndexedDB keeps the words and history on the device, and the consent record stays there too.</p>
-      <p>Chrome's Web Speech API in Tamil (ta-IN), or English (en-IN) in English mode, handles the parent's commands and note transcripts. The Tamil and English prompts are pre-recorded MP3s.</p>
-      <p>The server is Node 22 and Express, with JSON and WAV files on disk. It stores only what the parent chooses to send, and a secret token made on the parent's phone guards each family's data.</p>
-      <p>One command, <code>docker compose up</code>, opens the app on localhost:3000. It needs no API keys, no accounts and no .env file.</p>
-      <p>Tests use Node's built-in runner for the scoring engine, command matching, the practice state machine, the server API, the consent record, the screening rules and the progress charts, plus an end-to-end run in real Chrome.</p>
+    <div>
+      <h3>Three pilot measures, set before the pilot starts</h3>
+      <div class="card g"><p><b>Practice: 60%</b> of families still practise on 5 or more days a week in weeks 9 to 12.</p></div>
+      <div class="card y" style="margin-top:10px"><p><b>Scoring accuracy: 85%.</b> On 200 recordings from weeks 1 to 3, the app's right-or-wrong call matches the therapist's at least 85% of the time, and it calls fewer than 1 in 10 wrong attempts right.</p></div>
+      <div class="card t" style="margin-top:10px"><p><b>Outcome: +10 points.</b> Each child has 30 target words: 15 chosen at random go into the app, and 15 stay on the usual paper list. At weeks 0 and 12 a therapist from another clinic, blind to week and word set, scores all 30. Target: consonants correct rise at least 10 percentage points more on app words.</p></div>
     </div>
-  </div>
-  <div class="foot"><span>Vernacura voice</span><span>12</span></div>
-</section>
-
-<!-- 13. Dependencies -->
-<section class="slide">
-  <p class="kicker">What it depends on</p>
-  <h2>Voice tools, models and services, and what happens if they change</h2>
-  <div class="rows roomy">
-    <p>Our MFCC + DTW scorer scores every attempt in the browser. Cost: zero. Risk: accuracy on child voices. It is our own code, so nothing external can switch it off.</p>
-    <p>Chrome's Web Speech API in Tamil (ta-IN) turns the parent's spoken commands and end-of-day note into text. Cost: free, with no key. It needs internet, and the audio goes to Google, which can change or limit the service. We have not yet measured its accuracy on Kanyakumari Tamil. Fallback: every command has an on-screen button, and notes are saved as audio without a transcript. Later: on-device recognition with AI4Bharat's IndicConformer.</p>
-    <p>The edge-tts tool generated the Tamil and English voice prompts and the sample family's words once, at build time, with Microsoft Edge neural voices. Cost: free, through an unofficial endpoint. If that endpoint stops working, the committed MP3s keep working. We plan to re-record the prompts with a human voice. The generated files are not covered by the MIT licence (see the NOTICE.md files).</p>
-    <p>The browser's own speechSynthesis plays a line if an MP3 fails. Cost: free, on the device. If the device has no Tamil voice, the line is shown as large text.</p>
-    <p>Hosting is a single small server running Node, Express and Docker, with files on disk. It holds the therapist inbox and voice replies. Each sent session uploads a few hundred KB of audio. Every part is open source and replaceable, and practice and scoring do not need the server once the page has loaded.</p>
-  </div>
-  <p class="small" style="margin-top:12px">No paid API is called during practice, so the running cost is the server.</p>
-  <div class="foot"><span>Vernacura voice</span><span>13</span></div>
-</section>
-
-<!-- 14. Market -->
-<section class="slide">
-  <p class="kicker">Who it is for, and how many</p>
-  <h2>Addressable market: a loose ceiling and a small first year</h2>
-  <div class="grid2" style="gap:34px;grid-template-columns:1.25fr 1fr">
-    <div class="funnel">
-      <p>Ceiling: <b>4.9 million</b> children aged 2 to 6 live in Tamil Nadu (Census 2011).</p>
-      <p><b>About 3 lakh (300,000)</b> of them have language delay, if the 6.2% toddler rate holds (Sidhu et al. 2013).</p>
-      <p><b>About 8,000</b> of those live in Kanyakumari district: 6.2% of its roughly 130,000 children aged 2 to 6 (Census 2011).</p>
-      <p>Only families a therapist already sees can use it. We do not know that number yet and will get it from the district early-intervention centre.</p>
-      <p>Year one: <b>5 therapists</b> with 10 to 20 families each, which is <b>50 to 100 families</b>.</p>
-      <p class="src" style="margin:10px 0 0;padding:0;background:none;border:0">The 6.2% rate comes from a north Indian community sample of 12 to 35 month olds. We use it as a rough estimate.</p>
-    </div>
-    <div style="display:flex;flex-direction:column;gap:14px">
-      <div class="card">
-        <h3>Users</h3>
-        <p>Parents who practise at home, their children aged 2 to 6, and the speech therapists who guide them.</p>
-      </div>
-      <div class="card y">
-        <h3>Why the first year is small</h3>
-        <p>Vernacura works alongside a therapist, so reach grows with the number of therapists using it. We count only families that a therapist has started on the app.</p>
-      </div>
-      <div class="card g">
-        <h3>Beyond Tamil</h3>
-        <p>Tamil alone has about 69 million mother-tongue speakers (Census 2011). Scoring compares sound with sound, so a new language mainly needs word lists, pictures and voice prompts. The English mode already runs on the same scorer.</p>
-      </div>
-    </div>
-  </div>
-  <div class="foot"><span>Vernacura voice</span><span>14</span></div>
-</section>
-
-<!-- 15. Launch plan -->
-<section class="slide">
-  <p class="kicker">Launch plan</p>
-  <h2>First users through therapists, free for families</h2>
-  <div class="timeline">
-    <div class="phase">
-      <div class="when">Plan for the first 12 weeks</div>
-      <h3>Feasibility pilot</h3>
-      <ul>
-        <li>About 20 families of children aged 3 to 6 in Kanyakumari district.</li>
-        <li>One speech therapist sets the word lists and reviews sessions.</li>
-        <li>We measure practice, scoring accuracy and outcome (next slide).</li>
-        <li>Parents see stars, and the numbers switch stays off, until the accuracy check passes.</li>
-      </ul>
-    </div>
-    <div class="phase">
-      <div class="when">Plan for year one</div>
-      <h3>District rollout</h3>
-      <ul>
-        <li>5 therapists from the district's early-intervention services and private speech clinics, each starting 10 to 20 of their own families: 50 to 100 families.</li>
-        <li>Therapists are the channel: we reach families only through the therapist who already sees them.</li>
-        <li>Families use it free, and hosting is the only running cost.</li>
-      </ul>
-    </div>
-    <div class="phase">
-      <div class="when">Plan for after year one</div>
-      <h3>More languages</h3>
-      <ul>
-        <li>Other Tamil Nadu districts through the same kind of services and clinics.</li>
-        <li>More Indian languages, one content pack at a time. Malayalam comes second, since Kanyakumari borders Kerala.</li>
-      </ul>
-    </div>
-  </div>
-  <p class="small muted" style="margin-top:18px">Everything on this slide is a plan. No pilot, users or partnerships exist yet.</p>
-  <div class="foot"><span>Vernacura voice</span><span>15</span></div>
-</section>
-
-<!-- 16. Pilot metrics -->
-<section class="slide">
-  <p class="kicker">How we would know it worked</p>
-  <h2>Three pilot measures, set before the pilot starts</h2>
-  <div class="grid3">
-    <div class="card g">
-      <span class="pill g">Practice</span>
-      <div class="big g" style="margin-top:12px">60%</div>
-      <p>of families still practise on 5 or more days a week in weeks 9 to 12.</p>
-    </div>
-    <div class="card y">
-      <span class="pill">Scoring accuracy</span>
-      <div class="big y" style="margin-top:12px">85%</div>
-      <p>On 200 recordings from weeks 1 to 3, the app's right-or-wrong call matches the therapist's at least 85% of the time, and it calls fewer than 1 in 10 wrong attempts right.</p>
-    </div>
-    <div class="card t">
-      <span class="pill t">Outcome</span>
-      <div class="big" style="margin-top:12px">+10 points</div>
-      <p>Each child has 30 target words: 15 chosen at random go into the app, and 15 stay on the usual paper list. At weeks 0 and 12 a therapist from another clinic, blind to week and word set, scores all 30. Target: consonants correct rise at least 10 percentage points more on app words.</p>
-    </div>
-  </div>
-  <div class="foot"><span>Vernacura voice</span><span>16</span></div>
-</section>
-
-<!-- 17. Evidence, sustainability, ask -->
-<section class="slide">
-  <p class="kicker">Evidence so far, sustainability and ask</p>
-  <h2>What we have measured, who pays, and what we need</h2>
-  <div class="grid2" style="gap:28px;grid-template-columns:1.3fr 1fr">
-    <div class="rows roomy">
-      <p>We have tested the scorer only on synthetic Tamil text-to-speech, and never on children. The calibration script generates the 20 starter words with Microsoft's two Tamil neural voices (ta-IN Pallavi and Valluvar) as the parent and 14 other voices speaking Tamil as the "child", with pitch and formants raised by 35%. Constants are fitted on half the voices and words and tested on the other half. With the parent's other words recorded, the same word scores 50+ in 78% of held-out attempts. A word the parent has not recorded scores 50+ in 8%, and 3% if it has been recorded. Near-misses a child might say, such as kaar to taar or paal to paa, still score 50+ in 51%, so the scorer cannot reliably catch them yet. Real children will score differently.</p>
-      <p>The code has 252 unit tests and a 14-check end-to-end test. The test drives real Chrome with a fake microphone that plays Tamil speech, so words, attempts, the parent's note and the therapist's reply all go in by voice; the yes/no answers use the on-screen buttons because headless Chrome has no speech recognition.</p>
-      <p>The unit tests also cover the consent record, the screening rules, the family token, the sample family and the progress charts. The end-to-end run starts after the setup, with consent already recorded.</p>
-    </div>
-    <div class="rows roomy g">
+    <div>
+      <h3>Who pays</h3>
       <p>Families never pay. Later funding could come from per-clinic licences, CSR or health grants, or district procurement. These are options, and none is agreed with anyone yet.</p>
-      <p>Our ask: one partner speech therapist, and consented recordings of children so we can validate the scoring.</p>
-      <p>There are no real users yet, and no clinician has used it yet.</p>
-    </div>
-  </div>
-  <div class="foot"><span>Vernacura voice</span><span>17</span></div>
-</section>
-
-<!-- 18. Risks -->
-<section class="slide">
-  <p class="kicker">Risks</p>
-  <h2>What could go wrong, and what we do about it</h2>
-  <div class="grid2" style="gap:22px">
-    <div class="rows roomy t">
+      <h3>Risks to uptake, and what we do</h3>
       <p>Families may stop practising after a few weeks. We built a weekly goal of 5 days out of 7, a sticker for each session (never for being right) and a progress screen the parent can open. For the pilot we plan a weekly clip of the child's attempts for the parent, and the therapist calls any family that misses 3 days in a row.</p>
-      <p>A score can be wrong. The app compares a small child's voice with an adult's and could praise a wrong sound. The child sees only stars, the parent sees stars unless they switch the numbers on, and scores near the 50 line get encouragement instead of a correction. If the scoring fails, Vernacura becomes a recorder and reminder for the therapist.</p>
       <p>It needs a therapist, so it does not yet reach the families who most lack one. We say this openly and start where a therapist is available.</p>
-      <p>Speech recognition can change or be unavailable. Commands then fall back to buttons and notes to audio only. Scoring does not use speech recognition at all.</p>
-    </div>
-    <div class="rows roomy t">
-      <p>Privacy of children's recordings: everything stays on the device until the parent says yes to sending, except spoken parent commands and note dictation, which Chrome sends to Google's speech service. A child who talks during a command window can also be heard by it. Families are a random 6-digit code, with no names or phone numbers, and a secret token on the phone guards each family's data on the server. The demo PIN must become real therapist accounts before any pilot.</p>
-      <p>Children's data: India's DPDP Act 2023 requires verifiable parental consent. The app asks for it before the first recording: the parent says "yes" (<i class="tr">sari</i>, <span class="ta">சரி</span>) or taps ✓, and the phone stores the time and the method. Withdrawing it in Settings also deletes the family's sessions, notes and replies from the server. The pilot adds a written consent form and an ethics review with the partner clinic.</p>
       <p>Noise and the parent's voice: a noise check runs before every turn, a pitch check catches the parent talking over the child, and silence and crying never count as failures.</p>
     </div>
   </div>
-  <div class="foot"><span>Vernacura voice</span><span>18</span></div>
+  <p class="pg">A5</p>
 </section>
 
-<!-- 19. Roadmap -->
-<section class="slide">
-  <p class="kicker">What we build next (Round 3)</p>
-  <h2>Roadmap</h2>
-  <div class="grid2" style="gap:22px">
-    <div class="card">
+<!-- A6. Scoring, calibration, tests -->
+<section class="slide apx">
+  <p class="kicker">Appendix A6</p>
+  <h2>Appendix: how scoring works, calibration numbers, tests and the demo video</h2>
+  <div class="cols c3">
+    <div>
+      <h3>How an attempt is scored, in the browser</h3>
+      <ol>
+        <li>Both recordings are resampled to 16 kHz and trimmed of silence.</li>
+        <li>Each becomes MFCC features: 25 ms frames every 10 ms, 26 mel bands and 8 coefficients (loudness dropped), normalised per recording.</li>
+        <li>A small child's voice sits higher than an adult's, so the attempt is also compared with its frequencies scaled by 1.1 to 1.5.</li>
+        <li>Dynamic time warping lines up a slow child with a faster parent, frame by frame.</li>
+        <li>The distance per step maps to a score from 0 to 100. The best match over all of the word's references counts.</li>
+        <li>An attempt the parent marks "correct" (<i class="tr">karekt</i>) becomes an extra reference.</li>
+      </ol>
+      <p style="margin-top:6px">The parent records each word twice, so the target is the parent's own voice and Kanyakumari pronunciation is the right answer.</p>
+    </div>
+    <div>
+      <h3>Calibration, on synthetic voices only</h3>
+      <p>We have tested the scorer only on synthetic Tamil text-to-speech, and never on children. The calibration script generates the 20 starter words with Microsoft's two Tamil neural voices (ta-IN Pallavi and Valluvar) as the parent and 14 other voices speaking Tamil as the "child", with pitch and formants raised by 35%. Constants are fitted on half the voices and words and tested on the other half.</p>
+      <ul style="margin-top:6px">
+        <li>With the parent's other words recorded, the same word scores 50+ in 78% of held-out attempts.</li>
+        <li>A word the parent has not recorded scores 50+ in 8%, and 3% if it has been recorded.</li>
+        <li>Near-misses a child might say, such as kaar to taar or paal to paa, still score 50+ in 51%, so the scorer cannot reliably catch them yet.</li>
+      </ul>
+      <p style="margin-top:6px">Real children will score differently. A score can be wrong: a small child's voice is compared with an adult's and could be praised for a wrong sound. So the child sees only stars, the parent sees stars unless they switch the numbers on, and scores near the 50 line get encouragement in place of a correction. If the scoring fails, Vernacura becomes a recorder and reminder for the therapist.</p>
+    </div>
+    <div>
+      <h3>Tests</h3>
+      <p>252 unit tests on Node's built-in runner cover the scoring engine, command matching, the practice state machine, the server API, the consent record, the screening rules, the family token, the sample family and the progress charts.</p>
+      <p>A 14-check end-to-end test drives real Chrome with a fake microphone that plays Tamil speech, so words, attempts, the parent's note and the therapist's reply all go in by voice. The yes/no answers use the on-screen buttons because headless Chrome has no speech recognition. The run starts after the setup, with consent already recorded.</p>
+      <h3>The demo video</h3>
+      <p>One family's first day, in under three minutes, on the same Node server that <code>docker compose up</code> starts, with no API keys: the Tamil welcome, name and consent; the word tabs; recording "milk" (<i class="tr">paal</i>); 3 stars; a wrong sound on "fish" (<i class="tr">meen</i>) gets "listen" (<i class="tr">kelu</i>) and a cue, and the parent marks the closer try "correct"; TV noise, then "ball" (<i class="tr">pandhu</i>); the spoken note; the therapist's trend, word list and voice reply; and the reply and Progress screen on the parent's phone.</p>
+      <p>The voices are synthetic Tamil speech played into the microphone, with a pitch-raised voice as the child. The recording browser has no speech recognition, so the parent's commands are tapped there; the same commands work by voice in Chrome.</p>
+    </div>
+  </div>
+  <p class="pg">A6</p>
+</section>
+
+<!-- A7. Roadmap and sources -->
+<section class="slide apx">
+  <p class="kicker">Appendix A7</p>
+  <h2>Appendix: what we build next (Round 3), how to run it, and sources</h2>
+  <div class="cols c3">
+    <div>
+      <h3>Where we are now</h3>
+      <p>Round 1 was an Android prototype. Round 2 is this voice-first web prototype: in-browser scoring, spoken commands, a therapist screen with voice replies, spoken consent, a spoken screening, an English mode, a sample family, 92 practice items, and progress views for parents and therapists. It has not been used with children yet, and no clinician has used it yet.</p>
       <h3>Make it ready for a pilot</h3>
       <ul>
         <li>Therapist accounts and family linking in place of the shared PIN.</li>
@@ -592,7 +614,7 @@
         <li>Tamil prompts re-recorded with a human voice, and the screening reviewed by a clinician.</li>
       </ul>
     </div>
-    <div class="card y">
+    <div>
       <h3>Make scoring trustworthy</h3>
       <ul>
         <li>A labelling tool so a therapist can mark recorded attempts right or wrong.</li>
@@ -600,44 +622,27 @@
         <li>The scorer tuned for children's voices on consented recordings.</li>
         <li>Numbers for the therapist and stars for the family until that check passes.</li>
       </ul>
-    </div>
-    <div class="card g">
       <h3>Future options, not yet built</h3>
       <ul>
-        <li>On-device Tamil speech recognition for commands and notes, for example Whisper or AI4Bharat's IndicConformer models, to remove the internet dependency.</li>
+        <li>On-device Tamil speech recognition for commands and notes, for example Whisper or the IndicConformer models, to remove the internet dependency.</li>
         <li>Malayalam as the second language.</li>
       </ul>
+      <h3>Run it</h3>
+      <p>Code: github.com/arulebin/vernacura-voice. Live: vernacura-voice.onrender.com. To run it locally: <code>docker compose up</code>, then open http://localhost:3000. The demo therapist PIN is 1234. Open source, MIT licence.</p>
     </div>
-    <div class="card t">
-      <h3>Where we are now</h3>
-      <p>Round 1 was an Android prototype. Round 2 is this voice-first web prototype: in-browser scoring, spoken commands, a therapist screen with voice replies, spoken consent, a spoken screening, an English mode, a sample family, 92 practice items, and progress views for parents and therapists.</p>
-    </div>
-  </div>
-  <div class="foot"><span>Vernacura voice</span><span>19</span></div>
-</section>
-
-<!-- 20. Team + links -->
-<section class="slide title-slide">
-  <p class="kicker">Team and links</p>
-  <h1 style="font-size:54px">Vernacura voice</h1>
-  <p class="tag" style="font-size:26px">Thank you (<i class="tr">nandri</i>, <span class="ta" lang="ta">நன்றி</span>)</p>
-  <div class="grid2" style="margin-top:30px;max-width:1080px">
-    <div class="card">
-      <h3>Team</h3>
-      <p>Ebin A</p>
-      <p>Akash Roshan S</p>
-      <p>Jeswin A H</p>
-      <p class="muted small" style="margin-top:8px">Kanyakumari district, Tamil Nadu</p>
-    </div>
-    <div class="card">
-      <h3>Links</h3>
-      <p>Code: github.com/arulebin/vernacura-voice</p>
-      <p>Live: vernacura-voice.onrender.com</p>
-      <p>Demo video: linked in the submission</p>
-      <p class="muted small" style="margin-top:8px">To run it: <code>docker compose up</code>, then open http://localhost:3000. The demo therapist PIN is 1234. MIT licence.</p>
+    <div>
+      <h3>Sources</h3>
+      <p class="src">About 2,500 speech-language pathologists and audiologists in 2015: Indian Speech and Hearing Association (ISHA) estimate, via Mohan, Anjum and Rao, Int J Telerehabilitation 9(2), 2017.</p>
+      <p class="src">4.41 professionals per 100,000 people in 2022: Rehabilitation Council of India (RCI), via Ramkumar et al., PMC7615870.</p>
+      <p class="src">6.2% language delay in toddlers aged 12 to 35 months: Sidhu, Malhi and Jerath, Annals of Indian Academy of Neurology 2013; 16(3): 371 to 375.</p>
+      <p class="src">Child population of Tamil Nadu and Kanyakumari district: Census of India 2011. Tamil mother-tongue speakers: Census of India 2011, via the UNESCO World Atlas of Languages.</p>
+      <p class="src">Closest prior work: IEEE Xplore 9618759.</p>
+      <p class="src">Consent: India's Digital Personal Data Protection (DPDP) Act 2023. Screening red flags: the CDC's "act early" signs.</p>
+      <h3 style="margin-top:16px">Team</h3>
+      <p>Ebin A, Akash Roshan S and Jeswin A H, Kanyakumari district, Tamil Nadu.</p>
     </div>
   </div>
-  <p class="src" style="margin-top:26px;max-width:1080px">Sources: ISHA 2015 estimate via Mohan, Anjum and Rao, Int J Telerehabilitation 9(2), 2017. RCI 2022 ratio via Ramkumar et al., PMC7615870. Sidhu, Malhi and Jerath, Ann Indian Acad Neurol 2013; 16(3): 371 to 375. Census of India 2011 (child population; Tamil mother-tongue speakers via the UNESCO World Atlas of Languages). IEEE Xplore 9618759.</p>
+  <p class="pg">A7</p>
 </section>
 
 </body>
