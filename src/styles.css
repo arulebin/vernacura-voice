@@ -1941,3 +1941,86 @@ small .gloss,
   flex-direction: column;
   text-align: left;
 }
+
+/* ---------- practice on a phone: the command buttons stay on screen ---------- */
+
+.practice-bottom {
+  position: relative;
+}
+
+/* The Undo floats just above the command buttons instead of pushing them down. */
+.practice .undo-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 5;
+  box-shadow: var(--shadow);
+}
+
+.undo-text {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+@media (max-height: 920px) {
+  .practice {
+    gap: 10px;
+  }
+  .practice .stage {
+    gap: 6px;
+  }
+  .practice .picture {
+    width: min(72vw, 340px, 34dvh);
+    border-radius: 32px;
+  }
+  .practice .picture-emoji {
+    font-size: min(clamp(6rem, 30vw, 12rem), 17dvh);
+  }
+  .practice .picture-label {
+    font-size: 1.35rem;
+  }
+  .practice .star {
+    font-size: 2.4rem;
+  }
+  .practice .phrase {
+    min-height: 2.4em;
+  }
+  .practice .phrase-ta {
+    font-size: clamp(1.2rem, 4.8vw, 1.6rem);
+  }
+  .practice .phrase-en {
+    font-size: 0.9rem;
+  }
+  .practice .sample-check-off {
+    font-size: 0.8rem;
+  }
+  .btn-cmd {
+    min-height: 60px;
+  }
+}
+
+.home-resume {
+  flex-direction: column;
+  gap: 0;
+}
+
+.home-resume-dismiss {
+  align-self: flex-end;
+  min-height: 44px;
+  padding: 4px 14px;
+  border: none;
+  font-size: 0.95rem;
+}
+
+.note .yes-no .btn-yes {
+  flex: 1.6 1 0;
+}
+
+.note .yes-no .btn-no {
+  flex: 1 1 0;
+  padding: 8px 10px;
+  word-break: keep-all;
+  overflow-wrap: normal;
+}
