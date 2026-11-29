@@ -2,13 +2,18 @@
 
 import { useState } from 'react';
 import { clearAll } from '../store/db.js';
+import { T, label } from '../data/ui-text.js';
 
-function Toggle({ checked, onChange, title, detail }) {
+function Toggle({ checked, onChange, title, detail, showEnglish }) {
   return (
     <label className="toggle">
       <span className="toggle-text">
-        <strong>{title}</strong>
-        <small>{detail}</small>
+        <strong>
+          <T k={title} showEnglish={showEnglish} />
+        </strong>
+        <small>
+          <T k={detail} showEnglish={showEnglish} />
+        </small>
       </span>
       <input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       <span className="toggle-ui" aria-hidden="true" />
@@ -18,13 +23,13 @@ function Toggle({ checked, onChange, title, detail }) {
 
 export default function Settings({ settings, onChange, family, onFamily, onCleared, onBack }) {
   const [code, setCode] = useState(family);
-  const [codeMsg, setCodeMsg] = useState('');
+  const [codeMsg, setCodeMsg] = useState(''); // a UI-text key
   const [confirming, setConfirming] = useState(false);
   const [cleared, setCleared] = useState(false);
 
   const saveCode = () => {
-    if (onFamily(code.trim())) setCodeMsg('Family code saved.');
-    else setCodeMsg('The code must be exactly 6 digits.');
+    if (onFamily(code.trim())) setCodeMsg('codeSaved');
+    else setCodeMsg('codeInvalid');
   };
 
   const clear = async () => {
@@ -34,33 +39,41 @@ export default function Settings({ settings, onChange, family, onFamily, onClear
     setCleared(true);
   };
 
+  const en = settings.showEnglish;
+
   return (
     <main className="screen settings">
       <header className="bar">
         <button className="btn btn-quiet" onClick={onBack}>
-          ← Home
+          <T k="backHome" showEnglish={en} />
         </button>
-        <h1>Settings</h1>
+        <h1>
+          <T k="settings" showEnglish={en} />
+        </h1>
       </header>
 
       <section className="card">
         <Toggle
           checked={settings.pitchCheck}
           onChange={(v) => onChange({ pitchCheck: v })}
-          title="Parent voice check"
-          detail="Notices when a grown-up talks over the child and listens again. Turn off if it gets the child wrong."
+          title="pitchCheck"
+          detail="pitchCheckDetail"
+          showEnglish={en}
         />
         <Toggle
           checked={settings.showEnglish}
           onChange={(v) => onChange({ showEnglish: v })}
-          title="Show English"
-          detail="English meaning under each Tamil line."
+          title="showEnglish"
+          detail="showEnglishDetail"
+          showEnglish={en}
         />
       </section>
 
       <section className="card">
         <label className="field">
-          <span>Family code</span>
+          <span>
+            <T k="familyCode" showEnglish={en} />
+          </span>
           <input
             inputMode="numeric"
             pattern="\d{6}"
@@ -68,37 +81,54 @@ export default function Settings({ settings, onChange, family, onFamily, onClear
             value={code}
             onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
           />
-          <small>Your therapist sees your sessions under this code. Change it only to match another phone.</small>
+          <small>
+            <T k="familyCodeDetail" showEnglish={en} />
+          </small>
         </label>
         <button className="btn btn-secondary" onClick={saveCode} disabled={code === family}>
-          Save code
+          <T k="saveCode" showEnglish={en} />
         </button>
-        {codeMsg && <p className="hint">{codeMsg}</p>}
+        {codeMsg && (
+          <p className="hint">
+            <T k={codeMsg} showEnglish={en} />
+          </p>
+        )}
       </section>
 
       <section className="card danger-zone">
-        <h2>Clear data</h2>
-        <p className="hint">Deletes all recorded words, scores and stickers on this phone. Sessions already sent stay with the therapist.</p>
+        <h2>
+          <T k="clearData" showEnglish={en} />
+        </h2>
+        <p className="hint">
+          <T k="clearDataHint" showEnglish={en} />
+        </p>
         {!confirming ? (
           <button className="btn btn-quiet danger" onClick={() => setConfirming(true)}>
-            Clear all data…
+            <T k="clearAll" showEnglish={en} />
           </button>
         ) : (
-          <div className="confirm" role="alertdialog" aria-label="Confirm clearing data">
+          <div className="confirm" role="alertdialog" aria-label={label('confirmClear', en)}>
             <p>
-              <strong>Delete everything on this phone?</strong> This cannot be undone.
+              <strong>
+                <T k="deleteEverything" showEnglish={en} />
+              </strong>{' '}
+              <T k="cannotUndo" showEnglish={en} />
             </p>
             <div className="row">
               <button className="btn btn-danger" onClick={clear}>
-                Yes, delete
+                <T k="yesDelete" showEnglish={en} />
               </button>
               <button className="btn btn-secondary" onClick={() => setConfirming(false)}>
-                Keep my data
+                <T k="keepData" showEnglish={en} />
               </button>
             </div>
           </div>
         )}
-        {cleared && <p className="ok">All data cleared.</p>}
+        {cleared && (
+          <p className="ok">
+            <T k="cleared" showEnglish={en} />
+          </p>
+        )}
       </section>
     </main>
   );

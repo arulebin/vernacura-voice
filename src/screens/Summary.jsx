@@ -10,6 +10,7 @@ import { say } from '../voice/speak.js';
 import { listenForCommand, dictate, speechSupported } from '../voice/commands.js';
 import * as voiceCommands from '../voice/commands.js';
 import { Phrase, LevelMeter, useLevel, useAnswer, stopListeningIfPossible } from './Practice.jsx';
+import { T, t, label } from '../data/ui-text.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const wavB64 = (pcm) => toBase64(encodeWav(pcm, 16000));
@@ -143,12 +144,16 @@ export default function Summary({ session, family, settings, mic, ensureMic, onH
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session]);
 
+  const en = settings.showEnglish;
+
   if (!session) {
     return (
       <main className="screen summary">
-        <p className="hint">No words were practised this time.</p>
+        <p className="hint">
+          <T k="nothingPractised" showEnglish={en} />
+        </p>
         <button className="btn btn-primary" onClick={onHome}>
-          Home
+          <T k="home" showEnglish={en} />
         </button>
       </main>
     );
@@ -159,22 +164,34 @@ export default function Summary({ session, family, settings, mic, ensureMic, onH
   return (
     <main className="screen summary">
       <header className="bar">
-        <h1>Today's practice</h1>
+        <h1>
+          <T k="todaysPractice" showEnglish={en} />
+        </h1>
         <button className="btn btn-quiet" onClick={onHome}>
-          Home →
+          <T k="toHome" showEnglish={en} />
         </button>
       </header>
 
       <p className="summary-meta">
-        {session.results.length} words · about {minutes} min · this week {Math.min(goal.days, goal.goal)}/{goal.goal} days
+        <T
+          k="summaryMeta"
+          showEnglish={en}
+          vars={{ n: session.results.length, m: minutes, d: Math.min(goal.days, goal.goal), g: goal.goal }}
+        />
       </p>
 
       <table className="results">
         <thead>
           <tr>
-            <th scope="col">Word</th>
-            <th scope="col">Tries</th>
-            <th scope="col">Best</th>
+            <th scope="col">
+              <T k="colWord" showEnglish={en} />
+            </th>
+            <th scope="col">
+              <T k="colTries" showEnglish={en} />
+            </th>
+            <th scope="col">
+              <T k="colBest" showEnglish={en} />
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -189,17 +206,25 @@ export default function Summary({ session, family, settings, mic, ensureMic, onH
               <td>{r.tries}</td>
               <td>
                 {r.best == null ? '—' : r.best}
-                {r.override && <span className="badge" title="You marked an attempt correct">✓ you</span>}
+                {r.override && (
+                  <span className="badge" title={label('youMarked', en)}>
+                    ✓ <T k="you" showEnglish={en} />
+                  </span>
+                )}
               </td>
             </tr>
           ))}
         </tbody>
       </table>
-      <p className="hint">Scores compare your child's voice with your own recording. They are a guide, not a test.</p>
+      <p className="hint">
+        <T k="scoresGuide" showEnglish={en} />
+      </p>
 
       <section className="note">
-        <h2>Voice note for the therapist</h2>
-        <Phrase id={phrase} showEnglish={settings.showEnglish} />
+        <h2>
+          <T k="voiceNote" showEnglish={en} />
+        </h2>
+        <Phrase id={phrase} showEnglish={en} />
         {(step === 'recording' || step === 'asking') && <LevelMeter meterRef={meterRef} />}
         {step === 'recording' && (
           <>
@@ -207,19 +232,21 @@ export default function Summary({ session, family, settings, mic, ensureMic, onH
               {partial || '…'}
             </p>
             <button className="btn btn-secondary" onClick={() => micRef.current?.stop()}>
-              ■ Done talking
+              <span aria-hidden="true">■</span> <T k="doneTalking" showEnglish={en} />
             </button>
           </>
         )}
         {['review', 'sending', 'sent', 'failed', 'skipped'].includes(step) && (
           <label className="field">
-            <span>What we heard (you can fix it)</span>
+            <span>
+              <T k="whatWeHeard" showEnglish={en} />
+            </span>
             <textarea
               lang="ta"
               rows={3}
               value={transcript}
               onChange={(e) => setTranscript(e.target.value)}
-              placeholder={speechSupported() ? '' : 'Typing is optional; your voice note is attached.'}
+              placeholder={speechSupported() ? '' : t('typingOptional')}
               disabled={step === 'sending' || step === 'sent'}
             />
           </label>
@@ -227,39 +254,49 @@ export default function Summary({ session, family, settings, mic, ensureMic, onH
         {step === 'review' && (
           <div className="row yes-no">
             <button className="btn btn-yes" onClick={() => answer('yes')}>
-              ✓ <span lang="ta">அனுப்பு</span> {settings.showEnglish && <small>Send</small>}
+              <span aria-hidden="true">✓</span> <T k="yesSend" showEnglish={en} />
             </button>
             <button className="btn btn-no" onClick={() => answer('no')}>
-              ✗ <span lang="ta">வேண்டாம்</span> {settings.showEnglish && <small>Don't send</small>}
+              <span aria-hidden="true">✗</span> <T k="noDontSend" showEnglish={en} />
             </button>
           </div>
         )}
-        {step === 'sending' && <p className="hint">Sending…</p>}
-        {step === 'sent' && <p className="ok">Sent to the therapist ✓</p>}
+        {step === 'sending' && (
+          <p className="hint">
+            <T k="sending" showEnglish={en} />
+          </p>
+        )}
+        {step === 'sent' && (
+          <p className="ok">
+            <T k="sentToTherapist" showEnglish={en} />
+          </p>
+        )}
         {step === 'failed' && (
           <div className="row">
-            <p className="error">Couldn't reach the server.</p>
+            <p className="error">
+              <T k="sendFailed" showEnglish={en} />
+            </p>
             <button className="btn btn-primary" onClick={() => send(transcript)}>
-              Try again
+              <T k="tryAgain" showEnglish={en} />
             </button>
           </div>
         )}
         {step === 'skipped' && (
           <div className="row">
             <button className="btn btn-secondary" onClick={() => send(transcript)}>
-              Send after all
+              <T k="sendAfterAll" showEnglish={en} />
             </button>
           </div>
         )}
         {step === 'idle' && (
           <button className="btn btn-primary" onClick={recordNote}>
-            🎙️ Record a note
+            <span aria-hidden="true">🎙️</span> <T k="recordNote" showEnglish={en} />
           </button>
         )}
       </section>
 
       <button className="btn btn-primary btn-wide" onClick={onHome}>
-        Done
+        <T k="done" showEnglish={en} />
       </button>
     </main>
   );

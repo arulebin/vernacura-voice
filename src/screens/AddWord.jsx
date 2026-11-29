@@ -8,17 +8,22 @@ import { playPcm, beep } from '../audio/player.js';
 import { say } from '../voice/speak.js';
 import { listenForCommand } from '../voice/commands.js';
 import { Phrase, LevelMeter, useLevel, useAnswer, stopListeningIfPossible } from './Practice.jsx';
+import { T, label as ariaLabel } from '../data/ui-text.js';
 
-function WordGrid({ words, go }) {
+function WordGrid({ words, go, showEnglish: en }) {
   return (
     <main className="screen words">
       <header className="bar">
         <button className="btn btn-quiet" onClick={() => go('home')}>
-          ← Home
+          <T k="backHome" showEnglish={en} />
         </button>
-        <h1>Your words</h1>
+        <h1>
+          <T k="yourWords" showEnglish={en} />
+        </h1>
       </header>
-      <p className="hint">Tap a picture and say the word the way your family says it.</p>
+      <p className="hint">
+        <T k="wordsHint" showEnglish={en} />
+      </p>
       <div className="grid">
         {words.map((w) => {
           const done = w.refs.length > 0;
@@ -30,9 +35,13 @@ function WordGrid({ words, go }) {
               <span className="tile-label" lang="ta">
                 {w.label}
               </span>
-              <span className="tile-en">{w.en}</span>
+              {en && (
+                <span className="tile-en gloss" lang="en">
+                  {w.en}
+                </span>
+              )}
               {done && (
-                <span className="tick" aria-label="recorded">
+                <span className="tick" role="img" aria-label={ariaLabel('recorded', en)}>
                   ✓
                 </span>
               )}
@@ -48,7 +57,7 @@ function Recorder({ word, settings, mic, ensureMic, onSaved, go }) {
   const [label, setLabel] = useState(word.label);
   const [step, setStep] = useState('ready'); // ready | opening | take1 | take2 | review | ask | saving | saved | error
   const [phrase, setPhrase] = useState(null);
-  const [msg, setMsg] = useState('');
+  const [msg, setMsg] = useState(''); // a UI-text key
   const [meterRef, onLevel] = useLevel();
   const [waitTap, answer] = useAnswer();
   const micRef = useRef(mic);
@@ -102,7 +111,7 @@ function Recorder({ word, settings, mic, ensureMic, onSaved, go }) {
     if (!alive.current) return;
     if (!m) {
       setStep('error');
-      setMsg('The microphone is blocked. Allow it in the browser and try again.');
+      setMsg('micBlocked');
       return;
     }
     micRef.current = m;
@@ -135,14 +144,14 @@ function Recorder({ word, settings, mic, ensureMic, onSaved, go }) {
     } catch (e) {
       if (!alive.current) return;
       setStep('error');
-      setMsg(e?.message === 'silence' ? "We didn't hear the word. Move closer to the phone and try again." : 'Something went wrong. Try again.');
+      setMsg(e?.message === 'silence' ? 'notHeard' : 'somethingWrong');
     }
   };
 
   const saveName = async () => {
     await renameWord(word.id, label.trim() || word.ta);
     await onSaved();
-    setMsg('Name saved.');
+    setMsg('nameSaved');
   };
 
   const remove = async () => {
@@ -153,14 +162,18 @@ function Recorder({ word, settings, mic, ensureMic, onSaved, go }) {
 
   const busy = ['opening', 'take1', 'take2', 'review', 'ask', 'saving'].includes(step);
   const recorded = word.refs.length > 0;
+  const en = settings.showEnglish;
+  const stepClass = (now, done) => (now.includes(step) ? 'now' : done.includes(step) ? 'done' : '');
 
   return (
     <main className="screen add">
       <header className="bar">
         <button className="btn btn-quiet" onClick={() => go('words')}>
-          ← Words
+          <T k="backWords" showEnglish={en} />
         </button>
-        <h1>Record a word</h1>
+        <h1>
+          <T k="recordWord" showEnglish={en} />
+        </h1>
       </header>
 
       <div className="picture picture-small">
@@ -170,19 +183,27 @@ function Recorder({ word, settings, mic, ensureMic, onSaved, go }) {
       </div>
 
       <label className="field">
-        <span>Your family's word for this picture</span>
+        <span>
+          <T k="familyWord" showEnglish={en} />
+        </span>
         <input lang="ta" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={40} disabled={busy} />
         <small>
-          Starter word: <span lang="ta">{word.ta}</span> ({word.en})
+          <T k="starterWord" showEnglish={en} vars={{ ta: word.ta, en: word.en }} />
         </small>
       </label>
 
-      <Phrase id={phrase} showEnglish={settings.showEnglish} />
+      <Phrase id={phrase} showEnglish={en} />
 
-      <ol className="steps" aria-label="Steps">
-        <li className={step === 'take1' ? 'now' : ['take2', 'review', 'ask', 'saving', 'saved'].includes(step) ? 'done' : ''}>Say it after the beep</li>
-        <li className={step === 'take2' ? 'now' : ['review', 'ask', 'saving', 'saved'].includes(step) ? 'done' : ''}>Say it once more</li>
-        <li className={['review', 'ask'].includes(step) ? 'now' : ['saving', 'saved'].includes(step) ? 'done' : ''}>Check it sounds right</li>
+      <ol className="steps" aria-label={ariaLabel('steps', en)}>
+        <li className={stepClass(['take1'], ['take2', 'review', 'ask', 'saving', 'saved'])}>
+          <T k="step1" showEnglish={en} />
+        </li>
+        <li className={stepClass(['take2'], ['review', 'ask', 'saving', 'saved'])}>
+          <T k="step2" showEnglish={en} />
+        </li>
+        <li className={stepClass(['review', 'ask'], ['saving', 'saved'])}>
+          <T k="step3" showEnglish={en} />
+        </li>
       </ol>
 
       <LevelMeter meterRef={meterRef} />
@@ -190,10 +211,10 @@ function Recorder({ word, settings, mic, ensureMic, onSaved, go }) {
       {step === 'ask' && (
         <div className="row yes-no">
           <button className="btn btn-yes" onClick={() => answer('yes')}>
-            ✓ <span lang="ta">சரி</span> {settings.showEnglish && <small>Yes, save</small>}
+            <span aria-hidden="true">✓</span> <T k="yesSave" showEnglish={en} />
           </button>
           <button className="btn btn-no" onClick={() => answer('no')}>
-            ✗ <span lang="ta">வேண்டாம்</span> {settings.showEnglish && <small>No, again</small>}
+            <span aria-hidden="true">✗</span> <T k="noAgain" showEnglish={en} />
           </button>
         </div>
       )}
@@ -201,26 +222,35 @@ function Recorder({ word, settings, mic, ensureMic, onSaved, go }) {
       {(step === 'ready' || step === 'error' || step === 'saved') && (
         <div className="row">
           <button className="btn btn-primary" onClick={flow}>
-            🎙️ {step === 'saved' || recorded ? 'Record again' : 'Start recording'}
+            <span aria-hidden="true">🎙️</span>{' '}
+            <T k={step === 'saved' || recorded ? 'recordAgain' : 'startRecording'} showEnglish={en} />
           </button>
           {step === 'saved' && (
             <button className="btn btn-secondary" onClick={() => go('words')}>
-              Next word
+              <T k="nextWord" showEnglish={en} />
             </button>
           )}
         </div>
       )}
 
-      {step === 'saved' && <p className="ok">Saved ✓</p>}
-      {msg && <p className={step === 'error' ? 'error' : 'ok'}>{msg}</p>}
+      {step === 'saved' && (
+        <p className="ok">
+          <T k="saved" showEnglish={en} />
+        </p>
+      )}
+      {msg && (
+        <p className={step === 'error' ? 'error' : 'ok'}>
+          <T k={msg} showEnglish={en} />
+        </p>
+      )}
 
       {recorded && !busy && (
         <div className="row row-small">
           <button className="btn btn-quiet" onClick={saveName} disabled={label === word.label}>
-            Save name only
+            <T k="saveNameOnly" showEnglish={en} />
           </button>
           <button className="btn btn-quiet danger" onClick={remove}>
-            Delete recording
+            <T k="deleteRecording" showEnglish={en} />
           </button>
         </div>
       )}
@@ -230,6 +260,6 @@ function Recorder({ word, settings, mic, ensureMic, onSaved, go }) {
 
 export default function AddWord({ wordId, words, settings, mic, ensureMic, onSaved, go }) {
   const word = wordId && words.find((w) => w.id === wordId);
-  if (!word) return <WordGrid words={words} go={go} />;
+  if (!word) return <WordGrid words={words} go={go} showEnglish={settings.showEnglish} />;
   return <Recorder word={word} settings={settings} mic={mic} ensureMic={ensureMic} onSaved={onSaved} go={go} />;
 }
