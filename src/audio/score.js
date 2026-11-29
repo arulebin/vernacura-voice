@@ -196,7 +196,8 @@ export function scoreAttempt(attemptPcm, refs, rate = TARGET_RATE, opts = {}) {
   if (duration < LIMITS.minSeconds) return { status: 'too_short', duration, pitch };
   // Against the longest reference, so a short parent take does not turn a
   // slow but real attempt into an "odd sound".
-  const refDuration = Math.max(0.3, ...refs.map((r) => r.duration));
+  // At least 0.5 s: a parent's quick syllable (மா) must not make a child's stretched one "too long".
+  const refDuration = Math.max(0.5, ...refs.map((r) => r.duration));
   if (duration > LIMITS.maxLengthRatio * refDuration) {
     return { status: 'too_long', duration, pitch };
   }

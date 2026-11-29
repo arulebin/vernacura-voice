@@ -362,8 +362,8 @@ export default function Practice({ words, mic, ensureMic, settings, onDone }) {
 
       <section className="stage">
         <div className={`picture ${view.phase === 'listening' ? 'is-listening' : ''}`} aria-live="polite">
-          <span className="picture-emoji" role="img" aria-label={w?.en || 'picture'}>
-            {w?.emoji || '🌼'}
+          <span className={`picture-emoji ${w?.glyph ? 'picture-glyph' : ''}`} role="img" aria-label={w?.en || 'picture'} lang={w?.glyph ? 'ta' : undefined}>
+            {w?.glyph || w?.emoji || '🌼'}
           </span>
           {w && (
             <span className="picture-label" lang="ta">

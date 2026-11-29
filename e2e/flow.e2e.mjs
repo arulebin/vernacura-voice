@@ -83,8 +83,14 @@ async function openBrowser(profileDir, wav) {
   });
   // Both "parent" and "child" are the same synthetic voice here, so the
   // parent-overlap pitch check must be off (as the demo script also says).
+  // The first-run setup (welcome, child's name, spoken consent) is skipped here: this test
+  // covers the practice flow. The parent has already agreed, as the consent step records.
   await ctx.addInitScript(() => {
     localStorage.setItem('vernacura.settings', JSON.stringify({ pitchCheck: false, showEnglish: true }));
+    localStorage.setItem('vernacura.onboarded', '1');
+    if (!localStorage.getItem('vernacura.consent')) {
+      localStorage.setItem('vernacura.consent', JSON.stringify({ at: new Date().toISOString(), method: 'tap', version: 1 }));
+    }
   });
   const page = ctx.pages()[0] || (await ctx.newPage());
   const errors = [];
