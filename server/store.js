@@ -5,7 +5,13 @@
 //   sessions/<id>/note.wav          parent's spoken note
 //   sessions/<id>/clips/<wordId>.wav best attempt per word
 //   sessions/<id>/reply.wav         therapist's voice reply
-//   families/<family>.json          therapist's suggested words: { words: [ids], updatedAt }
+//   families/<family>.json          { words: [ids], updatedAt, tokenHash? }: the therapist's
+//                                   suggested words, and sha256(family token) once a phone
+//                                   has claimed the code with its first upload
+//
+// An in-memory index (session id → family, startedAt, createdAt) is built from sessions/ when
+// the store is created and kept up to date on every write, so a family's replies are read from
+// that family's files only. The files stay the source of truth.
 //
 // Callers (server/index.js) validate ids before they reach here; the store re-checks them so a
 // bad id can never become a path outside dataDir.
@@ -17,6 +23,7 @@ export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 export const WORD_ID_RE = /^[a-z0-9_-]{1,40}$/;
 export const FAMILY_RE = /^\d{6}$/;
 export const MAX_WORD_LIST = 80;
+const HASH_RE = /^[0-9a-f]{64}$/;
 
 function assertId(id) {
   if (typeof id !== 'string' || !UUID_RE.test(id)) throw new Error('bad session id');
@@ -26,6 +33,15 @@ function assertWordId(wordId) {
 }
 function assertFamily(family) {
   if (typeof family !== 'string' || !FAMILY_RE.test(family)) throw new Error('bad family code');
+}
+function assertHash(hash) {
+  if (typeof hash !== 'string' || !HASH_RE.test(hash)) throw new Error('bad token hash');
+}
+
+/** Constant-time comparison of two sha256 hex digests. */
+export function hashesEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || !HASH_RE.test(a) || !HASH_RE.test(b)) return false;
+  return crypto.timingSafeEqual(Buffer.from(a, 'hex'), Buffer.from(b, 'hex'));
 }
 
 async function exists(p) {
@@ -50,6 +66,21 @@ async function writeAtomic(file, data) {
   }
 }
 
+// Runs fn() after every earlier call with the same key has settled (per-key mutex).
+function keyedLock() {
+  const tails = new Map();
+  return (key, fn) => {
+    const prev = tails.get(key) || Promise.resolve();
+    const run = prev.then(fn, fn);
+    const tail = run.catch(() => {});
+    tails.set(key, tail);
+    tail.then(() => {
+      if (tails.get(key) === tail) tails.delete(key);
+    });
+    return run;
+  };
+}
+
 export function createStore(dataDir = path.resolve('data')) {
   const root = path.resolve(dataDir);
   const sessionsDir = path.join(root, 'sessions');
@@ -58,6 +89,8 @@ export function createStore(dataDir = path.resolve('data')) {
 
   const jsonPath = (id) => (assertId(id), path.join(sessionsDir, `${id}.json`));
   const dirOf = (id) => (assertId(id), path.join(sessionsDir, id));
+
+  const withFamily = keyedLock();
 
   // Strictly increasing timestamps so "newest first" is stable even within one millisecond.
   let lastStamp = 0;
@@ -79,12 +112,92 @@ export function createStore(dataDir = path.resolve('data')) {
     await writeAtomic(jsonPath(session.id), JSON.stringify(session, null, 2));
   }
 
+  // ---------- session index ----------
+
+  /** id → { family, startedAt, createdAt } */
+  const index = new Map();
+  const indexEntry = (s) => ({ family: s.family, startedAt: s.startedAt ?? null, createdAt: String(s.createdAt ?? '') });
+
+  async function buildIndex() {
+    let names;
+    try {
+      names = await fs.readdir(sessionsDir);
+    } catch (err) {
+      if (err.code === 'ENOENT') return;
+      throw err;
+    }
+    for (const name of names) {
+      if (!name.endsWith('.json')) continue;
+      const id = name.slice(0, -5);
+      if (!UUID_RE.test(id)) continue;
+      try {
+        const s = await readSession(id);
+        if (s && typeof s.family === 'string') index.set(id, indexEntry(s));
+      } catch {
+        // skip a corrupt file rather than failing the whole store
+      }
+    }
+  }
+
+  const ready = buildIndex();
+  ready.catch(() => {}); // surfaced by the first call that awaits it
+
+  // Ids for one family (or all), newest first by server receive time.
+  function idsNewestFirst(family) {
+    const rows = [];
+    for (const [id, e] of index) if (family === undefined || e.family === family) rows.push([id, e.createdAt]);
+    rows.sort((a, b) => b[1].localeCompare(a[1]));
+    return rows.map((r) => r[0]);
+  }
+
+  async function readMany(ids) {
+    const out = [];
+    for (const id of ids) {
+      try {
+        const s = await readSession(id);
+        if (s) out.push(s);
+        else index.delete(id); // removed outside the store
+      } catch {
+        // skip a corrupt file rather than failing the whole listing
+      }
+    }
+    return out;
+  }
+
+  // ---------- family file ----------
+
+  // { words, updatedAt, tokenHash } with defaults; null when missing. Throws on a corrupt file.
+  async function readFamily(family) {
+    let raw;
+    try {
+      raw = await fs.readFile(familyPath(family), 'utf8');
+    } catch (err) {
+      if (err.code === 'ENOENT') return null;
+      throw err;
+    }
+    const data = JSON.parse(raw);
+    return {
+      words: Array.isArray(data?.words) ? data.words.filter((w) => typeof w === 'string' && WORD_ID_RE.test(w)) : [],
+      updatedAt: typeof data?.updatedAt === 'string' ? data.updatedAt : null,
+      tokenHash: typeof data?.tokenHash === 'string' && HASH_RE.test(data.tokenHash) ? data.tokenHash : null,
+    };
+  }
+
+  async function writeFamily(family, record) {
+    const out = { words: record.words ?? [], updatedAt: record.updatedAt ?? null };
+    if (record.tokenHash) out.tokenHash = record.tokenHash;
+    await writeAtomic(familyPath(family), JSON.stringify(out, null, 2));
+  }
+
   return {
     root,
+    ready,
 
     // session: { family, startedAt, endedAt, results, transcript }; note: Buffer|null;
     // clips: { [wordId]: Buffer }. Returns the new id.
     async createSession(session, { note = null, clips = {} } = {}) {
+      await ready;
+      assertFamily(session.family);
       const id = crypto.randomUUID();
       const dir = dirOf(id);
       const clipIds = Object.keys(clips);
@@ -105,6 +218,7 @@ export function createStore(dataDir = path.resolve('data')) {
         createdAt: stamp(),
       };
       await writeSession(record);
+      index.set(id, indexEntry(record));
       return id;
     },
 
@@ -112,27 +226,17 @@ export function createStore(dataDir = path.resolve('data')) {
 
     // All sessions, newest first (by server receive time).
     async listSessions() {
-      let names;
-      try {
-        names = await fs.readdir(sessionsDir);
-      } catch (err) {
-        if (err.code === 'ENOENT') return [];
-        throw err;
-      }
-      const out = [];
-      for (const name of names) {
-        if (!name.endsWith('.json')) continue;
-        const id = name.slice(0, -5);
-        if (!UUID_RE.test(id)) continue;
-        try {
-          const s = await readSession(id);
-          if (s) out.push(s);
-        } catch {
-          // skip a corrupt file rather than failing the whole listing
-        }
-      }
-      out.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
-      return out;
+      await ready;
+      return readMany(idsNewestFirst());
+    },
+
+    // Number of stored sessions for a family (from the index, no file reads).
+    async countSessions(family) {
+      await ready;
+      assertFamily(family);
+      let n = 0;
+      for (const e of index.values()) if (e.family === family) n++;
+      return n;
     },
 
     // Absolute path to a stored WAV, or null if it does not exist.
@@ -169,36 +273,85 @@ export function createStore(dataDir = path.resolve('data')) {
     },
 
     // Therapist's suggested word list for a family: { words, updatedAt }, or null if never set.
+    // Never returns the token hash.
     async getWordList(family) {
-      let raw;
+      let rec;
       try {
-        raw = await fs.readFile(familyPath(family), 'utf8');
+        rec = await readFamily(family);
       } catch (err) {
-        if (err.code === 'ENOENT') return null;
+        if (err instanceof SyntaxError) return null; // a corrupt file reads as "not set" rather than failing the parent's screen
         throw err;
       }
-      try {
-        const data = JSON.parse(raw);
-        const words = Array.isArray(data?.words) ? data.words.filter((w) => typeof w === 'string' && WORD_ID_RE.test(w)) : [];
-        return { words, updatedAt: typeof data?.updatedAt === 'string' ? data.updatedAt : null };
-      } catch {
-        return null; // a corrupt file reads as "not set" rather than failing the parent's screen
-      }
+      return rec ? { words: rec.words, updatedAt: rec.updatedAt } : null;
     },
 
     // Replace a family's word list (ids already validated by the caller; re-checked here).
+    // Keeps the family's token binding.
     async setWordList(family, words) {
-      const file = familyPath(family);
+      assertFamily(family);
       if (!Array.isArray(words) || words.length > MAX_WORD_LIST) throw new Error('bad word list');
       words.forEach(assertWordId);
-      const record = { words: [...new Set(words)], updatedAt: stamp() };
-      await writeAtomic(file, JSON.stringify(record, null, 2));
-      return record;
+      return withFamily(family, async () => {
+        let prev = null;
+        try {
+          prev = await readFamily(family);
+        } catch (err) {
+          if (!(err instanceof SyntaxError)) throw err;
+        }
+        const record = { words: [...new Set(words)], updatedAt: stamp() };
+        await writeFamily(family, { ...record, tokenHash: prev?.tokenHash ?? null });
+        return record;
+      });
     },
 
-    // Replies for one family: unheard first, then newest first.
+    /**
+     * Upload-time check of a family's token: binds the code to tokenHash when no token is bound
+     * yet. → 'bound' (just claimed) | 'ok' (matches) | 'mismatch'.
+     */
+    async claimFamily(family, tokenHash) {
+      assertFamily(family);
+      assertHash(tokenHash);
+      return withFamily(family, async () => {
+        const rec = await readFamily(family);
+        if (rec?.tokenHash) return hashesEqual(rec.tokenHash, tokenHash) ? 'ok' : 'mismatch';
+        await writeFamily(family, { words: rec?.words ?? [], updatedAt: rec?.updatedAt ?? null, tokenHash });
+        return 'bound';
+      });
+    },
+
+    /** Read-time check, never binds. → 'ok' | 'mismatch' | 'unbound'. */
+    async checkFamily(family, tokenHash) {
+      assertFamily(family);
+      assertHash(tokenHash);
+      const rec = await readFamily(family);
+      if (!rec?.tokenHash) return 'unbound';
+      return hashesEqual(rec.tokenHash, tokenHash) ? 'ok' : 'mismatch';
+    },
+
+    /**
+     * Remove everything held for a family: each session's JSON, note, clips and reply, and the
+     * family file (word list and token binding). → { sessions: number removed }.
+     */
+    async deleteFamily(family) {
+      await ready;
+      assertFamily(family);
+      return withFamily(family, async () => {
+        const ids = idsNewestFirst(family);
+        for (const id of ids) {
+          await fs.rm(dirOf(id), { recursive: true, force: true });
+          await fs.rm(jsonPath(id), { force: true });
+          index.delete(id);
+        }
+        await fs.rm(familyPath(family), { force: true });
+        return { sessions: ids.length };
+      });
+    },
+
+    // Replies for one family: unheard first, then newest first. Reads only that family's files.
     async listReplies(family) {
-      const sessions = await this.listSessions();
+      await ready;
+      assertFamily(family);
+      const sessions = await readMany(idsNewestFirst(family));
       return sessions
         .filter((s) => s.family === family && s.reply)
         .map((s) => ({ sessionId: s.id, createdAt: s.reply.createdAt, heard: Boolean(s.reply.heard) }))
