@@ -71,6 +71,7 @@ export default function Summary({ session, family, settings, mic, ensureMic, onH
       startedAt: session.startedAt,
       endedAt: session.endedAt,
       results: session.results,
+      ...(session.sample ? { sample: true } : {}),
       transcript: text || '',
       ...(noteRef.current?.length ? { noteWav: wavB64(noteRef.current) } : {}),
       bestClips: clips,

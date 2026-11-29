@@ -671,3 +671,99 @@ test('settings.wordsPerSession shortens the session (sample family: 3 words)', a
   const out5 = await run(words, m5);
   assert.equal(out5.selected.length, 5);
 });
+
+// ---------- correct can be undone; result flags for the therapist ----------
+
+test('correct then undo: the try keeps its real score and the added reference is removed', async () => {
+  const prepared = [];
+  const states = [];
+  const m = mock({ scores: [60, 90], commands: [{ command: 'correct', heard: 'correct' }] });
+  m.deps.prepareRef = (pcm) => (prepared.push(pcm), { pitch: 220, duration: 0.5, extra: true });
+  const refsSeen = [];
+  const origScore = m.deps.score;
+  m.deps.score = (pcm, refs, w) => (refsSeen.push(refs.length), origScore(pcm, refs, w));
+  let offered = 0;
+  m.deps.offerUndo = async (ms) => {
+    offered = ms;
+    return true;
+  };
+  const out = await run([word('a')], m, undefined, { onState: (s) => states.push(s) });
+  assert.equal(offered, 5000, 'the Undo is on offer for 5 s');
+  assert.ok(states.some((s) => s.undo === true), 'the screen is told to show Undo');
+  assert.equal(states.at(-1).undo, false);
+  const r = out.results[0];
+  assert.equal(r.override, false);
+  assert.deepEqual(r.scores, [60, 90], 'after the undo the word goes on to the next try');
+  assert.equal(r.best, 90);
+  assert.equal(out.attempts[0].score, 60);
+  assert.equal(out.attempts[0].override, false);
+  assert.equal('rawScore' in out.attempts[0], false);
+  assert.equal(out.newRefs.a, undefined, 'no extra reference is saved');
+  assert.deepEqual(refsSeen, [1, 1], 'the next try is scored without the undone reference');
+  assert.deepEqual(m.says(), ['good', 'great', 'great', 'done_session']);
+});
+
+test('correct with the Undo not taken stays an override with its reference', async () => {
+  const m = mock({ scores: [60], commands: [{ command: 'correct', heard: 'correct' }] });
+  m.deps.prepareRef = () => ({ pitch: 220, duration: 0.5, extra: true });
+  m.deps.offerUndo = async () => false;
+  const out = await run([word('a')], m);
+  assert.equal(out.results[0].override, true);
+  assert.equal(out.attempts[0].score, 100);
+  assert.equal(out.newRefs.a.length, 1);
+});
+
+test('correct then undo on the last try ends the word with the real score', async () => {
+  const m = mock({ scores: [40, 40, 40], commands: [{}, {}, { command: 'correct', heard: 'correct' }] });
+  m.deps.offerUndo = async () => true;
+  const out = await run([word('a'), word('b')], m);
+  assert.deepEqual(out.results[0].scores, [40, 40, 40]);
+  assert.equal(out.results[0].override, false);
+  assert.equal(out.results[0].best, 40);
+  assert.equal(out.results[1].wordId, 'b');
+});
+
+test('ending the session during the Undo window keeps the word, still marked correct', async () => {
+  const ctl = new AbortController();
+  const m = mock({ scores: [60], commands: [{ command: 'correct', heard: 'correct' }] });
+  m.deps.offerUndo = () => {
+    ctl.abort(); // parent ends the session while Undo is showing
+    return Promise.resolve(false);
+  };
+  const out = await run([word('a'), word('b')], m, undefined, { signal: ctl.signal });
+  assert.equal(out.status, 'ended_early');
+  assert.deepEqual(out.results.map((r) => [r.wordId, r.override]), [['a', true]]);
+});
+
+test('matchedExtra: the best try matched an approved child attempt', async () => {
+  const m = mock({ scores: [{ status: 'ok', score: 80, bestRefExtra: true }, { status: 'ok', score: 70 }] });
+  const out = await run([word('a'), word('b')], m);
+  assert.equal(out.results[0].matchedExtra, true);
+  assert.equal('matchedExtra' in out.results[1], false);
+});
+
+test('matchedExtra only counts the try that gave the best score', async () => {
+  const m = mock({ scores: [{ status: 'ok', score: 55, bestRefExtra: true }, { status: 'ok', score: 90 }] });
+  const out = await run([word('a')], m);
+  assert.equal(out.results[0].best, 90);
+  assert.equal('matchedExtra' in out.results[0], false);
+});
+
+test('sampleVoice is set on results for sample-voice words only', async () => {
+  const m = mock({ scores: [90, 90] });
+  const out = await run([word('a', 1, { sample: true }), word('b')], m);
+  assert.equal(out.results.find((r) => r.wordId === 'a').sampleVoice, true);
+  assert.equal('sampleVoice' in out.results.find((r) => r.wordId === 'b'), false);
+});
+
+test('a partial session ended mid-word keeps the flags of the word in progress', async () => {
+  const ctl = new AbortController();
+  const m = mock({ scores: [{ status: 'ok', score: 45, bestRefExtra: true }] });
+  m.deps.listenForCommand = async () => {
+    ctl.abort();
+    return { command: null, heard: '' };
+  };
+  const out = await run([word('a', 1, { sample: true }), word('b')], m, undefined, { signal: ctl.signal });
+  assert.equal(out.status, 'ended_early');
+  assert.deepEqual(out.results.map((r) => [r.wordId, r.tries, r.matchedExtra, r.sampleVoice]), [['a', 1, true, true]]);
+});

@@ -5,8 +5,8 @@
 // play take 1 back → ask_ok → spoken yes/no (or the ✓/✗ buttons) → save.
 
 import { useEffect, useRef, useState } from 'react';
-import { saveWord, renameWord, deleteWord } from '../store/db.js';
-import { playPcm, beep } from '../audio/player.js';
+import { saveWord, renameWord, deleteWord, removeExtraRef } from '../store/db.js';
+import { playPcm, beep, stopPlayback } from '../audio/player.js';
 import { say } from '../voice/speak.js';
 import { listenForCommand } from '../voice/commands.js';
 import { Phrase, LevelMeter, useLevel, useAnswer, stopListeningIfPossible } from './Practice.jsx';
@@ -15,6 +15,7 @@ import { isTamil, wordParts } from '../data/lang.js';
 import { TC, labelC } from '../data/ui-text-content.js';
 import { CATEGORIES, LEVELS, categoryOf, suggestedFirst } from '../data/words.js';
 import * as api from '../api.js';
+import { TX, labelX } from '../data/ui-text-parent.js';
 import './addword.css';
 
 const FAMILY_KEY = 'vernacura.family';
@@ -314,6 +315,34 @@ function Recorder({ word, settings, mic, ensureMic, onSaved, go }) {
     go('words');
   };
 
+  // Child tries the parent marked correct (extra references): play one, or remove it.
+  const approved = word.refs
+    .map((pcm, i) => ({ pcm, extra: Boolean(word.extras?.[i]), slot: word.slots?.[i] ?? i }))
+    .filter((r) => r.extra);
+  const [playingSlot, setPlayingSlot] = useState(null);
+  const playApproved = async (r) => {
+    if (playingSlot != null) {
+      stopPlayback();
+      return;
+    }
+    setPlayingSlot(r.slot);
+    try {
+      await playPcm(r.pcm);
+    } catch {
+      /* ignore */
+    }
+    if (alive.current) setPlayingSlot(null);
+  };
+  const removeApproved = async (r) => {
+    stopPlayback();
+    try {
+      await removeExtraRef(word.id, r.slot);
+      await onSaved();
+    } catch {
+      setMsg('somethingWrong');
+    }
+  };
+
   const busy = ['opening', 'take1', 'take2', 'review', 'ask', 'saving'].includes(step);
   const recorded = word.refs.length > 0;
   const en = settings.showEnglish;
@@ -428,6 +457,37 @@ function Recorder({ word, settings, mic, ensureMic, onSaved, go }) {
         <p className={step === 'error' ? 'error' : 'ok'}>
           <T k={msg} showEnglish={en} />
         </p>
+      )}
+
+      {approved.length > 0 && !busy && (
+        <section className="aw-approved" aria-labelledby="aw-approved-title">
+          <h2 id="aw-approved-title">
+            <TX k="approvedTitle" showEnglish={en} />
+          </h2>
+          <p className="hint">
+            <TX k="approvedHint" showEnglish={en} />
+          </p>
+          <ul className="aw-approved-list">
+            {approved.map((r, n) => (
+              <li key={r.slot}>
+                <span className="aw-approved-name">
+                  <TX k="approvedN" showEnglish={en} vars={{ n: n + 1 }} />
+                </span>
+                <button
+                  className="btn btn-quiet"
+                  onClick={() => playApproved(r)}
+                  aria-label={`${labelX('play', en)} ${n + 1}`}
+                  disabled={playingSlot != null && playingSlot !== r.slot}
+                >
+                  <span aria-hidden="true">{playingSlot === r.slot ? '■' : '▶'}</span>
+                </button>
+                <button className="btn btn-quiet danger" onClick={() => removeApproved(r)}>
+                  <TX k="remove" showEnglish={en} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {recorded && !busy && (

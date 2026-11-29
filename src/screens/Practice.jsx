@@ -216,6 +216,27 @@ export default function Practice({ words, mic, ensureMic, settings, onDone, regi
   const statusRef = useRef(status);
   statusRef.current = status;
   const leftRef = useRef(false); // the parent chose to end the session early
+  // The Undo after "correct": settle(true | false) while it is on offer.
+  const undoRef = useRef(null);
+  const [undoOpen, setUndoOpen] = useState(false);
+  const offerUndo = useCallback(
+    (ms) =>
+      new Promise((resolve) => {
+        let settled = false;
+        const settle = (v) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          if (undoRef.current === settle) undoRef.current = null;
+          setUndoOpen(false);
+          resolve(v);
+        };
+        const timer = setTimeout(() => settle(false), ms);
+        undoRef.current = settle;
+        setUndoOpen(true);
+      }),
+    [],
+  );
   const [burst, setBurst] = useState(0);
   const [meterRef, onLevel] = useLevel();
   // Sample-family words skip the parent-voice checks; a sample-only session is 3 words.
@@ -268,9 +289,19 @@ export default function Practice({ words, mic, ensureMic, settings, onDone, regi
       } catch {
         /* storage failures must not trap the family on this screen */
       }
+      // Every word in the sample voice: the therapist screen labels the session a sample.
+      const sample = a.results.length > 0 && a.results.every((r) => r.sampleVoice);
       onDone(
         a.results.length
-          ? { id: a.sessionId, startedAt: a.startedAt, endedAt, results: a.results, bestClips: a.bestClips, status: finalStatus }
+          ? {
+              id: a.sessionId,
+              startedAt: a.startedAt,
+              endedAt,
+              results: a.results,
+              bestClips: a.bestClips,
+              status: finalStatus,
+              ...(sample ? { sample: true } : {}),
+            }
           : null,
       );
     },
@@ -323,6 +354,7 @@ export default function Practice({ words, mic, ensureMic, settings, onDone, regi
         takeCommand: () => channel.take(),
         looksLikeParent: (pitch, parentPitch) => looksLikeParent(pitch, parentPitch),
         prevBest: (id) => prevBest(id, a.sessionId).catch(() => null),
+        offerUndo,
         sleep,
       };
 
@@ -357,7 +389,7 @@ export default function Practice({ words, mic, ensureMic, settings, onDone, regi
       if (out.status === 'paused') setStatus('paused');
       else finish(out.status);
     },
-    [words, settings, onLevel, finish, plan],
+    [words, settings, onLevel, finish, plan, offerUndo],
   );
 
   useEffect(() => {
@@ -371,6 +403,7 @@ export default function Practice({ words, mic, ensureMic, settings, onDone, regi
       ctlRef.current?.abort();
       micRef.current?.stop();
       channelRef.current?.close();
+      undoRef.current?.(false);
     },
     [],
   );
@@ -379,6 +412,7 @@ export default function Practice({ words, mic, ensureMic, settings, onDone, regi
     leftRef.current = true;
     setLeaving(false);
     if (statusRef.current === 'paused') return finish('ended_early');
+    undoRef.current?.(false);
     ctlRef.current?.abort();
     micRef.current?.stop();
     stopPlayback();
@@ -504,6 +538,18 @@ export default function Practice({ words, mic, ensureMic, settings, onDone, regi
       )}
 
       <footer className="practice-bottom">
+        {undoOpen && (
+          <div className="undo-bar" role="status">
+            <span className="undo-text">
+              <span aria-hidden="true">✔ </span>
+              <TX k="markedCorrect" showEnglish={settings.showEnglish} />
+            </span>
+            <button className="btn btn-secondary btn-undo" onClick={() => undoRef.current?.(true)}>
+              <span aria-hidden="true">↶</span> <TX k="undo" showEnglish={settings.showEnglish} />
+            </button>
+            <span className="undo-timer" aria-hidden="true" />
+          </div>
+        )}
         <LevelMeter meterRef={meterRef} />
         <div className="commands" role="group" aria-label="Parent commands">
           {COMMAND_BUTTONS.map((b) => (

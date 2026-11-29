@@ -18,6 +18,7 @@ export const RULES = {
   commandMaxWords: 3,
   maxOverlapsPerWord: 3, // parent keeps talking over the child: move on kindly
   oddSoundsToEnd: 2,
+  undoMs: 5000, // after "correct": how long the parent can take it back
 };
 
 export const SESSION_COMMANDS = ['next', 'again', 'correct', 'pause'];
@@ -197,7 +198,12 @@ function selectFrom(words, bests, n) {
  *              parent's, so the parent-voice checks are skipped for that word: an adult trying
  *              the sample with their own voice is the intended use, not a parent talking over.
  * @param deps { say, playRef, beep, measureNoise, record, score, listenForCommand, looksLikeParent,
- *               prevBest, sleep, takeCommand?, prepareRef? }
+ *               prevBest, sleep, takeCommand?, prepareRef?, offerUndo? }
+ *              offerUndo(ms) → Promise<boolean>: after a "correct", the parent may take it back
+ *              within `ms` (true = undo). Without it a correct is final.
+ * Each result also carries `matchedExtra: true` when its best score matched an approved child
+ * attempt (scoreAttempt's bestRefExtra) rather than the parent's own recording, and
+ * `sampleVoice: true` when the word's references are the sample voice.
  * @param settings { pitchCheck, skipIntro?, wordsPerSession? (default RULES.wordsPerSession) }
  * @param preselected true = use `words` as given (resume after a pause), skip selection
  * @param carry what a resumed session keeps from before the pause:
@@ -235,6 +241,7 @@ export async function runSession({
     listening: false,
     index: 0,
     total: 0,
+    undo: false, // the Undo for a "correct" is on offer
   };
   const emit = (patch) => {
     state = { ...state, ...patch };
@@ -331,8 +338,11 @@ export async function runSession({
     let finished = false;
     const finish = (outcome) => {
       finished = true;
-      const real = scored.filter((a) => !a.override).map((a) => a.score);
-      res.best = real.length ? Math.max(...real) : null;
+      const real = scored.filter((a) => !a.override);
+      res.best = real.length ? Math.max(...real.map((a) => a.score)) : null;
+      // The best real try matched an approved child attempt, not the parent's recording.
+      if (real.some((a) => a.extra && a.score === res.best)) res.matchedExtra = true;
+      if (word.sample) res.sampleVoice = true;
       out.results.push(res);
       const top = [...scored].sort((a, b) => b.score - a.score)[0];
       if (top?.pcm) out.bestClips[word.id] = top.pcm;
@@ -435,7 +445,7 @@ export async function runSession({
       const attempt = { wordId: word.id, try: tryNo, score, override: false, ts: Date.now() };
       if (sc.uncertain) attempt.uncertain = true; // near the 50 line: neutral feedback; kept in the device's attempt history
       out.attempts.push(attempt);
-      const clip = { score, override: false, pcm: sc.pcm || rec.pcm };
+      const clip = { score, override: false, pcm: sc.pcm || rec.pcm, extra: Boolean(sc.bestRefExtra) };
       scored.push(clip);
 
       // Near the 50 line the scorer is unsure, so never give a corrective cue: encourage instead.
@@ -481,16 +491,43 @@ export async function runSession({
         clip.score = 100;
         clip.override = true;
         (out.newRefs[word.id] ||= []).push(rec.pcm);
+        let added = null;
         if (d.prepareRef) {
           try {
-            refs.push(d.prepareRef(rec.pcm));
+            added = d.prepareRef(rec.pcm);
+            refs.push(added);
           } catch {
             /* scoring keeps the old refs */
           }
         }
-        emit({ phase: 'feedback', band: 'great', stars: 3, score: 100 });
+        emit({ phase: 'feedback', band: 'great', stars: 3, score: 100, undo: Boolean(d.offerUndo) });
+        // The Undo is on offer from the tap, while "great" plays and a little after.
+        const undoing = d.offerUndo
+          ? Promise.resolve()
+              .then(() => d.offerUndo(RULES.undoMs))
+              .catch(() => false)
+          : null;
         await say('great');
-        return finish('next');
+        const undone = undoing ? Boolean(await step(undoing)) : false;
+        emit({ undo: false });
+        if (!undone) return finish('next');
+
+        // Undo: the try counts as it was scored, and the added reference is gone.
+        attempt.score = score;
+        attempt.override = false;
+        delete attempt.rawScore;
+        res.scores[res.scores.length - 1] = score;
+        res.override = false;
+        clip.score = score;
+        clip.override = false;
+        const mine = out.newRefs[word.id] || [];
+        if (mine.includes(rec.pcm)) mine.splice(mine.indexOf(rec.pcm), 1);
+        if (!mine.length) delete out.newRefs[word.id];
+        if (added && refs.includes(added)) refs.splice(refs.indexOf(added), 1);
+        emit({ phase: 'feedback', band: shown, stars, score, tryNo });
+        if (endWord) return finish('next');
+        mode = b === 'cue' ? (tryNo + 1 === 2 ? 'slow' : 'first') : 'full';
+        continue;
       }
       if (cmd === 'again') {
         mode = 'full';

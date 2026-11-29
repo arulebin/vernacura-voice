@@ -1671,3 +1671,52 @@ small .gloss,
 .leave-sheet .row .btn {
   flex: 1;
 }
+
+/* ---------- practice: Undo after "correct" (5 s) ---------- */
+
+.undo-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px 12px 14px;
+  border-radius: 14px;
+  background: var(--leaf-soft);
+  border: 2px solid var(--leaf);
+  overflow: hidden;
+}
+
+.undo-text {
+  font-weight: 700;
+  color: var(--leaf);
+  min-width: 0;
+}
+
+.undo-text .ui {
+  display: inline-flex;
+  flex-direction: column;
+}
+
+.btn-undo {
+  flex: none;
+  min-height: 48px;
+  padding: 6px 16px;
+}
+
+.undo-timer {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 4px;
+  width: 100%;
+  background: var(--leaf);
+  transform-origin: left;
+  animation: undo-shrink 5s linear forwards;
+}
+
+@keyframes undo-shrink {
+  to {
+    transform: scaleX(0);
+  }
+}

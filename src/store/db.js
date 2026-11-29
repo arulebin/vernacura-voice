@@ -72,14 +72,17 @@ const fromWav = (ref) => {
 };
 
 /**
- * All recorded words: [{ id, label, refs: Float32Array[], extras: boolean[], createdAt }].
- * extras[i] is true when refs[i] is an approved child attempt rather than a parent take.
+ * All recorded words: [{ id, label, refs: Float32Array[], extras: boolean[], slots: number[], createdAt }].
+ * extras[i] is true when refs[i] is an approved child attempt rather than a parent take;
+ * slots[i] is refs[i]'s place in the stored list (for removeExtraRef).
  */
 export async function getWords() {
   const rows = await done((await store('words')).getAll());
   return rows.map((w) => {
-    const decoded = (w.refs || []).map((r) => ({ pcm: fromWav(r), extra: Boolean(r?.extra) })).filter((r) => r.pcm);
-    return { ...w, refs: decoded.map((r) => r.pcm), extras: decoded.map((r) => r.extra) };
+    const decoded = (w.refs || [])
+      .map((r, i) => ({ pcm: fromWav(r), extra: isExtra(r || {}, i), slot: i }))
+      .filter((r) => r.pcm);
+    return { ...w, refs: decoded.map((r) => r.pcm), extras: decoded.map((r) => r.extra), slots: decoded.map((r) => r.slot) };
   });
 }
 
@@ -119,6 +122,21 @@ export async function addRef(id, pcm) {
   const extras = all.filter((r, i) => isExtra(r, i)).slice(-MAX_EXTRA_REFS);
   const s2 = await store('words', 'readwrite');
   await done(s2.put({ ...existing, refs: [...own, ...extras] }));
+}
+
+/**
+ * Removes one approved child attempt (an `extra` reference) from a word: the parent marked
+ * it correct by mistake. slot: its place in the stored list (getWords' slots[i]).
+ * The parent's own recordings are never removed here. → true when one was removed.
+ */
+export async function removeExtraRef(id, slot) {
+  const s = await store('words', 'readwrite');
+  const existing = await done(s.get(id));
+  const refs = existing?.refs || [];
+  if (!Number.isInteger(slot) || slot < 0 || slot >= refs.length || !isExtra(refs[slot], slot)) return false;
+  const s2 = await store('words', 'readwrite');
+  await done(s2.put({ ...existing, refs: refs.filter((_, i) => i !== slot) }));
+  return true;
 }
 
 /** Deletes a word's recordings and its attempts, so a re-recorded word starts with no previous best. */

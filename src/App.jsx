@@ -128,7 +128,9 @@ export default function App() {
     setWords(
       WORDS.map((w) => {
         const s = byId.get(w.id);
-        return { ...w, label: s?.label || w.ta, refs: s?.refs || [] };
+        // extras/slots mark approved child attempts (db.js getWords): the scorer and the
+        // record screen need them.
+        return { ...w, label: s?.label || w.ta, refs: s?.refs || [], extras: s?.extras || [], slots: s?.slots || [] };
       }),
     );
   }, []);

@@ -181,3 +181,49 @@
    letter of a sound tile; the English gloss is in the tile's accessible name instead. */
 .aw-badge { white-space: nowrap; text-overflow: ellipsis; }
 .aw-badge .gloss { display: none; }
+
+/* ---- approved child tries (extra references) on the record screen ---- */
+
+.aw-approved {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 18px;
+  border: 2px solid var(--line);
+  background: var(--card);
+}
+
+.aw-approved h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.aw-approved .hint {
+  margin: 0;
+}
+
+.aw-approved-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.aw-approved-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.aw-approved-name {
+  flex: 1;
+  font-weight: 700;
+  min-width: 0;
+}
+
+.aw-approved-list .btn {
+  min-height: 48px;
+}
