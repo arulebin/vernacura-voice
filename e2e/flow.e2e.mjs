@@ -21,7 +21,10 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.E2E_PORT || 3100);
-const BASE = `http://localhost:${PORT}`;
+// E2E_BASE=http://localhost:3000 tests an already running app (e.g. `docker compose up`)
+// instead of starting a local server. It expects an empty data volume.
+const EXTERNAL = process.env.E2E_BASE;
+const BASE = EXTERNAL || `http://localhost:${PORT}`;
 const PIN = '1234';
 const SHOTS = path.join(root, 'e2e', 'screenshots');
 const CHROME = [
@@ -44,6 +47,11 @@ const t0 = Date.now();
 const elapsed = () => `${((Date.now() - t0) / 1000).toFixed(0)}s`;
 
 async function startServer(dataDir) {
+  if (EXTERNAL) {
+    const r = await fetch(`${BASE}/api/health`).catch(() => null);
+    if (!r?.ok) throw new Error(`nothing healthy at ${BASE}`);
+    return { kill() {} };
+  }
   const proc = spawn(process.execPath, ['server/index.js'], {
     cwd: root,
     env: { ...process.env, PORT: String(PORT), DATA_DIR: dataDir, THERAPIST_PIN: PIN, NODE_ENV: 'production' },
@@ -108,7 +116,7 @@ async function recordWord(page, taLabel, shotName) {
 
 async function main() {
   if (!CHROME) throw new Error('No Chrome/Edge found; set CHROME_PATH');
-  if (!fs.existsSync(path.join(root, 'dist', 'index.html'))) throw new Error('Run npm run build first');
+  if (!EXTERNAL && !fs.existsSync(path.join(root, 'dist', 'index.html'))) throw new Error('Run npm run build first');
   fs.mkdirSync(SHOTS, { recursive: true });
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vernacura-e2e-'));
   const dataDir = path.join(tmp, 'data');
