@@ -1,10 +1,11 @@
 // IndexedDB store for the parent app (SPEC.md D). Database `vernacura` v1:
 //   words    { id, label, refs:[{ wav: ArrayBuffer, extra? }], createdAt }
-//   attempts { id (auto), sessionId, wordId, try, score, override, ts }
+//   attempts { id (auto), sessionId, wordId, try, score, override, uncertain?, ts }
 //   sessions { id, startedAt, endedAt, results, sent }
 // Recordings are stored as 16-bit WAV and come back out as Float32Array PCM.
 
 import { encodeWav, decodeWav } from '../audio/wav.js';
+import { practiceDaySet, wordProgress, toMs } from '../screens/progress-lib.js';
 
 const DB_NAME = 'vernacura';
 const DB_VERSION = 1;
@@ -133,21 +134,23 @@ export async function deleteWord(id) {
   await txDone(tx);
 }
 
-/** attempts: [{ sessionId, wordId, try, score, override, ts }] */
+/** attempts: [{ sessionId, wordId, try, score, override, uncertain?, ts }] */
 export async function addAttempts(attempts) {
   if (!attempts?.length) return;
   const db = await openDb();
   const tx = db.transaction('attempts', 'readwrite');
   const s = tx.objectStore('attempts');
   for (const a of attempts) {
-    s.add({
+    const row = {
       sessionId: a.sessionId,
       wordId: a.wordId,
       try: a.try,
       score: a.score,
       override: !!a.override,
       ts: a.ts ?? Date.now(),
-    });
+    };
+    if (a.uncertain) row.uncertain = true; // the scorer was unsure (near the 50 line)
+    s.add(row);
   }
   await txDone(tx);
 }
@@ -206,6 +209,37 @@ export async function weeklyGoal() {
 /** One sticker per finished session. */
 export async function stickers() {
   return done((await store('sessions')).count());
+}
+
+// ---------- progress queries (read-only; the parent progress screen) ----------
+
+/** Every attempt on this device, oldest first. */
+export async function allAttempts() {
+  const rows = await done((await store('attempts')).getAll());
+  return rows.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+}
+
+/**
+ * Local day keys ('YYYY-MM-DD') with at least one scored attempt at or after sinceDate
+ * (a Date, ms or ISO string; omit for all time). Returns a Set.
+ */
+export async function practiceDays(sinceDate) {
+  const since = sinceDate == null ? null : toMs(sinceDate);
+  return practiceDaySet(await allAttempts(), since);
+}
+
+/**
+ * Per-word progress: [{ wordId, points: [{ sessionId, ts, best }], latestBest, sessions,
+ * attempts, uncertain, lastTs }], most recently practised first (see progress-lib.js).
+ */
+export async function progressByWord() {
+  return wordProgress(await allAttempts());
+}
+
+/** Map wordId → the family's own label, without decoding any recordings. */
+export async function wordLabels() {
+  const rows = await done((await store('words')).getAll());
+  return new Map(rows.filter((w) => w && w.id).map((w) => [w.id, w.label || '']));
 }
 
 /** Deletes every word, attempt and session on this device. */

@@ -5,6 +5,7 @@
 //   sessions/<id>/note.wav          parent's spoken note
 //   sessions/<id>/clips/<wordId>.wav best attempt per word
 //   sessions/<id>/reply.wav         therapist's voice reply
+//   families/<family>.json          therapist's suggested words: { words: [ids], updatedAt }
 //
 // Callers (server/index.js) validate ids before they reach here; the store re-checks them so a
 // bad id can never become a path outside dataDir.
@@ -14,12 +15,17 @@ import crypto from 'node:crypto';
 
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const WORD_ID_RE = /^[a-z0-9_-]{1,40}$/;
+export const FAMILY_RE = /^\d{6}$/;
+export const MAX_WORD_LIST = 80;
 
 function assertId(id) {
   if (typeof id !== 'string' || !UUID_RE.test(id)) throw new Error('bad session id');
 }
 function assertWordId(wordId) {
   if (typeof wordId !== 'string' || !WORD_ID_RE.test(wordId)) throw new Error('bad word id');
+}
+function assertFamily(family) {
+  if (typeof family !== 'string' || !FAMILY_RE.test(family)) throw new Error('bad family code');
 }
 
 async function exists(p) {
@@ -47,6 +53,8 @@ async function writeAtomic(file, data) {
 export function createStore(dataDir = path.resolve('data')) {
   const root = path.resolve(dataDir);
   const sessionsDir = path.join(root, 'sessions');
+  const familiesDir = path.join(root, 'families');
+  const familyPath = (family) => (assertFamily(family), path.join(familiesDir, `${family}.json`));
 
   const jsonPath = (id) => (assertId(id), path.join(sessionsDir, `${id}.json`));
   const dirOf = (id) => (assertId(id), path.join(sessionsDir, id));
@@ -158,6 +166,34 @@ export function createStore(dataDir = path.resolve('data')) {
       session.reply.heard = true;
       await writeSession(session);
       return true;
+    },
+
+    // Therapist's suggested word list for a family: { words, updatedAt }, or null if never set.
+    async getWordList(family) {
+      let raw;
+      try {
+        raw = await fs.readFile(familyPath(family), 'utf8');
+      } catch (err) {
+        if (err.code === 'ENOENT') return null;
+        throw err;
+      }
+      try {
+        const data = JSON.parse(raw);
+        const words = Array.isArray(data?.words) ? data.words.filter((w) => typeof w === 'string' && WORD_ID_RE.test(w)) : [];
+        return { words, updatedAt: typeof data?.updatedAt === 'string' ? data.updatedAt : null };
+      } catch {
+        return null; // a corrupt file reads as "not set" rather than failing the parent's screen
+      }
+    },
+
+    // Replace a family's word list (ids already validated by the caller; re-checked here).
+    async setWordList(family, words) {
+      const file = familyPath(family);
+      if (!Array.isArray(words) || words.length > MAX_WORD_LIST) throw new Error('bad word list');
+      words.forEach(assertWordId);
+      const record = { words: [...new Set(words)], updatedAt: stamp() };
+      await writeAtomic(file, JSON.stringify(record, null, 2));
+      return record;
     },
 
     // Replies for one family: unheard first, then newest first.

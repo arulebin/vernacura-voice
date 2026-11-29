@@ -5,7 +5,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { createStore, UUID_RE, WORD_ID_RE } from './store.js';
+import { createStore, UUID_RE, WORD_ID_RE, MAX_WORD_LIST } from './store.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -113,6 +113,23 @@ function familyParam(req) {
   const family = req.query.family;
   if (typeof family !== 'string' || !FAMILY_RE.test(family)) throw bad('family must be a 6-digit code');
   return family;
+}
+
+function familyPathParam(req) {
+  const { family } = req.params;
+  if (typeof family !== 'string' || !FAMILY_RE.test(family)) throw bad('family must be a 6-digit code');
+  return family;
+}
+
+function validateWordList(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw bad('body must be a JSON object');
+  const { words } = body;
+  if (!Array.isArray(words)) throw bad('words must be an array');
+  if (words.length > MAX_WORD_LIST) throw bad(`words may hold at most ${MAX_WORD_LIST} items`);
+  for (const id of words) {
+    if (typeof id !== 'string' || !WORD_ID_RE.test(id)) throw bad('each word id must match [a-z0-9_-]{1,40}');
+  }
+  return [...new Set(words)];
 }
 
 async function sendWav(res, file) {
@@ -284,6 +301,21 @@ export function createApp({
     const session = await familySession(req);
     await store.markHeard(session.id);
     res.json({ ok: true });
+  }));
+
+  // Therapist-set word list for a family. Reading needs only the family code (the parent's
+  // app badges these words); replacing it needs the therapist PIN.
+  api.get('/families/:family/words', limit(replyLookups), h(async (req, res) => {
+    const family = familyPathParam(req);
+    const list = await store.getWordList(family);
+    res.set('Cache-Control', 'no-store');
+    res.json(list || { words: [], updatedAt: null });
+  }));
+
+  api.put('/families/:family/words', requirePin, h(async (req, res) => {
+    const family = familyPathParam(req);
+    const words = validateWordList(req.body);
+    res.json(await store.setWordList(family, words));
   }));
 
   api.use((req, res) => res.status(404).json({ error: 'not found' }));

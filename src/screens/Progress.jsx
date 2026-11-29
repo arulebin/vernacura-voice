@@ -1,0 +1,294 @@
+// Parent progress screen: a 5-week practice calendar (weekly goal 5 of 7 days) and one
+// card per word with a sparkline of the best score in each session. Words the therapist
+// suggested come first. Everything is read from this device's IndexedDB; the only network
+// call is the therapist's word list, and the screen works without it.
+
+import { useEffect, useMemo, useState } from 'react';
+import { progressByWord, practiceDays, wordLabels } from '../store/db.js';
+import { getWordList } from '../api.js';
+import { WORDS } from '../data/words.js';
+import { T } from '../data/ui-text.js';
+import { TP, tp, labelP, WEEKDAYS, MONTHS } from '../data/ui-text-progress.js';
+import { calendarWeeks, orderWithSuggested, sparklinePath, WEEKLY_GOAL } from './progress-lib.js';
+import './progress.css';
+
+const FAMILY_KEY = 'vernacura.family';
+const WEEKS = 5;
+
+function storedFamily() {
+  try {
+    const code = localStorage.getItem(FAMILY_KEY);
+    return /^\d{6}$/.test(code || '') ? code : null;
+  } catch {
+    return null;
+  }
+}
+
+function wordInfo(wordId, labels) {
+  const w = WORDS.find((x) => x.id === wordId);
+  return {
+    label: labels.get(wordId) || w?.ta || wordId,
+    emoji: w?.emoji || '🔤',
+    en: w?.en || '',
+  };
+}
+
+export default function Progress({ go, settings, family }) {
+  const en = Boolean(settings?.showEnglish);
+  const [state, setState] = useState({ status: 'loading', progress: [], days: new Set(), labels: new Map() });
+  const [suggested, setSuggested] = useState([]);
+  const now = useMemo(() => Date.now(), []);
+  const weeksShell = useMemo(() => calendarWeeks({ now, weeks: WEEKS }), [now]);
+  const code = family || storedFamily();
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const [progress, days, labels] = await Promise.all([
+          progressByWord(),
+          practiceDays(weeksShell[0].start),
+          wordLabels().catch(() => new Map()),
+        ]);
+        if (alive) setState({ status: 'ready', progress, days, labels });
+      } catch {
+        if (alive) setState((s) => ({ ...s, status: 'failed' }));
+      }
+    })();
+    if (code) {
+      getWordList(code).then((ids) => {
+        if (alive && Array.isArray(ids)) setSuggested(ids);
+      });
+    }
+    return () => {
+      alive = false;
+    };
+  }, [code, weeksShell]);
+
+  const weeks = useMemo(() => calendarWeeks({ now, weeks: WEEKS, practised: state.days }), [now, state.days]);
+  const cards = useMemo(() => orderWithSuggested(state.progress, suggested), [state.progress, suggested]);
+  const practisedAny = state.progress.some((p) => p.sessions > 0);
+  const thisWeek = weeks[weeks.length - 1];
+
+  return (
+    <main className="screen progress">
+      <header className="bar">
+        <h1>
+          <TP k="progress" showEnglish={en} />
+        </h1>
+        <button className="btn btn-quiet" onClick={() => go('home')}>
+          <T k="backHome" showEnglish={en} />
+        </button>
+      </header>
+
+      {state.status === 'loading' && (
+        <p className="hint">
+          <TP k="loading" showEnglish={en} />
+        </p>
+      )}
+      {state.status === 'failed' && (
+        <p className="error">
+          <TP k="loadFailed" showEnglish={en} />
+        </p>
+      )}
+
+      {state.status === 'ready' && !practisedAny && (
+        <section className="pg-empty">
+          <span className="pg-empty__icon" aria-hidden="true">
+            🌱
+          </span>
+          <h2>
+            <TP k="emptyTitle" showEnglish={en} />
+          </h2>
+          <p className="hint">
+            <TP k="emptyBody" showEnglish={en} />
+          </p>
+        </section>
+      )}
+
+      {state.status === 'ready' && practisedAny && (
+        <Calendar weeks={weeks} thisWeek={thisWeek} showEnglish={en} />
+      )}
+
+      {state.status === 'ready' && cards.length > 0 && (
+        <section className="pg-words">
+          <h2>
+            <TP k="wordsTitle" showEnglish={en} />
+          </h2>
+          {practisedAny && (
+            <p className="hint">
+              <TP k="wordsHint" showEnglish={en} />
+            </p>
+          )}
+          <ul className="pg-cards">
+            {cards.map((p) => (
+              <WordCard key={p.wordId} p={p} info={wordInfo(p.wordId, state.labels)} showEnglish={en} />
+            ))}
+          </ul>
+          {practisedAny && (
+            <p className="hint">
+              <TP k="scoresGuide" showEnglish={en} />
+            </p>
+          )}
+        </section>
+      )}
+    </main>
+  );
+}
+
+function Calendar({ weeks, thisWeek, showEnglish }) {
+  const en = showEnglish;
+  const total = weeks.reduce((n, w) => n + w.count, 0);
+  return (
+    <section className="pg-cal-wrap">
+      <div className="pg-cal-head">
+        <h2>
+          <TP k="calendar" showEnglish={en} />
+        </h2>
+        <span className={`pg-week-now${thisWeek.goalMet ? ' is-met' : ''}`}>
+          <TP k="thisWeek" showEnglish={en} vars={{ d: Math.min(thisWeek.count, WEEKLY_GOAL), g: WEEKLY_GOAL }} />
+        </span>
+      </div>
+      <div className="pg-cal" role="table" aria-label={labelP('calendarLabel', en, { n: total })}>
+        <div className="pg-cal__row pg-cal__row--head" role="row">
+          {WEEKDAYS.map((d) => (
+            <span key={d.en} className="pg-cal__dow" role="columnheader">
+              <span lang="ta">{d.ta}</span>
+              {en && <small lang="en">{d.en}</small>}
+            </span>
+          ))}
+          <span className="pg-cal__dow pg-cal__dow--goal" role="columnheader" aria-label={`${WEEKLY_GOAL}/7`}>
+            🎯
+          </span>
+        </div>
+        {weeks.map((w) => (
+          <div key={w.start} className="pg-cal__row" role="row">
+            {w.days.map((d, i) => {
+              const showMonth = d.day === 1 || (i === 0 && w === weeks[0]);
+              const month = MONTHS[d.month];
+              const state = d.practised ? tp('dayPractised', en ? 'en' : 'ta') : tp('dayNot', en ? 'en' : 'ta');
+              const cls = ['pg-day', d.practised && 'is-done', d.today && 'is-today', d.future && 'is-future']
+                .filter(Boolean)
+                .join(' ');
+              return (
+                <span
+                  key={d.key}
+                  className={cls}
+                  role="cell"
+                  aria-label={d.future ? `${d.day} ${en ? month.en : month.ta}` : `${d.day} ${en ? month.en : month.ta}: ${state}`}
+                >
+                  {showMonth && (
+                    <small className="pg-day__month" lang={en ? 'en' : 'ta'} aria-hidden="true">
+                      {en ? month.en : month.ta}
+                    </small>
+                  )}
+                  <span aria-hidden="true">{d.day}</span>
+                  {d.practised && (
+                    <span className="pg-day__tick" aria-hidden="true">
+                      ✓
+                    </span>
+                  )}
+                </span>
+              );
+            })}
+            <span className={`pg-cal__goal${w.goalMet ? ' is-met' : ''}`} role="cell">
+              {w.goalMet ? '⭐' : `${Math.min(w.count, WEEKLY_GOAL)}/${WEEKLY_GOAL}`}
+            </span>
+          </div>
+        ))}
+      </div>
+      <p className="hint">
+        <TP k="calendarHint" showEnglish={en} />
+      </p>
+    </section>
+  );
+}
+
+function Sparkline({ points, label }) {
+  const W = 132;
+  const H = 44;
+  const { d, points: pts } = sparklinePath(
+    points.map((p) => p.best),
+    { width: W, height: H, pad: 5 },
+  );
+  const mid = sparklinePath([50, 50], { width: W, height: H, pad: 5 });
+  const last = pts[pts.length - 1];
+  return (
+    <svg className="pg-spark" viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={label}>
+      <title>{label}</title>
+      <path d={mid.d} className="pg-spark__mid" />
+      {pts.length > 1 && <path d={d} className="pg-spark__line" />}
+      {pts.map((p) => (
+        <circle key={p.i} cx={p.x} cy={p.y} r={p === last ? 4 : 2.5} className={p === last ? 'pg-spark__last' : 'pg-spark__dot'} />
+      ))}
+    </svg>
+  );
+}
+
+function band(score) {
+  if (score == null) return 'none';
+  if (score >= 75) return 'high';
+  if (score >= 50) return 'mid';
+  return 'low';
+}
+
+function WordCard({ p, info, showEnglish }) {
+  const en = showEnglish;
+  const lang = en ? 'en' : 'ta';
+  const list = p.points.map((x) => Math.round(x.best)).join(', ') || tp('noScore', lang);
+  const sparkLabel = tp('sparkLabel', lang, { w: info.label, list });
+  return (
+    <li className={`pg-card${p.suggested ? ' is-suggested' : ''}`}>
+      <div className="pg-card__head">
+        <span className="pg-card__emoji" aria-hidden="true">
+          {info.emoji}
+        </span>
+        <span className="pg-card__name">
+          <span lang="ta">{info.label}</span>
+          {en && info.en && <small className="gloss">{info.en}</small>}
+        </span>
+        {p.suggested && (
+          <span className="pg-badge">
+            <TP k="suggested" showEnglish={en} />
+          </span>
+        )}
+      </div>
+      {p.sessions === 0 ? (
+        <p className="hint pg-card__none">
+          <TP k="notYet" showEnglish={en} />
+        </p>
+      ) : (
+        <div className="pg-card__body">
+          {p.points.length ? (
+            <Sparkline points={p.points} label={sparkLabel} />
+          ) : (
+            <span className="pg-spark pg-spark--empty" aria-hidden="true" />
+          )}
+          <div className={`pg-best pg-best--${band(p.latestBest)}`}>
+            <strong>{p.latestBest == null ? '—' : Math.round(p.latestBest)}</strong>
+            <small>
+              <TP k="latestBest" showEnglish={en} />
+            </small>
+          </div>
+        </div>
+      )}
+      {p.sessions > 0 && (
+        <div className="pg-card__meta">
+          <span>
+            <TP k={p.sessions === 1 ? 'sessions1' : 'sessionsN'} showEnglish={en} vars={{ n: p.sessions }} />
+          </span>
+          {p.points.length === 1 && (
+            <span className="pg-card__soft">
+              <TP k="oneSession" showEnglish={en} />
+            </span>
+          )}
+          {p.uncertain > 0 && (
+            <span className="pg-card__unsure">
+              <TP k="uncertainN" showEnglish={en} vars={{ n: p.uncertain }} />
+            </span>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}

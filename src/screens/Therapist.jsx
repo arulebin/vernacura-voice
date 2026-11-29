@@ -1,13 +1,19 @@
 // Therapist screen (module E). PIN gate -> sessions grouped by family -> session detail with a
 // per-word score chart, the parent's note, best-attempt clips and a recorded voice reply.
+// Per family there is also a Trend view (best score per word across sessions, sessions per
+// week, latest note) and a Word list picker (the words suggested to that family).
 // Talks to the server API directly with fetch; every PIN-protected call sends x-therapist-pin.
 import { Component, useCallback, useEffect, useRef, useState } from 'react';
 import { Mic } from '../audio/recorder.js';
 import { encodeWav, toBase64 } from '../audio/wav.js';
 import { WORDS } from '../data/words.js';
+import { getWordList } from '../api.js';
+import { familyTrend, sessionsPerWeek, latestNote, sparklinePath } from './progress-lib.js';
 import './therapist.css';
 
 const PIN_KEY = 'vernacura.pin';
+const FAMILY_RE = /^\d{6}$/;
+const MAX_WORD_LIST = 80;
 const REPLY_MAX_MS = 60000;
 const EXPLAINER =
   "Scores compare the child's attempt with the parent's own recording. They support, not replace, your clinical judgement.";
@@ -164,12 +170,14 @@ export default function Therapist({ onBack }) {
   const [loading, setLoading] = useState(false);
   const [listError, setListError] = useState('');
   const [selectedId, setSelectedId] = useState(null);
+  const [familyView, setFamilyView] = useState(null); // { family, tab: 'trend' | 'words' } | null
 
   const lock = useCallback((message = '') => {
     writePin('');
     setPin('');
     setSessions([]);
     setSelectedId(null);
+    setFamilyView(null);
     setPinError(message);
   }, []);
 
@@ -252,6 +260,21 @@ export default function Therapist({ onBack }) {
         />
       </ThBoundary>
     );
+  } else if (familyView) {
+    body = (
+      <ThBoundary key={`fam-${familyView.family}`}>
+        <FamilyPanel
+          family={familyView.family}
+          tab={familyView.tab}
+          sessions={sessions.filter((s) => s && String(s.family || 'unknown') === familyView.family)}
+          pin={pin}
+          onTab={(tab) => setFamilyView((v) => (v ? { ...v, tab } : v))}
+          onClose={() => setFamilyView(null)}
+          onOpen={setSelectedId}
+          onAuthFail={onAuthFail}
+        />
+      </ThBoundary>
+    );
   } else {
     body = (
       <ThBoundary>
@@ -261,6 +284,7 @@ export default function Therapist({ onBack }) {
           error={listError}
           onRefresh={refresh}
           onOpen={setSelectedId}
+          onFamily={(family, tab) => setFamilyView({ family, tab })}
         />
       </ThBoundary>
     );
@@ -335,7 +359,7 @@ function PinScreen({ busy, error, onSubmit }) {
 
 // ---------- sessions list ----------
 
-function SessionList({ sessions, loading, error, onRefresh, onOpen }) {
+function SessionList({ sessions, loading, error, onRefresh, onOpen, onFamily }) {
   const groups = groupByFamily(sessions.filter(Boolean));
   return (
     <section className="th-list">
@@ -362,6 +386,18 @@ function SessionList({ sessions, loading, error, onRefresh, onOpen }) {
               <span className="th-family__count">
                 {g.sessions.length} session{g.sessions.length === 1 ? '' : 's'}
               </span>
+              {onFamily ? (
+                <span className="th-family__actions">
+                  <button type="button" className="th-btn th-btn--sm" onClick={() => onFamily(g.family, 'trend')}>
+                    📈 Trend
+                  </button>
+                  {FAMILY_RE.test(g.family) ? (
+                    <button type="button" className="th-btn th-btn--sm" onClick={() => onFamily(g.family, 'words')}>
+                      Word list
+                    </button>
+                  ) : null}
+                </span>
+              ) : null}
             </h3>
             <ul className="th-rows">
               {g.sessions.map((s) => (
@@ -694,7 +730,7 @@ function ScoreChart({ results }) {
   );
 }
 
-function ChartLegend() {
+function ChartLegend({ ring = true }) {
   return (
     <ul className="th-legend" aria-label="Chart legend">
       <li>
@@ -706,9 +742,11 @@ function ChartLegend() {
       <li>
         <span className="th-legend__sw th-legend__sw--low" /> below 50
       </li>
-      <li>
-        <span className="th-legend__ring" /> parent marked correct (not counted in best)
-      </li>
+      {ring ? (
+        <li>
+          <span className="th-legend__ring" /> parent marked correct (not counted in best)
+        </li>
+      ) : null}
     </ul>
   );
 }
@@ -982,6 +1020,463 @@ function ReplyRecorder({ sessionId, pin, onAuthFail, onSent }) {
           </div>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+// ---------- per family: trend and word list ----------
+
+function FamilyPanel({ family, tab, sessions, pin, onTab, onClose, onOpen, onAuthFail }) {
+  const canPick = FAMILY_RE.test(family);
+  const current = tab === 'words' && canPick ? 'words' : 'trend';
+  return (
+    <section className="th-familyview">
+      <div className="th-toolbar">
+        <button type="button" className="th-btn" onClick={onClose}>
+          ← All families
+        </button>
+      </div>
+      <div className="th-card th-summary">
+        <div>
+          <div className="th-summary__fam">Family</div>
+          <h2 className="th-summary__date th-mono">{family}</h2>
+          <div className="th-muted">
+            {sessions.length} session{sessions.length === 1 ? '' : 's'}
+          </div>
+        </div>
+      </div>
+      <div className="th-tabs" role="tablist" aria-label="Family views">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={current === 'trend'}
+          className={`th-tab${current === 'trend' ? ' is-on' : ''}`}
+          onClick={() => onTab('trend')}
+        >
+          Trend
+        </button>
+        {canPick ? (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={current === 'words'}
+            className={`th-tab${current === 'words' ? ' is-on' : ''}`}
+            onClick={() => onTab('words')}
+          >
+            Word list
+          </button>
+        ) : null}
+      </div>
+      {current === 'trend' ? (
+        <TrendView sessions={sessions} pin={pin} onOpen={onOpen} onAuthFail={onAuthFail} />
+      ) : (
+        <WordPicker key={family} family={family} pin={pin} onAuthFail={onAuthFail} />
+      )}
+    </section>
+  );
+}
+
+function fmtDay(t) {
+  if (!t) return '—';
+  return new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+}
+
+function TrendView({ sessions, pin, onOpen, onAuthFail }) {
+  const wrapRef = useRef(null);
+  const W = useWidth(wrapRef);
+  const trend = familyTrend(sessions);
+  const weeks = sessionsPerWeek(sessions, { weeks: 8 });
+  const note = latestNote(sessions);
+  const n = trend.sessions.length;
+  const inner = W - 34; // card padding and border
+
+  return (
+    <div ref={wrapRef}>
+      <div className="th-card">
+        <h3 className="th-card__title">Sessions per week</h3>
+        <WeekBars weeks={weeks} width={inner} />
+      </div>
+
+      <div className="th-card">
+        <h3 className="th-card__title">Best score per word, session by session</h3>
+        <p className="th-explainer">{EXPLAINER}</p>
+        {!trend.words.length ? (
+          <p className="th-muted">No scored words yet.</p>
+        ) : (
+          <>
+            <p className="th-muted">
+              Each dot is one session ({n} so far, oldest on the left). A gap means the word was not practised in that
+              session, or only the parent marked it correct.
+            </p>
+            <ul className="th-trend">
+              {trend.words.map((w) => (
+                <WordTrend key={w.wordId} w={w} sessions={trend.sessions} width={inner} onOpen={onOpen} />
+              ))}
+            </ul>
+            <ChartLegend ring={false} />
+          </>
+        )}
+      </div>
+
+      <div className="th-card">
+        <h3 className="th-card__title">Latest note from the family</h3>
+        {note ? (
+          <>
+            <p className="th-muted">{fmtDateTime(note.startedAt || note.createdAt)}</p>
+            {note.hasNote ? (
+              <AuthAudio
+                src={`/api/sessions/${encodeURIComponent(note.id)}/note.wav`}
+                pin={pin}
+                label="Latest voice note"
+                onAuthFail={onAuthFail}
+              />
+            ) : null}
+            {typeof note.transcript === 'string' && note.transcript.trim() ? (
+              <div className="th-transcript">
+                <div className="th-transcript__label">Transcript (automatic, may contain errors)</div>
+                <p lang="ta" className="th-transcript__text">
+                  {note.transcript.trim()}
+                </p>
+              </div>
+            ) : null}
+            <div className="th-actions">
+              <button type="button" className="th-btn" onClick={() => onOpen(note.id)}>
+                Open this session ›
+              </button>
+            </div>
+          </>
+        ) : (
+          <p className="th-muted">No voice note or transcript from this family yet.</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function WeekBars({ weeks, width }) {
+  const W = Math.max(220, width);
+  const H = 96;
+  const top = 16;
+  const bottom = 20;
+  const max = Math.max(3, ...weeks.map((w) => w.count));
+  const slot = W / weeks.length;
+  const barW = Math.min(36, slot * 0.6);
+  const total = weeks.reduce((a, w) => a + w.count, 0);
+  const desc = weeks.map((w) => `week of ${fmtDay(w.start)}: ${w.count}`).join('; ');
+  return (
+    <div className="th-chart">
+      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Sessions per week. ${desc}`}>
+        <title>{`Sessions per week. ${desc}`}</title>
+        <line x1={0} x2={W} y1={H - bottom} y2={H - bottom} className="th-chart__grid" />
+        {weeks.map((w, i) => {
+          const h = ((H - top - bottom) * w.count) / max;
+          const cx = slot * i + slot / 2;
+          const last = i === weeks.length - 1;
+          return (
+            <g key={w.start}>
+              {w.count > 0 ? (
+                <rect
+                  x={cx - barW / 2}
+                  y={H - bottom - h}
+                  width={barW}
+                  height={h}
+                  rx={4}
+                  className={last ? 'th-bars__bar th-bars__bar--now' : 'th-bars__bar'}
+                />
+              ) : null}
+              <text x={cx} y={H - bottom - h - 4} textAnchor="middle" className="th-chart__value">
+                {w.count}
+              </text>
+              <text x={cx} y={H - 5} textAnchor="middle" className="th-chart__tick">
+                {fmtDay(w.start)}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+      <p className="th-muted th-bars__note">
+        {total} session{total === 1 ? '' : 's'} in the last {weeks.length} weeks · about{' '}
+        {(total / weeks.length).toFixed(1)} a week
+      </p>
+    </div>
+  );
+}
+
+function WordTrend({ w, sessions, width, onOpen }) {
+  const info = wordInfo({ wordId: w.wordId, label: w.label, emoji: w.emoji });
+  const W = Math.max(200, width);
+  const H = 64;
+  const pad = 8;
+  const values = Array.from({ length: Math.max(1, sessions.length) }, () => null);
+  for (const p of w.points) values[p.i] = p.best;
+  const { points } = sparklinePath(values, { width: W, height: H, pad });
+  // One line through every scored session; a gap is "not practised", not a zero, so it is bridged.
+  const line = points.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join(' ');
+  const y = (v) => pad + (H - 2 * pad) * (1 - v / 100);
+  const delta = w.first != null && w.latest != null && w.points.length > 1 ? Math.round(w.latest - w.first) : null;
+  const desc = w.points.map((p) => `${fmtDay(p.t)}: ${Math.round(p.best)}`).join('; ') || 'no scored session';
+  const lastI = points.length ? points[points.length - 1].i : -1;
+
+  return (
+    <li className="th-trend__row">
+      <div className="th-trend__head">
+        <span className="th-word">
+          <span aria-hidden="true">{info.emoji}</span> {info.label}
+        </span>
+        {info.en ? <span className="th-word__en">{info.en}</span> : null}
+        <span className="th-trend__stats">
+          <span className={`th-chip th-chip--${bandOf(w.latest)}`} title="Latest best score">
+            {w.latest == null ? '—' : Math.round(w.latest)}
+          </span>
+          {delta != null ? (
+            <span className={`th-trend__delta${delta > 0 ? ' is-up' : delta < 0 ? ' is-down' : ''}`}>
+              {delta > 0 ? `▲ ${delta}` : delta < 0 ? `▼ ${-delta}` : '= 0'} since first
+            </span>
+          ) : null}
+          <span className="th-trend__count">
+            {w.count} session{w.count === 1 ? '' : 's'}
+          </span>
+        </span>
+      </div>
+      <div className="th-chart">
+        <svg
+          width={W}
+          height={H}
+          viewBox={`0 0 ${W} ${H}`}
+          role="img"
+          aria-label={`${info.label}, best score per session. ${desc}`}
+        >
+          <title>{`${info.label}, best score per session. ${desc}`}</title>
+          <line x1={0} x2={W} y1={y(75)} y2={y(75)} className="th-chart__threshold" />
+          <line x1={0} x2={W} y1={y(50)} y2={y(50)} className="th-chart__threshold" />
+          <text x={W} y={y(75) - 2} textAnchor="end" className="th-chart__tick">
+            75
+          </text>
+          <text x={W} y={y(50) - 2} textAnchor="end" className="th-chart__tick">
+            50
+          </text>
+          {points.length > 1 ? <path d={line} className="th-trend__line" /> : null}
+          {points.map((p) => {
+            const sp = sessions[p.i];
+            return (
+              <circle
+                key={p.i}
+                cx={p.x}
+                cy={p.y}
+                r={p.i === lastI ? 5 : 4}
+                fill={BAND_COLOUR[bandOf(p.v)]}
+                className="th-trend__dot"
+                onClick={sp ? () => onOpen(sp.id) : undefined}
+              >
+                <title>{`${fmtDay(sp && sp.t)}: ${Math.round(p.v)} (click to open the session)`}</title>
+              </circle>
+            );
+          })}
+        </svg>
+      </div>
+    </li>
+  );
+}
+
+const CATEGORY_ORDER = ['sounds', 'words', 'sentences'];
+const CATEGORY_LABEL = { sounds: 'Sounds', words: 'Words', sentences: 'Sentences' };
+
+function wordGroups() {
+  const groups = new Map();
+  for (const w of WORDS) {
+    if (!w || typeof w.id !== 'string') continue;
+    const cat = typeof w.category === 'string' && w.category ? w.category : 'words';
+    if (!groups.has(cat)) groups.set(cat, []);
+    groups.get(cat).push(w);
+  }
+  const rank = (c) => (CATEGORY_ORDER.includes(c) ? CATEGORY_ORDER.indexOf(c) : CATEGORY_ORDER.length);
+  return [...groups.entries()]
+    .sort((a, b) => rank(a[0]) - rank(b[0]) || a[0].localeCompare(b[0]))
+    .map(([cat, words]) => ({
+      cat,
+      label: CATEGORY_LABEL[cat] || cat.charAt(0).toUpperCase() + cat.slice(1),
+      words: [...words].sort((a, b) => (Number(a.level) || 0) - (Number(b.level) || 0)),
+    }));
+}
+
+function WordPicker({ family, pin, onAuthFail }) {
+  const [status, setStatus] = useState('loading'); // loading | ready | failed
+  const [selected, setSelected] = useState(() => new Set());
+  const [savedList, setSavedList] = useState([]);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState(null); // { kind: 'ok' | 'error', text }
+  const [attempt, setAttempt] = useState(0);
+  const groups = wordGroups();
+  const known = new Set(WORDS.map((w) => w && w.id));
+
+  useEffect(() => {
+    let alive = true;
+    setStatus('loading');
+    getWordList(family).then((ids) => {
+      if (!alive) return;
+      if (!Array.isArray(ids)) {
+        setStatus('failed');
+        return;
+      }
+      setSavedList(ids);
+      setSelected(new Set(ids));
+      setStatus('ready');
+    });
+    return () => {
+      alive = false;
+    };
+  }, [family, attempt]);
+
+  const dirty = selected.size !== savedList.length || savedList.some((id) => !selected.has(id));
+  const unknown = [...selected].filter((id) => !known.has(id));
+  const full = selected.size >= MAX_WORD_LIST;
+
+  const toggle = (id) => {
+    setMessage(null);
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else if (next.size < MAX_WORD_LIST) next.add(id);
+      return next;
+    });
+  };
+
+  const setGroup = (words, on) => {
+    setMessage(null);
+    setSelected((prev) => {
+      const next = new Set(prev);
+      for (const w of words) {
+        if (!on) next.delete(w.id);
+        else if (next.size < MAX_WORD_LIST) next.add(w.id);
+      }
+      return next;
+    });
+  };
+
+  const save = async () => {
+    setSaving(true);
+    setMessage(null);
+    // Keep the saved order, then add new picks in the app's word order.
+    const order = [...WORDS.map((w) => w && w.id), ...unknown];
+    const ids = [
+      ...savedList.filter((id) => selected.has(id)),
+      ...order.filter((id) => selected.has(id) && !savedList.includes(id)),
+    ];
+    try {
+      const res = await apiFetch(`/api/families/${encodeURIComponent(family)}/words`, pin, {
+        method: 'PUT',
+        body: JSON.stringify({ words: [...new Set(ids)] }),
+      });
+      const data = await res.json().catch(() => null);
+      const words = Array.isArray(data && data.words) ? data.words : ids;
+      setSavedList(words);
+      setSelected(new Set(words));
+      setMessage({
+        kind: 'ok',
+        text: `Saved. The family now sees ${words.length} suggested word${words.length === 1 ? '' : 's'}.`,
+      });
+    } catch (err) {
+      if (err instanceof AuthError) {
+        if (onAuthFail) onAuthFail();
+        return;
+      }
+      setMessage({ kind: 'error', text: `Not saved. ${networkMessage(err)}` });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (status === 'loading') {
+    return (
+      <div className="th-card">
+        <p className="th-muted">Loading the word list…</p>
+      </div>
+    );
+  }
+  if (status === 'failed') {
+    return (
+      <div className="th-card">
+        <p className="th-alert th-alert--error" role="alert">
+          Could not load this family's word list.{' '}
+          <button type="button" className="th-link" onClick={() => setAttempt((n) => n + 1)}>
+            Retry
+          </button>
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="th-card th-picker">
+      <h3 className="th-card__title">Suggested words for this family</h3>
+      <p className="th-muted">
+        Ticked words are marked as suggested in the parent's word list and come first on their progress screen. The
+        parent still records each word in their own voice.
+      </p>
+      {groups.map((g) => {
+        const allOn = g.words.length > 0 && g.words.every((w) => selected.has(w.id));
+        return (
+          <fieldset key={g.cat} className="th-picker__group">
+            <legend>
+              {g.label}
+              <button type="button" className="th-link th-picker__all" onClick={() => setGroup(g.words, !allOn)}>
+                {allOn ? 'Clear these' : 'Tick all'}
+              </button>
+            </legend>
+            <div className="th-picker__grid">
+              {g.words.map((w) => {
+                const on = selected.has(w.id);
+                return (
+                  <label key={w.id} className={`th-pick${on ? ' is-on' : ''}`}>
+                    <input type="checkbox" checked={on} disabled={!on && full} onChange={() => toggle(w.id)} />
+                    <span className="th-pick__emoji" aria-hidden="true">
+                      {w.emoji || '🔤'}
+                    </span>
+                    <span className="th-pick__text">
+                      <span lang="ta">{w.ta || w.label || w.id}</span>
+                      {w.en ? <small>{w.en}</small> : null}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+        );
+      })}
+      {unknown.length ? (
+        <p className="th-muted">
+          Also kept: {unknown.length} word{unknown.length === 1 ? '' : 's'} not in this app's list ({unknown.join(', ')}).
+        </p>
+      ) : null}
+      {message ? (
+        <p
+          className={`th-alert th-alert--${message.kind === 'ok' ? 'ok' : 'error'}`}
+          role={message.kind === 'ok' ? 'status' : 'alert'}
+        >
+          {message.text}
+        </p>
+      ) : null}
+      <div className="th-picker__bar">
+        <span className="th-muted th-picker__count">
+          {selected.size} of {MAX_WORD_LIST} max{dirty ? ' · not saved yet' : ''}
+        </span>
+        <div className="th-actions">
+          <button
+            type="button"
+            className="th-btn th-btn--ghost"
+            onClick={() => {
+              setSelected(new Set(savedList));
+              setMessage(null);
+            }}
+            disabled={!dirty || saving}
+          >
+            Undo changes
+          </button>
+          <button type="button" className="th-btn th-btn--primary" onClick={save} disabled={!dirty || saving}>
+            {saving ? 'Saving…' : 'Save word list'}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

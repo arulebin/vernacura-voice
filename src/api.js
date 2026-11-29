@@ -39,3 +39,27 @@ export async function markHeard(sessionId, family) {
   );
   return !!r?.ok;
 }
+
+const FAMILY_RE = /^\d{6}$/;
+
+/**
+ * The therapist's suggested word ids for a family → string[] ([] when none is set),
+ * or null when the family code is invalid or the server can't be reached. Never throws.
+ */
+export async function getWordList(family) {
+  if (typeof family !== 'string' || !FAMILY_RE.test(family)) return null;
+  const r = await json(`/api/families/${encodeURIComponent(family)}/words`);
+  if (!r || !Array.isArray(r.words)) return null;
+  return r.words.filter((id) => typeof id === 'string');
+}
+
+/** Therapist only: replaces a family's suggested word ids. → true when the server saved it. */
+export async function setWordList(family, ids, pin) {
+  if (typeof family !== 'string' || !FAMILY_RE.test(family) || !Array.isArray(ids)) return false;
+  const r = await json(`/api/families/${encodeURIComponent(family)}/words`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json', 'x-therapist-pin': String(pin ?? '') },
+    body: JSON.stringify({ words: ids }),
+  });
+  return Array.isArray(r?.words);
+}
