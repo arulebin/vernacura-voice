@@ -227,3 +227,78 @@
 .aw-approved-list .btn {
   min-height: 48px;
 }
+
+/* ---- the record screen's actions stay visible: a bar stuck to the bottom ---- */
+
+.aw-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 -16px;
+  padding: 12px 16px max(12px, env(safe-area-inset-bottom));
+  background: var(--paper);
+  border-top: 2px solid var(--line);
+  box-shadow: 0 -6px 16px rgba(90, 55, 20, 0.08);
+}
+
+.aw-actions:empty {
+  display: none;
+}
+
+.aw-actions .ok,
+.aw-actions .error {
+  margin: 0;
+}
+
+.aw-actions .row .btn {
+  flex: 1;
+}
+
+/* ---- sample-voice words ---- */
+
+.aw-sample-tag {
+  display: inline-block;
+  order: 11;
+  margin-top: 4px;
+  padding: 1px 8px;
+  border-radius: 8px;
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.aw-sample-note {
+  margin: 0;
+  text-align: center;
+}
+
+.aw-sample-note .aw-sample-tag {
+  font-size: 0.9rem;
+  padding: 4px 12px;
+}
+
+/* ---- therapist badges sit in the tile's flow, under the label: they never cover it ---- */
+
+.tile.suggested {
+  padding-top: 10px;
+}
+
+.tile .aw-badge {
+  position: static;
+  order: 10;
+  max-width: 100%;
+  margin-top: 4px;
+  text-align: center;
+  white-space: normal;
+}
+
+.aw-tab .aw-tips {
+  position: static;
+  margin-top: 1px;
+}

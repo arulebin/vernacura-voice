@@ -17,6 +17,17 @@ import { CATEGORIES, LEVELS, categoryOf, suggestedFirst } from '../data/words.js
 import * as api from '../api.js';
 import { TX, labelX } from '../data/ui-text-parent.js';
 import { askPersistentStorage } from '../store/persist.js';
+import { sampleIdsInUse } from '../data/sample.js';
+
+/** "மாதிரி குரல் / sample voice": both languages always, so nobody mistakes it for their own voice. */
+function SampleTag() {
+  return (
+    <span className="aw-sample-tag">
+      <span aria-hidden="true">🔈 </span>
+      <span lang="ta">மாதிரி குரல்</span> / <span lang="en">sample voice</span>
+    </span>
+  );
+}
 import './addword.css';
 
 const FAMILY_KEY = 'vernacura.family';
@@ -72,6 +83,7 @@ function WordGrid({ words, go, showEnglish: en }) {
   };
 
   const suggestedSet = new Set(suggested || []);
+  const sampleSet = new Set(sampleIdsInUse(words));
   const inCat = (id) => words.filter((w) => categoryOf(w) === id);
   const shown = suggestedFirst(
     inCat(cat).filter((w) => !level || (w.level ?? 1) === level),
@@ -188,6 +200,7 @@ function WordGrid({ words, go, showEnglish: en }) {
                   ✓
                 </span>
               )}
+              {sampleSet.has(w.id) && <SampleTag />}
             </button>
           );
         })}
@@ -347,6 +360,8 @@ function Recorder({ word, settings, mic, ensureMic, onSaved, go }) {
 
   const busy = ['opening', 'take1', 'take2', 'review', 'ask', 'saving'].includes(step);
   const recorded = word.refs.length > 0;
+  // Still the sample family's synthetic voice (until the parent records their own).
+  const isSample = step !== 'saved' && sampleIdsInUse([word]).length > 0;
   const en = settings.showEnglish;
   const stepClass = (now, done) => (now.includes(step) ? 'now' : done.includes(step) ? 'done' : '');
 
@@ -360,6 +375,12 @@ function Recorder({ word, settings, mic, ensureMic, onSaved, go }) {
           <T k="recordWord" showEnglish={en} />
         </h1>
       </header>
+
+      {isSample && (
+        <p className="aw-sample-note">
+          <SampleTag />
+        </p>
+      )}
 
       <div className="picture picture-small">
         {word.glyph ? (
@@ -425,6 +446,8 @@ function Recorder({ word, settings, mic, ensureMic, onSaved, go }) {
 
       <LevelMeter meterRef={meterRef} />
 
+      {/* The record button, yes/no and "Saved ✓" stay on screen: a bar stuck to the bottom. */}
+      <div className="aw-actions">
       {step === 'ask' && (
         <div className="row yes-no">
           <button className="btn btn-yes" onClick={() => answer('yes')}>
@@ -440,7 +463,11 @@ function Recorder({ word, settings, mic, ensureMic, onSaved, go }) {
         <div className="row">
           <button className="btn btn-primary" onClick={flow}>
             <span aria-hidden="true">🎙️</span>{' '}
-            <T k={step === 'saved' || recorded ? 'recordAgain' : 'startRecording'} showEnglish={en} />
+            {isSample ? (
+              <TX k="recordInYourVoice" showEnglish={en} />
+            ) : (
+              <T k={step === 'saved' || recorded ? 'recordAgain' : 'startRecording'} showEnglish={en} />
+            )}
           </button>
           {step === 'saved' && (
             <button className="btn btn-secondary" onClick={() => go('words')}>
@@ -460,6 +487,7 @@ function Recorder({ word, settings, mic, ensureMic, onSaved, go }) {
           <T k={msg} showEnglish={en} />
         </p>
       )}
+      </div>
 
       {approved.length > 0 && !busy && (
         <section className="aw-approved" aria-labelledby="aw-approved-title">
