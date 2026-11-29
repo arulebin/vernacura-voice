@@ -13,6 +13,7 @@ const MIN_ONSET_DB = -50;
 const ONSET_ABOVE_FLOOR_DB = 10;
 const LEVEL_EVERY_MS = 50;
 const NOISE_FRESH_MS = 20000; // a measureNoise() result is trusted this long
+const NOISE_PERCENTILE = 0.3; // measureNoise reports the 30th-percentile frame level
 
 const WORKLET_SOURCE = `
 class VernacuraTap extends AudioWorkletProcessor {
@@ -264,23 +265,25 @@ export class Mic {
     }
   }
 
-  /** RMS level of the next `ms` of input, in dBFS. Also becomes the floor for onset detection. */
+  /**
+   * Background noise over the next `ms` of input, in dBFS. Also becomes the floor for onset
+   * detection. Room noise is what stays loud the whole time (a fan, a TV), so this reports the
+   * quiet end of the 20 ms frame levels instead of the mean: a parent or child speaking during
+   * the check must not make the room count as noisy.
+   */
   measureNoise(ms = 1000) {
     const need = Math.max(1, Math.round(ms / FRAME_MS));
     return this._startJob((finish) => {
-      let sum = 0;
-      let count = 0;
-      let frames = 0;
+      const levels = [];
       const done = () => {
-        const db = count ? 10 * Math.log10(sum / count + 1e-18) : percentile(this._levels, 0.5);
+        const db = levels.length ? percentile(levels, NOISE_PERCENTILE) : percentile(this._levels, 0.5);
         this._noise = { db, at: Date.now() };
         finish(db);
       };
       return {
         onFrame: (frame) => {
-          for (let i = 0; i < frame.length; i++) sum += frame[i] * frame[i];
-          count += frame.length;
-          if (++frames >= need) done();
+          levels.push(frameDb(frame));
+          if (levels.length >= need) done();
         },
         end: done,
       };
