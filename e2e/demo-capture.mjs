@@ -12,21 +12,26 @@
 // 1. Clips: demo-out/mic/*.wav are made with scripts/gen_tts.py + ffmpeg if missing.
 //    Parent = ta-IN-PallaviNeural. Child = ta-IN-ValluvarNeural (+70 Hz) with pitch and
 //    formants raised x1.35 (asetrate), tempo restored. TV = pink noise ~-26 dBFS.
+//    The parent's English "apple" (English mode) is en-IN-PrabhatNeural.
 // 2. Setup (not filmed): skips the first-run setup, gives consent, records மீன் and பந்து by
 //    voice, then runs and sends two short sessions (one scored try per word) so the Progress
 //    screen and the therapist's Trend view have a history. The filmed session then runs
 //    பால் (added on camera) -> மீன் -> பந்து (see selectWords in src/session/runner.js).
-//    Before filming, only the first-run keys (onboarded, child, consent) are removed from
-//    localStorage, so the filmed run starts on the welcome screen with the same family.
-// 3. Filmed, 1440x900 desktop layout (explainer panel + phone frame): first run (welcome,
-//    child's name typed, consent tapped, "record our own words"), the three word tabs, add
-//    பால் by voice, one tap to start, milk (parent taps Next), fish (wrong sound "oon", cue,
-//    closer try "mee", parent taps Correct), TV noise then பந்து, summary + spoken note + send,
-//    therapist PIN + Trend + word list (மீன், பூ) + voice reply, parent banner + reply,
-//    Progress screen, the "suggested by your therapist" badge on the word grid.
+//    Before filming, only the first-run keys (onboarded, child, consent, intake) are removed
+//    from localStorage, so the filmed run starts on the language screen with the same family.
+// 3. Filmed, 1440x900 desktop layout (explainer panel + phone frame): first run (language
+//    தமிழ், welcome, child's name typed, consent tapped, the intake questions answered by tap,
+//    the suggested start, "record our own words"), add பால் by voice, one tap to start, milk
+//    (3 stars, parent taps Next), fish (wrong sound "oon": "listen" at once, then the word
+//    slower; closer try "mee"; parent taps Correct, the Undo bar shows for 5 s), TV noise then
+//    பந்து, summary with stars + voice note (Recording timer) + play it back + Yes send,
+//    therapist PIN + Trend + word list search (meen, poo) + Saved + voice reply, parent:
+//    reply banner (heard state) + Progress with "Practise next", then English mode: EN on
+//    Home, the word grid's any-language tip, ஆப்பிள் recorded with an English "apple" (the
+//    English prompts play), saved.
 // Speech recognition (spoken commands, dictation) needs Chrome's online speech service, which
-// headless Chrome lacks, so commands are tapped and the name is typed.
-// Settings stay at their defaults (pitch check ON).
+// headless Chrome lacks, so commands and answers are tapped and the name is typed.
+// Settings stay at their defaults (pitch check ON, numbers off: the parent sees stars).
 
 import { chromium } from 'playwright-core';
 import { spawn, execFileSync } from 'node:child_process';
@@ -70,6 +75,9 @@ const CLIPS = [
   ['child_mee', 'மீ', CHILD.voice, '+10%', CHILD.pitch, 'child'], // closer try: "mee"
   ['parent_note', 'இன்னைக்கு பால் நல்லா சொன்னான். மீன் கொஞ்சம் கஷ்டமா இருந்தது.', 'ta-IN-PallaviNeural', '+0%', '+0Hz', 'parent'],
   ['therapist_reply', 'நல்லா பண்றீங்க. இந்த வாரம் மீன் இன்னும் கொஞ்சம் பயிற்சி பண்ணுங்க.', 'ta-LK-KumarNeural', '+0%', '+0Hz', 'parent'],
+  // English mode: the parent records ஆப்பிள் as an English "apple" (any language works).
+  ['parent_apple_1', 'apple', 'en-IN-PrabhatNeural', '+0%', '+0Hz', 'parent'],
+  ['parent_apple_2', 'apple', 'en-IN-PrabhatNeural', '-8%', '+0Hz', 'parent'],
 ];
 
 function makeClips() {
@@ -299,14 +307,19 @@ async function afterNextBeep(page, from) {
   if (wait > 0) await sleep(wait);
 }
 
-async function recordWordByVoice(page, taLabel, clips, { film = false } = {}) {
+async function recordWordByVoice(page, taLabel, clips, { film = false, word = '', askWait = 700, dwell = 1600, scroll = false } = {}) {
   if (film) mark('words-grid');
-  await page.locator('.tile').filter({ has: page.locator('.tile-label', { hasText: new RegExp(`^${taLabel}$`) }) }).first().click();
-  if (film) mark('recorder');
-  await sleep(film ? 1600 : 300);
+  const tile = page.locator('.tile').filter({ has: page.locator('.tile-label', { hasText: new RegExp(`^${taLabel}$`) }) }).first();
+  if (scroll) {
+    await tile.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+    await sleep(900);
+  }
+  await tile.click();
+  if (film) mark('recorder', { word });
+  await sleep(film ? dwell : 300);
   let from = events.length;
-  await page.getByRole('button', { name: /Start recording|Record again/ }).click();
-  if (film) mark('rec-start');
+  await page.getByRole('button', { name: /Start recording|Record again/ }).first().click();
+  if (film) mark('rec-start', { word });
   for (const clip of clips) {
     await afterNextBeep(page, from);
     from = events.length;
@@ -321,11 +334,12 @@ async function recordWordByVoice(page, taLabel, clips, { film = false } = {}) {
     from: Math.max(0, askFrom - 10),
     timeout: 10000,
   }).catch(() => {});
-  await sleep(film ? 700 : 100);
+  if (film) mark('ask-done', { word });
+  await sleep(film ? askWait : 100);
   await page.locator('.btn-yes').click();
-  if (film) mark('tap-yes');
-  await page.getByText('Saved ✓').waitFor({ timeout: 15000 });
-  if (film) mark('saved');
+  if (film) mark('tap-yes', { word });
+  await page.getByText('Saved ✓').first().waitFor({ timeout: 15000 });
+  if (film) mark('saved', { word });
 }
 
 async function flash(page, name) {
@@ -355,6 +369,7 @@ async function drivePractice(page, { clips, tvWord = null, command }) {
   const seen = {}; // word -> count of listening phases
   const tapped = new Set();
   let prev = '';
+  let prevUndo = false;
   let tvPlayed = false;
   const deadline = Date.now() + 240000;
   const CMD = { next: 'அடுத்தது', correct: 'கரெக்ட்' };
@@ -368,6 +383,7 @@ async function drivePractice(page, { clips, tvWord = null, command }) {
           word: document.querySelector('.picture-label')?.textContent || '',
           ear: Boolean(document.querySelector('.ear')),
           stars: document.querySelectorAll('.stars .star.on').length,
+          undo: Boolean(document.querySelector('.undo-bar')),
         };
       })
       .catch(() => null);
@@ -378,8 +394,10 @@ async function drivePractice(page, { clips, tvWord = null, command }) {
     }
     const phase = (s.cls.match(/phase-(\w+)/) || [])[1];
     const band = (s.cls.match(/band-(\w+)/) || [])[1];
-    const key = `${s.word}|${phase}|${band}|${s.ear}`;
+    const key = `${s.word}|${phase}|${band}|${s.ear}|${s.undo}`;
     if (key !== prev) {
+      if (s.undo !== prevUndo) mark(s.undo ? 'undo-on' : 'undo-off', { word: s.word });
+      prevUndo = s.undo;
       prev = key;
       mark(`ph:${s.word || '-'}:${phase}`, { word: s.word, phase, band, ear: s.ear, stars: s.stars, info: `${band} ${s.ear ? 'ear' : ''}` });
       if (phase === 'listening') {
@@ -421,13 +439,28 @@ async function sendSummary(page, { note = null, film = false } = {}) {
   if (note) {
     if (film) mark('note-say');
     await page.evaluate((c) => window.__mic.play(c), note);
+    // The note ends by itself: 3 s of quiet, and never before 8 s (the Recording timer runs).
   } else {
     await done.click();
   }
+  const from = events.length;
   await page.locator('.btn-yes').waitFor({ timeout: 30000 });
   if (film) mark('send-ask');
   await page.locator('.btn-yes').scrollIntoViewIfNeeded();
-  await page.waitForTimeout(2300);
+  if (film) {
+    // "Shall I send this?": play the note back first, then Yes, send.
+    await phraseEnded('send_ask', from).catch(() => {});
+    await page.waitForTimeout(500);
+    const pf = events.length;
+    await page.locator('.btn-play-note').click();
+    mark('note-play');
+    const pm = await waitEvent((e) => e.type === 'media' && e.src.startsWith('blob:'), { from: pf, timeout: 10000 });
+    await waitEvent((e) => (e.type === 'media-ended' || e.type === 'media-pause') && e.id === pm.id, { from: pf, timeout: 20000 }).catch(() => {});
+    mark('note-played');
+    await page.waitForTimeout(600);
+  } else {
+    await page.waitForTimeout(300);
+  }
   await page.locator('.btn-yes').click();
   if (film) mark('tap-send');
   await page.getByText('Sent to the therapist ✓').waitFor({ timeout: 20000 });
@@ -460,8 +493,12 @@ async function main() {
   makeClips();
   fs.rmSync(CAP, { recursive: true, force: true });
   fs.mkdirSync(path.join(CAP, 'media'), { recursive: true });
+  // The app's phrases: Tamil audio/<id>.mp3, English audio/en/<id>.mp3 (saved as en_<id>.mp3).
   for (const f of fs.readdirSync(path.join(root, 'public', 'audio'))) {
     if (f.endsWith('.mp3')) fs.copyFileSync(path.join(root, 'public', 'audio', f), path.join(CAP, 'media', f));
+  }
+  for (const f of fs.readdirSync(path.join(root, 'public', 'audio', 'en'))) {
+    if (f.endsWith('.mp3')) fs.copyFileSync(path.join(root, 'public', 'audio', 'en', f), path.join(CAP, 'media', `en_${f}`));
   }
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vernacura-demo-'));
   const profile = path.join(tmp, 'profile');
@@ -493,7 +530,7 @@ async function main() {
       await drivePractice(p, { clips, command: () => ({ cmd: 'next', wait: 300 }) });
       setupScores.push(await p.locator('table.results tbody tr').allInnerTexts());
       await sendSummary(p);
-      await p.locator('.btn-primary.btn-wide').click(); // Done: home
+      await p.locator('.btn-summary-done').click(); // Done: home
       await p.locator('.btn-start').waitFor();
       await sleep(400);
     }
@@ -508,7 +545,9 @@ async function main() {
     const { page } = b;
     // Back to a first visit for this family: only the first-run answers are forgotten.
     await page.goto(`${BASE}/api/health`).catch(() => {});
-    await page.evaluate(() => ['vernacura.onboarded', 'vernacura.child', 'vernacura.consent'].forEach((k) => localStorage.removeItem(k)));
+    await page.evaluate(() =>
+      ['vernacura.onboarded', 'vernacura.child', 'vernacura.consent', 'vernacura.intake'].forEach((k) => localStorage.removeItem(k)),
+    );
     await page.setContent('<html><body style="margin:0;background:#fff6e6"></body></html>');
     T0 = Date.now();
     // Film with the CDP screencast: every frame arrives with its own timestamp (seconds since
@@ -529,29 +568,42 @@ async function main() {
     let from = events.length;
     mark('app-load');
     await page.goto(BASE);
-    await page.locator('.ob-welcome').waitFor();
-    mark('welcome');
+    await page.locator('main.ob-lang').waitFor();
+    mark('lang');
     page
       .evaluate(() =>
-        Promise.all(['child_paal', 'child_oon', 'child_mee', 'child_pandhu', 'tv_noise', 'parent_paal_1', 'parent_paal_2', 'parent_note', 'therapist_reply'].map((c) => window.__mic.load(c))),
+        Promise.all(
+          ['child_paal', 'child_oon', 'child_mee', 'child_pandhu', 'tv_noise', 'parent_paal_1', 'parent_paal_2', 'parent_note', 'therapist_reply', 'parent_apple_1', 'parent_apple_2'].map(
+            (c) => window.__mic.load(c),
+          ),
+        ),
       )
       .catch(() => {});
 
-    // Shot 2: first run. Welcome: the first sentence, then Next.
+    // Shot 2: first run. Language: தமிழ்.
+    await page.waitForTimeout(1400);
+    from = events.length;
+    await page.locator('.ob-lang-btn', { hasText: 'தமிழ்' }).click();
+    mark('tap-lang');
+    // Welcome: the first sentence, then Next.
+    await page.locator('.ob-welcome').waitFor();
+    mark('welcome');
     const w = await phrasePlaying('welcome', from);
-    await untilT(w.t + 6500);
+    await untilT(w.t + 4700);
     from = events.length; // before the tap: the next phrase starts as the screen changes
     await page.locator('.ob-next').click();
     mark('tap-ob-next');
     await page.locator('.ob-name input').waitFor();
-    await phraseEnded('ask_name', from).catch(() => {});
-    await page.waitForTimeout(300);
+    // The parent starts typing while the question is still being asked.
+    const an = await phrasePlaying('ask_name', from).catch(() => null);
+    if (an) await untilT(an.t + 1500);
     mark('type-name');
-    await page.locator('.ob-name input').pressSequentially(CHILD_NAME, { delay: 140 });
-    await page.waitForTimeout(400);
+    await page.locator('.ob-name input').pressSequentially(CHILD_NAME, { delay: 130 });
+    await phraseEnded('ask_name', from).catch(() => {});
+    await page.waitForTimeout(150);
     await page.locator('.ob-age', { hasText: /^4$/ }).click();
     mark('tap-age');
-    await page.waitForTimeout(700);
+    await page.waitForTimeout(450);
     from = events.length;
     await page.locator('.ob-next').click();
     mark('tap-name-next');
@@ -560,60 +612,85 @@ async function main() {
     await page.waitForTimeout(1500);
     await scrollTo(page, '.ob-yes-no', 'end');
     await untilT(c.t + 9350);
+    from = events.length;
     await page.locator('.ob-yes-no .btn-yes').click();
     mark('tap-consent');
+    // Intake: the intro's first sentence, then the questions, answered by tap.
+    await page.locator('.in[data-pos="intro"]').waitFor({ timeout: 20000 });
+    mark('intake');
+    const ii = await phrasePlaying('intake_intro', from, 20000);
+    await untilT(ii.t + 2700);
+    from = events.length;
+    await page.locator('.in[data-pos="intro"] .ob-actions .btn-primary').click();
+    mark('tap-begin');
+    // Age 4 is known from the name step, so six questions. Each answer is an option index:
+    // first words before 1½, two words together sometimes, follows a request, family
+    // understands (others about half), turns to name, no lost words: no flags, start at
+    // first words.
+    const ANSWERS = [
+      ['intake_first_words', 0, 1900],
+      ['intake_phrases', 1, 1250],
+      ['intake_understand', 0, 1100],
+      ['intake_who', 1, 1250],
+      ['intake_hearing', 0, 1100],
+      ['intake_lost', 0, 1100],
+    ];
+    for (const [id, opt, dwell] of ANSWERS) {
+      const q = await phrasePlaying(id, from, 15000);
+      mark(`q-${id}`);
+      await untilT(q.t + dwell);
+      from = events.length;
+      await page.locator('.in-option').nth(opt).click();
+      mark(`ans-${id}`, { opt });
+    }
+    await page.locator('.in[data-pos="result"]').waitFor({ timeout: 10000 });
+    mark('intake-result');
+    // "Thank you!", then Continue: the same suggestion shows on the next screen.
+    const idn = await phrasePlaying('intake_done', from).catch(() => null);
+    await untilT((idn?.t || Date.now()) + 1900);
+    mark('intake-done');
+    await page.locator('.in[data-pos="result"] .ob-actions .btn-primary').click();
+    mark('tap-continue');
     await page.locator('.ob-choice-own').waitFor({ timeout: 20000 });
     mark('choose');
-    await page.waitForTimeout(1000);
+    await page.waitForTimeout(3000); // the narration about the screening plays here
     await page.locator('.ob-choice-own').click();
     mark('tap-own');
 
-    // Shot 3: the word tabs.
+    // Shot 3: add பால் by voice.
     await page.locator('.aw-tabs').waitFor();
-    mark('words-grid');
     await page.waitForTimeout(900);
-    await page.locator('.aw-tab').nth(0).click();
-    mark('tab-sounds');
-    await page.waitForTimeout(1400);
-    await page.locator('.aw-tab').nth(2).click();
-    mark('tab-sentences');
-    await page.waitForTimeout(1400);
-    await page.locator('.aw-tab').nth(1).click();
-    mark('tab-words');
+    await recordWordByVoice(page, 'பால்', ['parent_paal_1', 'parent_paal_2'], { film: true, word: 'paal', askWait: 3400, dwell: 1000 });
     await page.waitForTimeout(900);
-
-    // Shot 4: add பால் by voice.
-    await recordWordByVoice(page, 'பால்', ['parent_paal_1', 'parent_paal_2'], { film: true });
-    await page.waitForTimeout(1000);
     await page.locator('.bar .btn-quiet').first().click(); // ← Words
-    await page.waitForTimeout(400);
+    await page.waitForTimeout(300);
     await page.locator('.bar .btn-quiet').first().click(); // ← Home
     await page.locator('.btn-start').waitFor();
     mark('home-ready');
-    await page.waitForTimeout(1100);
+    await page.waitForTimeout(1000);
 
-    // Shots 5-7: one tap, then hands-free practice.
+    // Shots 4-5: one tap, then hands-free practice.
     mark('tap-start');
     await page.locator('.btn-start').click();
     await drivePractice(page, {
       clips: { 'பால்': ['child_paal'], 'மீன்': ['child_oon', 'child_mee'], 'பந்து': ['child_pandhu'] },
       tvWord: 'பந்து',
       command: (word, band, n) => {
-        if (word === 'பால்' && band === 'great') return { cmd: 'next', wait: 2800 };
-        if (word === 'மீன்' && n >= 2 && band !== 'great') return { cmd: 'correct', wait: 1500 };
-        if (word === 'பந்து' && band === 'great') return { cmd: 'next', wait: 1200 };
+        if (word === 'பால்' && band === 'great') return { cmd: 'next', wait: 2400 };
+        if (word === 'மீன்' && n >= 2 && band !== 'great') return { cmd: 'correct', wait: 900 };
+        if (word === 'பந்து' && band === 'great') return { cmd: 'next', wait: 600 };
         return null;
       },
     });
     mark('summary');
 
-    // Shot 8: spoken note, then send.
+    // Shot 6: stars, the spoken note (Recording timer), play it back, Yes send.
     await sendSummary(page, { note: 'parent_note', film: true });
     const summaryRows = await page.locator('table.results tbody tr').allInnerTexts();
-    await page.waitForTimeout(1800);
+    await page.waitForTimeout(1600);
 
-    // Shot 9: the therapist.
-    await page.locator('.btn-primary.btn-wide').click(); // Done: home
+    // Shot 7: the therapist.
+    await page.locator('.btn-summary-done').click(); // Done: home
     await page.waitForTimeout(700);
     await page.locator('button.link', { hasText: /Therapist|தெரபிஸ்ட்/ }).first().click();
     mark('therapist-pin');
@@ -629,32 +706,44 @@ async function main() {
     mark('trend');
     await page.waitForTimeout(1000);
     await scrollTo(page, '.th-trend', 'start');
-    await page.waitForTimeout(2400);
+    await page.waitForTimeout(1900);
     await page.locator('.th-tab', { hasText: 'Word list' }).click();
     await page.locator('.th-picker').waitFor({ timeout: 10000 });
     mark('wordlist');
-    await page.waitForTimeout(900);
+    await page.waitForTimeout(500);
     const pick = (ta) =>
       page.locator('label.th-pick').filter({ has: page.locator('span[lang="ta"]', { hasText: new RegExp(`^${ta}$`) }) }).first();
-    await pick('மீன்').evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'smooth' }));
-    await page.waitForTimeout(900);
+    const search = page.locator('.th-search').first();
+    await search.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+    await page.waitForTimeout(600);
+    await search.click();
+    mark('search-meen');
+    await search.pressSequentially('meen', { delay: 120 });
+    await page.waitForTimeout(700);
     await pick('மீன்').click();
     mark('pick-meen');
     await page.waitForTimeout(600);
+    await search.fill('');
+    mark('search-poo');
+    await search.pressSequentially('poo', { delay: 120 });
+    await page.waitForTimeout(700);
     await pick('பூ').click();
     mark('pick-poo');
     await page.waitForTimeout(600);
-    await page.getByRole('button', { name: 'Save word list' }).click();
-    await page.getByText(/Saved\. The family now sees/).waitFor({ timeout: 10000 });
-    mark('list-saved');
-    await page.waitForTimeout(900);
-    await page.locator('.th-familyview .th-toolbar .th-btn').first().click(); // ← All families
-    await page.locator('.th-row').first().waitFor();
+    const saveBtn = page.getByRole('button', { name: 'Save word list' });
+    await saveBtn.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'smooth' }));
     await page.waitForTimeout(500);
-    await page.locator('.th-row').first().click();
+    await saveBtn.click();
+    await page.locator('.th-picker__saved').waitFor({ timeout: 10000 });
+    mark('list-saved');
+    await page.waitForTimeout(1000);
+    await page.locator('.th-tab', { hasText: 'Sessions' }).click();
+    await page.locator('.th-familyview .th-row').first().waitFor();
+    await page.waitForTimeout(500);
+    await page.locator('.th-familyview .th-row').first().click();
     await page.locator('.th-chart svg').first().waitFor({ timeout: 10000 });
     mark('therapist-session');
-    await page.waitForTimeout(800);
+    await page.waitForTimeout(900);
     const recBtn = page.getByRole('button', { name: /Record voice reply/ });
     await recBtn.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'smooth' }));
     await page.waitForTimeout(1300);
@@ -673,33 +762,37 @@ async function main() {
     mark('reply-sent');
     await page.waitForTimeout(800);
 
-    // Shot 10: the parent: reply banner, Progress, the therapist's suggestions.
-    await page.locator('.th-header .th-btn--ghost').first().click(); // ← Back
+    // Shot 8: the parent: reply banner (then its heard state), Progress with Practise next.
+    await page.locator('.th-header .th-btn--ghost').first().click(); // ← Home
     await page.locator('.reply-banner').waitFor({ timeout: 10000 });
     mark('banner');
-    await page.waitForTimeout(800);
+    await page.waitForTimeout(900);
     from = events.length;
     await page.locator('.reply-banner').click();
     mark('tap-banner');
     const replyPlay = await waitEvent((e) => e.type === 'media' && e.src.includes('/api/'), { from, timeout: 15000 });
     await waitEvent((e) => e.type === 'media-ended' && e.id === replyPlay.id, { from, timeout: 20000 }).catch(() => {});
     mark('reply-heard');
-    await page.waitForTimeout(700);
+    await page.locator('.reply-banner.is-heard').waitFor({ timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(1500);
     await page.locator('.sample-progress').click();
-    await page.locator('.pg-cal').waitFor({ timeout: 10000 });
+    await page.locator('.pg-next').waitFor({ timeout: 10000 });
     mark('progress');
-    await page.waitForTimeout(2000);
-    await scrollTo(page, '.pg-words', 'start');
-    await page.waitForTimeout(2400);
+    await page.waitForTimeout(3400);
     await page.locator('main.progress .bar .btn-quiet').first().click(); // ← Home
     await page.locator('.btn-start').waitFor();
-    await page.waitForTimeout(400);
+    await page.waitForTimeout(500);
+
+    // Shot 9: English mode, for reviewers who don't speak Tamil.
+    await page.locator('.home-top .lang-toggle button[lang="en"]').click();
+    mark('lang-en');
+    await page.waitForTimeout(1600);
     await page.locator('button.btn-secondary.btn-wide').first().click(); // Add words
-    await page.locator('.aw-badge').first().waitFor({ timeout: 10000 });
-    mark('badge');
-    await page.waitForTimeout(600);
-    await scrollTo(page, '.tile.suggested', 'center');
-    await page.waitForTimeout(2600);
+    await page.locator('.aw-any-lang').first().waitFor({ timeout: 10000 });
+    mark('grid-en');
+    await page.waitForTimeout(1000);
+    await recordWordByVoice(page, 'ஆப்பிள்', ['parent_apple_1', 'parent_apple_2'], { film: true, word: 'apple', askWait: 500, dwell: 900, scroll: true });
+    await page.waitForTimeout(1200);
     await flash(page, 'end');
     await page.waitForTimeout(300);
 
@@ -713,7 +806,11 @@ async function main() {
     server.kill();
     // Blob WAVs are referenced by media id; store which file each id became.
     for (const e of events) if (e.type === 'media' && media.has(e.id)) e.file = path.basename(media.get(e.id));
-    for (const e of events) if (e.type === 'media' && !e.file && /\/audio\/[\w-]+\.mp3/.test(e.src)) e.file = e.src.split('/').pop();
+    for (const e of events) {
+      if (e.type !== 'media' || e.file) continue;
+      const m = e.src.match(/\/audio\/(en\/)?([\w-]+)\.mp3/);
+      if (m) e.file = `${m[1] ? 'en_' : ''}${m[2]}.mp3`;
+    }
     fs.writeFileSync(path.join(CAP, 'events.json'), JSON.stringify(events, null, 1));
     try {
       fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
