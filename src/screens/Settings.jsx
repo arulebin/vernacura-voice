@@ -16,7 +16,9 @@ import {
   saveChild,
   withdrawConsent,
   NAME_MAX,
+  unmarkOnboarded,
 } from '../data/sample.js';
+import { clearIntake } from '../data/intake.js';
 
 function formatDate(iso, en) {
   try {
@@ -113,10 +115,18 @@ export default function Settings({
     }
   };
 
+  // The setup questions again: forget the answers and show the first-run setup.
+  const redoQuestions = () => {
+    clearIntake();
+    unmarkOnboarded();
+    go?.('onboarding');
+  };
+
   const clear = async () => {
     await clearAll();
     forgetSample();
     forgetChild();
+    clearIntake();
     setName('');
     onProfile();
     await onCleared();
@@ -295,6 +305,20 @@ export default function Settings({
               <T k="sampleRemoved" showEnglish={en} />
             </p>
           )}
+        </section>
+      )}
+
+      {go && (
+        <section className="card">
+          <h2>
+            <TX k="redoTitle" showEnglish={en} />
+          </h2>
+          <p className="hint">
+            <TX k="redoHint" showEnglish={en} />
+          </p>
+          <button className="btn btn-secondary" onClick={redoQuestions}>
+            <TX k="redoQuestions" showEnglish={en} />
+          </button>
         </section>
       )}
 

@@ -1902,3 +1902,42 @@ small .gloss,
 .reply-banner.is-heard .reply-hint {
   color: var(--ink-2);
 }
+
+/* ---------- home: the setup questions' advice and suggested start ---------- */
+
+.home-advice {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font-weight: 600;
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.home-advice .ui {
+  display: flex;
+  flex-direction: column;
+}
+
+.home-start-at {
+  min-height: 48px;
+  padding: 8px 14px;
+  border-radius: 14px;
+  border: 2px solid var(--sky);
+  background: var(--card);
+  font-weight: 700;
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.home-start-at .ui {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+}

@@ -36,6 +36,12 @@ const LIST_FN = 'getWordList'; // getWordList(family) → Promise<string[]|null>
 // The grid's tab and level survive going into a word and back (the grid remounts).
 const view = { cat: 'words', level: 0 };
 
+/** Opens the grid on a tab and level next time it shows (Home's suggested start). */
+export function openGridAt(category, level = 0) {
+  if (CATEGORIES.some((c) => c.id === category)) view.cat = category;
+  view.level = LEVELS.includes(level) ? level : 0;
+}
+
 function familyCode() {
   try {
     return localStorage.getItem(FAMILY_KEY) || '';

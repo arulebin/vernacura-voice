@@ -160,6 +160,11 @@ export function markOnboarded(storage = defaultStorage()) {
   setItem(storage, ONBOARDED_KEY, '1');
 }
 
+/** The first-run setup shows again on the next visit (Settings: redo the questions). */
+export function unmarkOnboarded(storage = defaultStorage()) {
+  removeItem(storage, ONBOARDED_KEY);
+}
+
 // Words parents tend to say around a name ("அவன் பேரு கவின்", "her name is Kavya").
 const NAME_FILLERS = new Set([
   'பேரு', 'பேர்', 'பெயர்', 'அவன்', 'அவள்', 'அவ', 'அவங்க', 'என்', 'எங்க', 'எங்கள்', 'பையன்',

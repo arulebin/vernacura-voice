@@ -18,6 +18,8 @@ import { getFamilyCode } from '../store/family.js';
 import { sessionFromAttempts, flushOutboxOnce } from '../session/recover.js';
 import { practiseNext } from './next-lib.js';
 import { TX } from '../data/ui-text-parent.js';
+import { getIntake, startLine } from '../data/intake.js';
+import { openGridAt } from './AddWord.jsx';
 import { tryPlayUrl } from '../audio/player.js';
 import { say } from '../voice/speak.js';
 import { Phrase } from './Practice.jsx';
@@ -175,6 +177,20 @@ export default function Home({
     return () => window.removeEventListener('online', flush);
   }, [flush]);
 
+  // The setup questions' result: calm advice when a flag was raised, and where to start
+  // while nothing is recorded yet.
+  const [intake] = useState(() => getIntake());
+  const flags = intake?.route?.flags || [];
+  const seeDoctor = flags.includes('urgent') || flags.includes('doctor');
+  const hearing = flags.includes('hearing');
+  const adviceKey = seeDoctor && hearing ? 'adviceBoth' : seeDoctor ? 'adviceDoctor' : hearing ? 'adviceHearing' : null;
+  const startId = intake?.route?.start;
+  const openStart = () => {
+    const lv = intake?.route?.level;
+    if (lv) openGridAt(lv.category, lv.level);
+    go('words');
+  };
+
   const nameOf = (id) => words.find((w) => w.id === id)?.label || WORDS.find((w) => w.id === id)?.ta || id;
 
   const refreshReplies = useCallback(async () => {
@@ -275,6 +291,13 @@ export default function Home({
         </button>
       )}
 
+      {adviceKey && (
+        <p className="home-advice" role="note">
+          <span aria-hidden="true">🩺 </span>
+          <TX k={adviceKey} showEnglish={en} />
+        </p>
+      )}
+
       {interrupted && (
         <div className="home-resume">
           <button type="button" className="home-resume-open" onClick={() => keepInterrupted(true)}>
@@ -316,6 +339,12 @@ export default function Home({
           <p className="hint">
             <T k="needWords" showEnglish={en} />
           </p>
+        )}
+        {!canStart && startId && (
+          <button type="button" className="home-start-at" onClick={openStart}>
+            <span aria-hidden="true">🧭 </span>
+            <Pair ta={startLine(startId).ta} en={startLine(startId).en} showEnglish={en} />
+          </button>
         )}
         {sampleCount > 0 && (
           <div className="sample-inuse">

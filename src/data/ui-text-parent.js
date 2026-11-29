@@ -89,6 +89,26 @@ export const UI_PARENT = {
   // ---- reply banner ----
   replyHeard: { ta: 'கேட்டாச்சு ✓ · மறுபடி கேக்க தொடுங்க', en: 'Heard ✓ · tap to play again' }, // check
 
+  // ---- the intake screening's advice (src/data/intake.js) ----
+  adviceDoctor: {
+    ta: 'ஒரு டாக்டரையும் பாருங்க. பயிற்சி தொடரலாம்.', // check
+    en: 'Please also see a doctor. Practice can continue.',
+  },
+  adviceHearing: {
+    ta: 'ஒரு காது பரிசோதனையும் பண்ணுங்க. பயிற்சி தொடரலாம்.', // check
+    en: 'Please also get a hearing test. Practice can continue.',
+  },
+  adviceBoth: {
+    ta: 'ஒரு டாக்டரையும் பாருங்க, காது பரிசோதனையும் பண்ணுங்க. பயிற்சி தொடரலாம்.', // check
+    en: 'Please also see a doctor and get a hearing test. Practice can continue.',
+  },
+  redoTitle: { ta: 'குழந்தையப் பத்தின கேள்விகள்', en: 'Questions about your child' }, // check
+  redoHint: {
+    ta: 'கேள்விகள மறுபடி கேட்டு, எங்க இருந்து ஆரம்பிக்கலாம்னு மறுபடி பாக்கும். பதிவுகள் அப்படியே இருக்கும்.', // check
+    en: 'Asks the setup questions again and picks a new starting point. Your recordings stay.',
+  },
+  redoQuestions: { ta: 'கேள்விகள மறுபடி கேளு', en: 'Redo the questions' }, // check
+
   // ---- settings: consent withdrawal ----
   serverDeleting: { ta: 'சர்வர்ல உள்ளத அழிக்குது…', en: 'Deleting from the server…' }, // check
   serverDeleted: {
