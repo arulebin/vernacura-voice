@@ -120,6 +120,23 @@ export function sampleIdsInUse(words, storage = defaultStorage()) {
     .map((w) => w.id);
 }
 
+/** Words in a sample-only session: short, so a first try takes about a minute. */
+export const SAMPLE_SESSION_WORDS = 3;
+
+/**
+ * How a practice session treats the sample family. words: the recorded words, as for
+ * sampleIdsInUse. Returns { sampleIds: Set of ids whose references are the sample voice
+ * (the parent-voice checks are skipped for them: the reference is not the parent, so an
+ * adult trying it with their own voice is expected), wordsPerSession: SAMPLE_SESSION_WORDS
+ * when every recorded word is a sample word, else null (the normal session length) }.
+ */
+export function samplePlan(words, storage = defaultStorage()) {
+  const sampleIds = new Set(sampleIdsInUse(words, storage));
+  const recorded = (words || []).filter((w) => w.refs?.length > 0);
+  const allSample = recorded.length > 0 && recorded.every((w) => sampleIds.has(w.id));
+  return { sampleIds, wordsPerSession: allSample ? SAMPLE_SESSION_WORDS : null };
+}
+
 /** Deletes the words that still hold the sample voice and forgets the sample. Returns the ids deleted. */
 export async function removeSampleFamily(words, { del = deleteWord, storage = defaultStorage() } = {}) {
   const ids = sampleIdsInUse(words, storage);

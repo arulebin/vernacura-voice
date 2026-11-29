@@ -15,6 +15,8 @@ import {
   sampleUrls,
   loadSampleFamily,
   sampleIdsInUse,
+  samplePlan,
+  SAMPLE_SESSION_WORDS,
   removeSampleFamily,
   isOnboarded,
   markOnboarded,
@@ -189,4 +191,26 @@ test('consent: saved with time, method and version; withdrawn; wrong version ign
   // What the end-to-end test stores before loading counts as consent.
   s.setItem(CONSENT_KEY, JSON.stringify({ at: new Date().toISOString(), method: 'tap', version: 1 }));
   assert.equal(hasConsent(s), true);
+});
+
+test('samplePlan: sample words skip the parent checks; a sample-only session is 3 words', async () => {
+  const storage = memoryStorage();
+  const store = new Map();
+  await loadSampleFamily({ fetchImpl: fakeFetch(), save: async (id, label, refs) => store.set(id, refs), storage, base: '/' });
+  const words = () => [...store.entries()].map(([id, refs]) => ({ id, refs }));
+  const all = samplePlan(words(), storage);
+  assert.deepEqual([...all.sampleIds], SAMPLE_WORD_IDS);
+  assert.equal(all.wordsPerSession, SAMPLE_SESSION_WORDS);
+  assert.equal(SAMPLE_SESSION_WORDS, 3);
+
+  store.set('naai', [new Float32Array(1600)]); // a word in the parent's own voice
+  store.set('paal', [new Float32Array(999)]); // and பால் re-recorded
+  const mixed = samplePlan(words(), storage);
+  assert.deepEqual([...mixed.sampleIds], ['amma', 'appa', 'poo', 'meen']);
+  assert.equal(mixed.wordsPerSession, null, 'normal length once the parent has their own words');
+
+  const own = samplePlan([{ id: 'amma', refs: [new Float32Array(10)] }], memoryStorage());
+  assert.equal(own.sampleIds.size, 0, 'no sample flag: the e2e path and own recordings keep the checks');
+  assert.equal(own.wordsPerSession, null);
+  assert.equal(samplePlan([], storage).wordsPerSession, null);
 });

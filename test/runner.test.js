@@ -636,3 +636,38 @@ test('runSession practises a mixed session in category blocks', async () => {
   assert.deepEqual(out.selected, ['w1', 'w2', 's1', 'p1']);
   assert.deepEqual(out.results.map((r) => r.wordId), ['w1', 'w2', 's1', 'p1']);
 });
+
+// ---- sample family: the references are a synthetic voice, not the parent ----
+
+test('sample-voice word: parent-like pitch is scored, not treated as the parent talking', async () => {
+  const m = mock({ scores: [{ status: 'ok', score: 90, pitch: 150 }], parentAt: 150 });
+  const out = await run([word('a', 1, { sample: true })], m);
+  assert.deepEqual(m.says(), ['great', 'done_session']);
+  assert.equal(out.results[0].best, 90);
+});
+
+test('sample-voice word: the same-voice check is skipped too', async () => {
+  const m = mock({ scores: [{ status: 'ok', score: 98, sameVoice: true }] });
+  m.deps.looksLikeSameVoice = (sc) => Boolean(sc.sameVoice);
+  const out = await run([word('a', 1, { sample: true })], m);
+  assert.ok(!m.says().includes('child_speak'));
+  assert.equal(out.results[0].best, 98);
+});
+
+test('the parent-voice checks still apply to the parent’s own words in a mixed session', async () => {
+  const m = mock({ scores: [{ status: 'ok', score: 90, pitch: 150 }, { status: 'ok', score: 90, pitch: 150 }, 85], parentAt: 150 });
+  const out = await run([word('s', 1, { sample: true }), word('own', 1)], m);
+  assert.deepEqual(m.says(), ['great', 'child_speak', 'great', 'done_session']);
+  assert.deepEqual(out.results.map((r) => [r.wordId, r.best]), [['s', 90], ['own', 85]]);
+});
+
+test('settings.wordsPerSession shortens the session (sample family: 3 words)', async () => {
+  const words = ['a', 'b', 'c', 'd', 'e'].map((id) => word(id, 1, { sample: true }));
+  const m = mock({ scores: [90, 90, 90, 90, 90] });
+  const out = await run(words, m, { pitchCheck: true, skipIntro: true, wordsPerSession: 3 });
+  assert.equal(out.selected.length, 3);
+  assert.equal(out.results.length, 3);
+  const m5 = mock({ scores: [90, 90, 90, 90, 90] });
+  const out5 = await run(words, m5);
+  assert.equal(out5.selected.length, 5);
+});

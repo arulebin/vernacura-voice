@@ -192,10 +192,13 @@ function selectFrom(words, bests, n) {
 
 /**
  * Runs one practice session.
- * @param words recorded words: { id, label, emoji, level, refs:[prepareReference()], parentPitch? }
+ * @param words recorded words: { id, label, emoji, level, refs:[prepareReference()], parentPitch?, sample? }
+ *              `sample: true` = the references are the sample family's synthetic voice, not the
+ *              parent's, so the parent-voice checks are skipped for that word: an adult trying
+ *              the sample with their own voice is the intended use, not a parent talking over.
  * @param deps { say, playRef, beep, measureNoise, record, score, listenForCommand, looksLikeParent,
  *               prevBest, sleep, takeCommand?, prepareRef? }
- * @param settings { pitchCheck, skipIntro? }
+ * @param settings { pitchCheck, skipIntro?, wordsPerSession? (default RULES.wordsPerSession) }
  * @param preselected true = use `words` as given (resume after a pause), skip selection
  * @param carry what a resumed session keeps from before the pause:
  *              { oddSounds, offset (words already done), total (words in the whole session) }
@@ -355,7 +358,7 @@ export async function runSession({
 
     emit({
       phase: 'word',
-      word: { id: word.id, label: res.label, emoji: res.emoji, ta: word.ta, en: word.en },
+      word: { id: word.id, label: res.label, emoji: res.emoji, ta: word.ta, en: word.en, roman: word.roman, glyph: word.glyph },
       index: offset + index,
       tryNo: 1,
       stars: 0,
@@ -401,8 +404,11 @@ export async function runSession({
 
       // Parent talking over the child: no try used, listen again.
       // Pitch close to the parent's, or a same-size voice matching the parent's own take almost exactly.
-      const parentVoice = d.looksLikeParent(sc.pitch, parentPitch) || Boolean(d.looksLikeSameVoice?.(sc));
-      if (settings.pitchCheck !== false && parentVoice) {
+      // Skipped for sample-voice words: there the reference is not the parent's voice.
+      const checkParent = settings.pitchCheck !== false && !word.sample;
+      const parentVoice =
+        checkParent && (d.looksLikeParent(sc.pitch, parentPitch) || Boolean(d.looksLikeSameVoice?.(sc)));
+      if (parentVoice) {
         overlaps++;
         await say('child_speak', { phase: 'feedback', stars: 0, band: null });
         if (overlaps >= RULES.maxOverlapsPerWord) {
@@ -502,7 +508,8 @@ export async function runSession({
     const recorded = words.filter(hasRefs);
     const prevs = await step(Promise.all(recorded.map((w) => d.prevBest(w.id))));
     bests = new Map(recorded.map((w, i) => [w.id, prevs[i] ?? null]));
-    const selected = preselected ? recorded : selectWords(recorded, bests);
+    const perSession = settings.wordsPerSession > 0 ? settings.wordsPerSession : RULES.wordsPerSession;
+    const selected = preselected ? recorded : selectWords(recorded, bests, perSession);
     out.selected = selected.map((w) => w.id);
     emit({ total: Math.max(selected.length + offset, carry.total || 0) });
     if (selected.length === 0) {
