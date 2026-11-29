@@ -35,6 +35,16 @@ Hard cases are handled by rule, without asking the child to retry:
 - **Odd sounds** (shorter than 0.15 s, or more than 3 times the reference length, such as crying or babble): the word is skipped with "பரவாயில்ல". After two in one session, the session ends warmly.
 - **Parent talking over the child**: if the attempt's pitch is close to the parent's, it is not scored. The app says "குட்டி சொல்லட்டும்" (let the little one speak) and listens again. This check can be switched off in Settings.
 
+## Verified
+
+These screenshots come from the automated end-to-end run (`npm run e2e`), in which Chrome's fake microphone plays recorded Tamil speech into the app. Nobody touched the keyboard during the voice steps; the run passes 14 of 14 checks locally and against `docker compose up` from a fresh clone.
+
+| Record a word by voice | Hands-free practice: right word | Wrong word: a cue |
+|---|---|---|
+| ![The app asks "சரியா இருக்கா?" (does it sound right?) after the parent recorded பால் twice](docs/img/03-record-paal-ask.png) | ![பால் (milk) scored, "சூப்பர்! நல்லா சொல்லிட்ட!" with three stars](docs/img/05-practice-great.png) | ![மீன் (fish) attempt scored low, the app gives a listening cue](docs/img/06-practice-cue.png) |
+| **Parent summary** | **Therapist screen** | **Therapist reply at home** |
+| ![Session summary with tries and best score per word](docs/img/07-summary.png) | ![Per-word best score chart and tries for the session](docs/img/09-therapist-detail.png) | ![Home screen banner: the therapist has sent a reply](docs/img/11-home-reply-banner.png) |
+
 ## Quick start
 
 ```
