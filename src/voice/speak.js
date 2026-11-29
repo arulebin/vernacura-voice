@@ -1,7 +1,9 @@
-// The app's voice: pre-generated Tamil clips (public/audio/<id>.mp3), with speechSynthesis and
-// then a short silent pause as fallbacks. say() always resolves; the UI shows the text anyway.
+// The app's voice: pre-generated clips in the app language (Tamil: public/audio/<id>.mp3,
+// English: public/audio/en/<id>.mp3), with speechSynthesis (ta-IN / en-IN) and then a short
+// silent pause as fallbacks. say() always resolves; the UI shows the text anyway.
 import { PHRASES } from '../data/phrases.js';
 import { tryPlayUrl } from '../audio/player.js';
+import { appLang, normaliseLang } from '../data/lang.js';
 
 const BASE = (import.meta.env && import.meta.env.BASE_URL) || '/';
 const FALLBACK_PAUSE_MS = 1200;
@@ -12,23 +14,30 @@ export function phraseText(id, lang = 'ta') {
   return p[lang] || p.ta || '';
 }
 
-export function audioUrl(id) {
-  return `${BASE}audio/${id}.mp3`;
+/** The pre-recorded clip of a phrase: Tamil at audio/<id>.mp3, English at audio/en/<id>.mp3. */
+export function audioUrl(id, lang = 'ta') {
+  return normaliseLang(lang) === 'en' ? `${BASE}audio/en/${id}.mp3` : `${BASE}audio/${id}.mp3`;
 }
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-function tamilVoice() {
-  if (typeof window === 'undefined' || !window.speechSynthesis) return null;
-  const voices = window.speechSynthesis.getVoices() || [];
-  return (
-    voices.find((v) => /^ta[-_]IN$/i.test(v.lang)) || voices.find((v) => /^ta\b/i.test(v.lang)) || null
-  );
+/** The browser voice for a language: ta-IN (or any ta) for Tamil, en-IN (or any en) for English. */
+export function pickVoice(voices, lang = 'ta') {
+  const code = normaliseLang(lang);
+  const list = voices || [];
+  const exact = new RegExp(`^${code}[-_]IN$`, 'i');
+  const any = new RegExp(`^${code}\\b`, 'i');
+  return list.find((v) => exact.test(v.lang)) || list.find((v) => any.test(v.lang)) || null;
 }
 
-function synthesize(text) {
+function browserVoice(lang) {
+  if (typeof window === 'undefined' || !window.speechSynthesis) return null;
+  return pickVoice(window.speechSynthesis.getVoices() || [], lang);
+}
+
+function synthesize(text, lang) {
   return new Promise((resolve) => {
-    const voice = tamilVoice();
+    const voice = browserVoice(lang);
     if (!voice || !text) return resolve(false);
     let done = false;
     const finish = (ok) => {
@@ -61,16 +70,16 @@ function synthesize(text) {
   });
 }
 
-/** Speak a phrase by id. Resolves when done (never rejects). */
-export async function say(id) {
-  const text = phraseText(id, 'ta');
+/** Speak a phrase by id in the app language (or `lang`). Resolves when done (never rejects). */
+export async function say(id, lang = appLang()) {
+  const text = phraseText(id, lang);
   try {
-    if (PHRASES[id] && (await tryPlayUrl(audioUrl(id)))) return;
+    if (PHRASES[id] && (await tryPlayUrl(audioUrl(id, lang)))) return;
   } catch {
     /* fall through */
   }
   try {
-    if (await synthesize(text)) return;
+    if (await synthesize(text, lang)) return;
   } catch {
     /* fall through */
   }
@@ -78,7 +87,7 @@ export async function say(id) {
 }
 
 /** Warm the HTTP cache so the first say() of each phrase starts instantly. */
-export function preloadSpeech(ids = Object.keys(PHRASES)) {
+export function preloadSpeech(ids = Object.keys(PHRASES), lang = appLang()) {
   if (typeof fetch === 'undefined') return Promise.resolve();
-  return Promise.allSettled(ids.map((id) => fetch(audioUrl(id)).then((r) => r.blob()))).then(() => {});
+  return Promise.allSettled(ids.map((id) => fetch(audioUrl(id, lang)).then((r) => r.blob()))).then(() => {});
 }

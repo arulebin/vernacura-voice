@@ -1,15 +1,20 @@
-// Spoken parent commands via the Web Speech API (Chrome's ta-IN recogniser), plus a pure matcher.
-// Safe to import in Node: `window` is only touched inside functions.
+// Spoken parent commands via the Web Speech API (Chrome's ta-IN recogniser, or en-IN in English
+// mode), plus a pure matcher. Safe to import in Node: `window` is only touched inside functions.
+import { appLang, recognitionLang } from '../data/lang.js';
 
-// Tamil script, English as Chrome's ta-IN recogniser writes it in Tamil script, and English.
+/** The recogniser language for the app language: 'ta-IN' (Tamil mode) or 'en-IN' (English mode). */
+export const listenLang = (lang = appLang()) => recognitionLang(lang);
+
+// Tamil script, English as Chrome's ta-IN recogniser writes it in Tamil script, and English
+// (what the en-IN recogniser returns in English mode). One lexicon serves both languages.
 export const LEXICON = {
   next: ['அடுத்தது', 'அடுத்து', 'அடுத்த', 'நெக்ஸ்ட்', 'next'],
-  again: ['மறுபடியும்', 'மறுபடி', 'இன்னொரு தடவ', 'இன்னொரு தடவை', 'திரும்ப', 'அகெய்ன்', 'again'],
+  again: ['மறுபடியும்', 'மறுபடி', 'இன்னொரு தடவ', 'இன்னொரு தடவை', 'திரும்ப', 'அகெய்ன்', 'again', 'repeat', 'one more time'],
   // Not "star": parents say it as praise, and "correct" permanently adds a reference.
   correct: ['கரெக்ட்', 'கரெக்ட்டு', 'correct'],
   pause: ['நிறுத்து', 'போதும்', 'ஸ்டாப்', 'stop', 'pause'],
-  yes: ['சரி', 'ஆமா', 'ஆமாம்', 'ஓகே', 'ok', 'okay', 'yes', 'எஸ்'],
-  no: ['வேண்டாம்', 'வேணாம்', 'இல்ல', 'இல்லை', 'நோ', 'no'],
+  yes: ['சரி', 'ஆமா', 'ஆமாம்', 'ஓகே', 'ok', 'okay', 'yes', 'yeah', 'yep', 'எஸ்'],
+  no: ['வேண்டாம்', 'வேணாம்', 'இல்ல', 'இல்லை', 'நோ', 'no', 'nope'],
   start: ['ஆரம்பி', 'ஆரம்பிக்கலாம்', 'ஸ்டார்ட்', 'start'],
 };
 
@@ -117,10 +122,10 @@ function safeStop(rec) {
 }
 
 /**
- * Listen once for a spoken command. Never throws; resolves { command: null, heard: '' } on
+ * Listen once for a spoken command, in the app language unless `lang` is given. Never throws; resolves { command: null, heard: '' } on
  * timeout, no speech, error, or when speech recognition is unsupported.
  */
-export function listenForCommand(allowed, { ms = 4000, lang = 'ta-IN' } = {}) {
+export function listenForCommand(allowed, { ms = 4000, lang = listenLang() } = {}) {
   return new Promise((resolve) => {
     const SR = Recognition();
     if (!SR) return resolve({ command: null, heard: '' });
@@ -184,7 +189,7 @@ let dictation = null;
  * Continuous dictation with interim results. Restarts the recogniser when Chrome ends it, until
  * maxMs or stopDictation(). Resolves the final transcript; '' if unsupported. Never throws.
  */
-export function dictate({ lang = 'ta-IN', maxMs = 60000, onPartial } = {}) {
+export function dictate({ lang = listenLang(), maxMs = 60000, onPartial } = {}) {
   return new Promise((resolve) => {
     const SR = Recognition();
     if (!SR) return resolve('');
