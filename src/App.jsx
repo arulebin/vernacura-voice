@@ -26,6 +26,8 @@ function loadSettings() {
   }
 }
 
+const usesMic = (route) => route === 'practice' || route === 'summary' || route === 'words' || route.startsWith('add:');
+
 export function newFamilyCode() {
   return String(Math.floor(Math.random() * 1e6)).padStart(6, '0');
 }
@@ -78,6 +80,14 @@ export default function App() {
   }, [reloadWords]);
 
   useEffect(() => () => micRef.current?.close(), []);
+
+  // The mic is only needed on practice, summary and the word screens. Leaving them
+  // releases it (the browser's recording indicator goes off); ensureMic() reopens it.
+  useEffect(() => {
+    if (usesMic(route) || !micRef.current) return;
+    micRef.current.close();
+    micRef.current = null;
+  }, [route]);
 
   const updateSettings = useCallback((patch) => {
     setSettings((s) => {
