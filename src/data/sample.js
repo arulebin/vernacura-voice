@@ -167,7 +167,31 @@ const NAME_FILLERS = new Set([
   'son', 'daughter', 'child', 'baby', 'the', "it's", 'its',
 ]);
 
-/** A tidy child's name from what was typed or dictated: fillers dropped, at most 3 words, 30 chars. */
+/** The longest name the name inputs accept: their maxLength (UTF-16 units, as the browser counts). */
+export const NAME_MAX = 40;
+
+/**
+ * The longest start of `s` that fits in `max` UTF-16 units without splitting a grapheme
+ * (a Tamil letter with its vowel sign, an emoji with its modifier).
+ */
+export function cutGraphemes(s, max = NAME_MAX) {
+  const str = String(s ?? '');
+  if (str.length <= max) return str;
+  let parts;
+  try {
+    parts = Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(str), (x) => x.segment);
+  } catch {
+    parts = [...str]; // no Intl.Segmenter: whole code points at least
+  }
+  let out = '';
+  for (const g of parts) {
+    if (out.length + g.length > max) break;
+    out += g;
+  }
+  return out;
+}
+
+/** A tidy child's name from what was typed or dictated: fillers dropped, at most 3 words and NAME_MAX. */
 export function cleanName(text) {
   const words = String(text ?? '')
     .normalize('NFC')
@@ -176,7 +200,7 @@ export function cleanName(text) {
     .filter(Boolean);
   const kept = words.filter((w) => !NAME_FILLERS.has(w.toLowerCase()));
   const name = (kept.length ? kept : words).slice(-3).join(' ');
-  const capped = [...name].slice(0, 30).join('').trim();
+  const capped = cutGraphemes(name, NAME_MAX).trim();
   // Latin names: capitalise each word ("kavya" → "Kavya").
   return capped.replace(/\b[a-z]/g, (c) => c.toUpperCase());
 }

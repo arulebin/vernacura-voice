@@ -15,6 +15,7 @@ import {
   forgetChild,
   saveChild,
   withdrawConsent,
+  NAME_MAX,
 } from '../data/sample.js';
 
 function formatDate(iso, en) {
@@ -210,7 +211,7 @@ export default function Settings({
           </span>
           <input
             value={name}
-            maxLength={40}
+            maxLength={NAME_MAX}
             autoComplete="off"
             onChange={(e) => {
               setName(e.target.value);

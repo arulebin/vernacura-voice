@@ -161,7 +161,7 @@ test('cleanName drops the words around a name', () => {
   assert.equal(cleanName('Kavya'), 'Kavya');
   assert.equal(cleanName(''), '');
   assert.equal(cleanName(null), '');
-  assert.ok([...cleanName('அ'.repeat(80))].length <= 30);
+  assert.ok(cleanName('அ'.repeat(80)).length <= 40);
 });
 
 test('saveChild / readChild', () => {
@@ -213,4 +213,17 @@ test('samplePlan: sample words skip the parent checks; a sample-only session is 
   assert.equal(own.sampleIds.size, 0, 'no sample flag: the e2e path and own recordings keep the checks');
   assert.equal(own.wordsPerSession, null);
   assert.equal(samplePlan([], storage).wordsPerSession, null);
+});
+
+test('cleanName cuts a long name on a letter boundary, to the length the input allows', async () => {
+  const { cutGraphemes, NAME_MAX } = await import('../src/data/sample.js');
+  // கி is two code units (க + the vowel sign ி): a cut must never leave a bare vowel sign.
+  const long = 'கி'.repeat(25); // 50 units, one word
+  const out = cleanName(long);
+  assert.equal(out.length, 40);
+  assert.ok(out.endsWith('கி'));
+  assert.equal(cutGraphemes('கிகிகி', 5), 'கிகி', 'an odd limit drops the whole last letter');
+  const typed = 'அ'.repeat(NAME_MAX); // exactly what the input allows: kept whole
+  assert.equal(cleanName(typed), typed);
+  assert.equal(cutGraphemes('👍🏽👍🏽', 6), '👍🏽', 'an emoji with its skin tone stays together');
 });
