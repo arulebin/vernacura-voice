@@ -81,7 +81,9 @@ function melFilterbank(nfft, rate, nMels, fmin, fmax, warp = 1) {
   return filters;
 }
 
-export const MFCC_DEFAULTS = { frameSize: 400, hop: 160, nfft: 512, nMels: 26, nCeps: 9, fmin: 100, fmax: 5000 };
+// `deltas`: weight of first-order delta features appended after CMVN
+// (0 = off; scripts/calibrate.mjs tests 0.5 and 1 on held-out voices).
+export const MFCC_DEFAULTS = { frameSize: 400, hop: 160, nfft: 512, nMels: 26, nCeps: 9, fmin: 100, fmax: 5000, deltas: 0 };
 
 /** Power spectrum of each pre-emphasised, Hamming-windowed frame. */
 function powerFrames(samples, { frameSize, hop, nfft }) {
@@ -152,7 +154,29 @@ export function mfccWarped(samples, rate = 16000, warps = [1], opts = {}) {
   const power = powerFrames(samples, o);
   return warps.map((w) => {
     const fmax = Math.min(o.fmax, (rate / 2) / w); // warped filters must stay below Nyquist
-    return cepstra(power, melFilterbank(o.nfft, rate, o.nMels, o.fmin, fmax, w), o.nCeps);
+    const feats = cepstra(power, melFilterbank(o.nfft, rate, o.nMels, o.fmin, fmax, w), o.nCeps);
+    return o.deltas > 0 ? withDeltas(feats, o.deltas) : feats;
+  });
+}
+
+/**
+ * Appends first-order deltas (+-2 frame regression, edges clamped) scaled by
+ * `weight` to each (already CMVN'd) frame: [c1..c8, w*d1..w*d8].
+ */
+export function withDeltas(frames, weight = 1) {
+  const n = frames.length;
+  if (n === 0) return frames;
+  const dims = frames[0].length;
+  const at = (t) => frames[Math.max(0, Math.min(n - 1, t))];
+  return frames.map((f, t) => {
+    const out = new Float32Array(2 * dims);
+    out.set(f);
+    const p1 = at(t + 1);
+    const m1 = at(t - 1);
+    const p2 = at(t + 2);
+    const m2 = at(t - 2);
+    for (let d = 0; d < dims; d++) out[dims + d] = (weight * ((p1[d] - m1[d]) + 2 * (p2[d] - m2[d]))) / 10;
+    return out;
   });
 }
 
