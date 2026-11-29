@@ -4,7 +4,7 @@ Tamil home speech practice for young children with speech delay, run hands-free 
 
 Built for the Scaler x Wispr hackathon, Round 2 ("build voice-first tools for India"), theme: healthcare access.
 
-Team: <names>
+Team: Ebin A, Akash Roshan S, Jeswin A H
 
 ## What it does
 
