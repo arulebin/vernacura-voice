@@ -327,7 +327,7 @@ function PinScreen({ busy, error, onSubmit }) {
         {busy ? 'Checking…' : 'Open sessions'}
       </button>
       <p id="th-pin-note" className="th-pin__note">
-        Demo PIN: 1234
+        Demo PIN: 1234 (if THERAPIST_PIN is not set)
       </p>
     </form>
   );
