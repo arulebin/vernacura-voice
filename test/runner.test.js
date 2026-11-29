@@ -1,7 +1,7 @@
 // Practice state machine, fully mocked: no browser, no audio, no scoring engine.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { runSession, selectWords } from '../src/session/runner.js';
+import { runSession, selectWords, createCommandChannel, SESSION_COMMANDS } from '../src/session/runner.js';
 
 const ref = { pitch: 220, duration: 0.5 };
 const word = (id, level = 1, extra = {}) => ({ id, label: id, emoji: '🙂', level, refs: [ref], ...extra });
@@ -297,4 +297,160 @@ test('runSession uses the selection order and prevBest from deps', async () => {
   const out = await run([word('a', 1), word('b', 1), word('c', 2)], m);
   assert.deepEqual(out.selected, ['b', 'c', 'a']);
   assert.deepEqual(out.results.map((r) => r.wordId), ['b', 'c', 'a']);
+});
+
+// ---------- command window + taps (createCommandChannel) ----------
+
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+const instantNoSpeech = async () => ({ command: null, heard: '' }); // Web Speech missing / erroring
+
+test('channel: the window lasts the full ms even when the recogniser returns at once', async () => {
+  const ch = createCommandChannel(instantNoSpeech);
+  const t0 = Date.now();
+  const r = await ch.listen(SESSION_COMMANDS, { ms: 120 });
+  assert.equal(r.command, null);
+  assert.ok(Date.now() - t0 >= 110, `window lasted ${Date.now() - t0} ms`);
+});
+
+test('channel: a tap inside a no-speech window answers it right away', async () => {
+  const ch = createCommandChannel(instantNoSpeech);
+  const p = ch.listen(SESSION_COMMANDS, { ms: 2000 });
+  await pause(30); // the recogniser has already given up by now
+  assert.equal(ch.isOpen, true);
+  const t0 = Date.now();
+  assert.equal(ch.tap('correct'), true);
+  assert.equal((await p).command, 'correct');
+  assert.ok(Date.now() - t0 < 500);
+});
+
+test('channel: again/correct tapped outside a window are dropped, pause/next are kept', async () => {
+  const ch = createCommandChannel(instantNoSpeech);
+  assert.equal(ch.tap('correct'), false);
+  assert.equal(ch.take(), null, 'correct is not queued');
+  const r = await ch.listen(SESSION_COMMANDS, { ms: 40 });
+  assert.equal(r.command, null, 'a stale correct never lands on a later window');
+  ch.tap('again');
+  ch.tap('pause');
+  ch.tap('again'); // does not clear the pending pause
+  assert.equal(ch.take(), 'pause');
+  assert.equal(ch.take(), null);
+  ch.tap('next');
+  assert.equal((await ch.listen(SESSION_COMMANDS, { ms: 40 })).command, 'next', 'pending next answers the next window');
+});
+
+test('channel: a spoken command ends the window early; close() ends it with no command', async () => {
+  const ch = createCommandChannel(async () => ({ command: 'next', heard: 'அடுத்தது' }));
+  const t0 = Date.now();
+  assert.equal((await ch.listen(SESSION_COMMANDS, { ms: 5000 })).command, 'next');
+  assert.ok(Date.now() - t0 < 1000);
+  const ch2 = createCommandChannel(instantNoSpeech);
+  const p = ch2.listen(SESSION_COMMANDS, { ms: 5000 });
+  ch2.close();
+  assert.equal((await p).command, null);
+  ch2.tap('pause');
+  ch2.close();
+  assert.equal(ch2.take(), null, 'close forgets a pending tap');
+});
+
+test('without Web Speech, a "correct" tapped during recording is not applied to a later attempt', async () => {
+  const m = mock({ scores: [30, 40, 45] });
+  const ch = createCommandChannel(instantNoSpeech);
+  m.deps.listenForCommand = (allowed, opts) => ch.listen(allowed, { ...opts, ms: 30 });
+  m.deps.takeCommand = () => ch.take();
+  const origRecord = m.deps.record;
+  let n = 0;
+  m.deps.record = async () => {
+    if (n++ === 0) ch.tap('correct'); // outside any window
+    return origRecord();
+  };
+  const out = await run([word('a')], m);
+  assert.equal(out.results[0].override, false);
+  assert.deepEqual(out.results[0].scores, [30, 40, 45]);
+  assert.ok(out.attempts.every((a) => !a.override));
+  assert.equal(out.newRefs.a, undefined, 'no reference poisoned');
+});
+
+test('a tap during a no-speech command window is honoured for the current attempt', async () => {
+  const m = mock({ scores: [60] });
+  const ch = createCommandChannel(instantNoSpeech);
+  m.deps.listenForCommand = (allowed, opts) => {
+    const p = ch.listen(allowed, { ...opts, ms: 1000 });
+    setTimeout(() => ch.tap('correct'), 20);
+    return p;
+  };
+  m.deps.takeCommand = () => ch.take();
+  const out = await run([word('a')], m);
+  assert.deepEqual(out.results[0].scores, [100]);
+  assert.equal(out.attempts[0].rawScore, 60);
+});
+
+test('a stale next pending when a word starts does not skip that word', async () => {
+  const m = mock({ scores: [90, 90] });
+  let pending = null;
+  m.deps.takeCommand = () => {
+    const c = pending;
+    pending = null;
+    return c;
+  };
+  m.deps.listenForCommand = async () => {
+    pending = 'next'; // tapped just after the window closed empty, as the word ends
+    return { command: null, heard: '' };
+  };
+  const out = await run([word('a'), word('b')], m);
+  assert.deepEqual(out.results.map((r) => [r.wordId, r.tries]), [['a', 1], ['b', 1]]);
+  assert.ok(m.log.includes('play:b:full'), 'word b was played and tried');
+});
+
+// ---------- pause / next outside the command window act at once ----------
+
+const tapQueue = (m) => {
+  let pending = null;
+  m.deps.takeCommand = () => {
+    const c = pending;
+    pending = null;
+    return c;
+  };
+  return (c) => (pending = c);
+};
+
+test('pause tapped during the model playback pauses before the mic opens', async () => {
+  const m = mock({ scores: [90] });
+  const tap = tapQueue(m);
+  const origPlay = m.deps.playRef;
+  m.deps.playRef = async (...a) => {
+    tap('pause');
+    return origPlay(...a);
+  };
+  const out = await run([word('a'), word('b')], m);
+  assert.equal(out.status, 'paused');
+  assert.ok(!m.log.some((l) => l.startsWith('rec:')), 'no 6 s listen before the pause');
+  assert.deepEqual(m.says(), ['paused']);
+  assert.equal(out.results.length, 0, 'no try yet, so the word is replayed on resume');
+});
+
+test('next tapped during the mic delay skips the word without recording', async () => {
+  const m = mock({ scores: [90] });
+  const tap = tapQueue(m);
+  let first = true;
+  m.deps.sleep = async () => {
+    if (first) tap('next');
+    first = false;
+  };
+  const out = await run([word('a'), word('b')], m);
+  assert.equal(m.log.filter((l) => l.startsWith('rec:')).length, 1, 'only word b recorded');
+  assert.deepEqual(out.results.map((r) => [r.wordId, r.tries]), [['a', 0], ['b', 1]]);
+});
+
+test('pause during a cue (after a scored try) keeps the word and acts before the next listen', async () => {
+  const m = mock({ scores: [30] });
+  const tap = tapQueue(m);
+  const origPlay = m.deps.playRef;
+  m.deps.playRef = async (w, o) => {
+    if (o.mode === 'slow') tap('pause');
+    return origPlay(w, o);
+  };
+  const out = await run([word('a')], m);
+  assert.equal(out.status, 'paused');
+  assert.equal(m.log.filter((l) => l.startsWith('rec:')).length, 1);
+  assert.deepEqual(out.results.map((r) => [r.wordId, r.tries, r.best]), [['a', 1, 30]]);
 });

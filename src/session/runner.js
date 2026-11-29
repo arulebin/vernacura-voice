@@ -26,6 +26,89 @@ const ABORT = Symbol('aborted');
 
 const hasRefs = (w) => Array.isArray(w.refs) && w.refs.length > 0;
 
+/**
+ * Joins the two ways a parent gives a command: speech (`recognise`, e.g.
+ * listenForCommand) and the on-screen buttons (`tap`). UI-agnostic.
+ *  - listen(allowed, { ms }) opens a window that always lasts `ms`, even when the
+ *    recogniser gives up at once (no Web Speech, or it errors); a tap inside the
+ *    window answers it.
+ *  - tap(cmd) outside a window: `pause`/`next` are kept for take(); `again`/`correct`
+ *    are dropped, so they can never land on a later attempt.
+ * @param recognise (allowed, opts) => Promise<{ command, heard }>
+ * @param opts.stopRecognising called when a tap ends a window early
+ */
+export function createCommandChannel(recognise, { stopRecognising } = {}) {
+  let open = null; // settle() of the open window
+  let pending = null; // 'pause' | 'next' tapped outside a window
+  const empty = () => ({ command: null, heard: '' });
+  return {
+    listen(allowed, { ms = RULES.commandMs, ...rest } = {}) {
+      if (pending && allowed.includes(pending)) {
+        const command = pending;
+        pending = null;
+        return Promise.resolve({ command, heard: '' });
+      }
+      return new Promise((resolve) => {
+        const t0 = Date.now();
+        let timer = null;
+        let done = false;
+        const settle = (r) => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          if (open === settle) open = null;
+          resolve(r);
+        };
+        open = settle;
+        Promise.resolve()
+          .then(() => recognise(allowed, { ms, ...rest }))
+          .catch(() => null)
+          .then((r) => {
+            if (done) return;
+            const res = r || empty();
+            if (res.command || String(res.heard || '').trim()) return settle(res);
+            // Nothing recognised (or no recogniser): keep the tap path open for the rest of the window.
+            const left = ms - (Date.now() - t0);
+            if (left <= 0) return settle(res);
+            timer = setTimeout(() => settle(res), left);
+          });
+      });
+    },
+    /** Returns true when an open window took the tap. */
+    tap(cmd) {
+      if (open) {
+        const settle = open;
+        open = null;
+        try {
+          stopRecognising?.();
+        } catch {
+          /* ignore */
+        }
+        settle({ command: cmd, heard: '' });
+        return true;
+      }
+      if (cmd === 'pause' || cmd === 'next') pending = cmd; // again/correct outside a window: dropped
+      return false;
+    },
+    /** A pending pause/next (consumed), or null. */
+    take() {
+      const c = pending;
+      pending = null;
+      return c;
+    },
+    /** Ends an open window with no command and forgets any pending tap. */
+    close() {
+      pending = null;
+      const settle = open;
+      open = null;
+      settle?.(empty());
+    },
+    get isOpen() {
+      return open != null;
+    },
+  };
+}
+
 function median(values) {
   const v = values.filter((x) => x > 0).sort((a, b) => a - b);
   if (!v.length) return 0;
@@ -203,6 +286,13 @@ export async function runSession({
       await say('paused', { phase: 'paused' });
       return 'paused';
     };
+    // A pause/next tap (or a spoken one caught outside a window): act on it now.
+    const honour = () => {
+      const c = takeCommand();
+      if (c === 'pause') return pauseNow();
+      if (c === 'next') return finish('next');
+      return null;
+    };
 
     emit({
       phase: 'word',
@@ -215,25 +305,27 @@ export async function runSession({
       phraseId: null,
     });
 
+    // A stale `next` tapped as the previous word ended must not skip this one; a pause still counts.
+    if (takeCommand() === 'pause') return pauseNow();
+
     for (;;) {
-      const pending = takeCommand();
-      if (pending === 'pause') return pauseNow();
-      if (pending === 'next') return finish('next');
+      let acted = honour();
+      if (acted) return acted;
 
       if (!relisten) {
         if ((await noiseGate()) === 'paused') return pauseNow();
         emit({ phase: mode === 'full' ? 'model' : 'cue', tryNo: res.tries + 1, stars: 0, band: null });
         if (mode !== 'full') await say('listen');
         await step(d.playRef(word, { mode }));
+        if ((acted = honour())) return acted;
       }
       relisten = false;
       await sleep(RULES.micDelayMs);
+      if ((acted = honour())) return acted;
 
       emit({ phase: 'listening', tryNo: res.tries + 1 });
       const rec = (await step(d.record())) || { status: 'silence' };
-      const after = takeCommand();
-      if (after === 'pause') return pauseNow();
-      if (after === 'next') return finish('next');
+      if ((acted = honour())) return acted; // pause/next during recording stopped it early
 
       // Silence: replay once (no try used); second silence moves on.
       if (rec.status !== 'ok' || !rec.pcm) {

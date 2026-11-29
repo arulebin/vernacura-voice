@@ -3,9 +3,9 @@
 // small command buttons. The flow itself lives in src/session/runner.js.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { runSession } from '../session/runner.js';
+import { runSession, createCommandChannel } from '../session/runner.js';
 import { prepareReference, scoreAttempt, looksLikeParent } from '../audio/score.js';
-import { playPcm, beep } from '../audio/player.js';
+import { playPcm, beep, stopPlayback } from '../audio/player.js';
 import { say } from '../voice/speak.js';
 import { listenForCommand } from '../voice/commands.js';
 import * as voiceCommands from '../voice/commands.js';
@@ -167,22 +167,25 @@ export default function Practice({ words, mic, ensureMic, settings, onDone }) {
 
   const micRef = useRef(mic);
   const ctlRef = useRef(null);
-  const pendingRef = useRef(null);
-  const windowRef = useRef(null); // resolver of the open command window
+  // Spoken commands + button taps. The window lasts the full 4 s even without Web Speech;
+  // again/correct tapped outside a window are dropped, pause/next are kept for the runner.
+  const channelRef = useRef(null);
+  if (!channelRef.current) {
+    channelRef.current = createCommandChannel((allowed, opts) => listenForCommand(allowed, opts), {
+      stopRecognising: stopListeningIfPossible,
+    });
+  }
   const startedRef = useRef(false);
   const prepared = useRef(null);
   const acc = useRef({ sessionId: `s${Date.now()}`, startedAt: Date.now(), results: [], attempts: [], newRefs: {}, bestClips: {}, selected: [] });
 
   const sendCommand = useCallback((cmd) => {
-    if (windowRef.current) {
-      const f = windowRef.current;
-      windowRef.current = null;
-      stopListeningIfPossible();
-      f({ command: cmd, heard: '' });
-      return;
+    if (channelRef.current.tap(cmd)) return;
+    if (cmd === 'pause' || cmd === 'next') {
+      // Act now: end the model / spoken line / recording in progress so the runner sees the tap.
+      stopPlayback();
+      micRef.current?.stop();
     }
-    pendingRef.current = cmd;
-    if (cmd === 'pause' || cmd === 'next') micRef.current?.stop(); // end a recording early
   }, []);
 
   const finish = useCallback(
@@ -225,8 +228,9 @@ export default function Practice({ words, mic, ensureMic, settings, onDone }) {
         : prepared.current;
       const ctl = new AbortController();
       ctlRef.current = ctl;
-      pendingRef.current = null;
+      channelRef.current.close(); // no stale tap carries into this run
       setStatus('running');
+      const channel = channelRef.current;
 
       const deps = {
         say: (id) => say(id),
@@ -245,32 +249,8 @@ export default function Practice({ words, mic, ensureMic, settings, onDone }) {
         record: () => m.recordUtterance({ waitMs: 6000, maxSpeechMs: 4000, endSilenceMs: 1000, onLevel }),
         score: (pcm, refs) => scoreAttempt(pcm, refs),
         prepareRef: (pcm) => prepareReference(pcm),
-        listenForCommand: (allowed, opts) => {
-          const p = pendingRef.current;
-          if (p && allowed.includes(p)) {
-            pendingRef.current = null;
-            return Promise.resolve({ command: p, heard: '' });
-          }
-          return new Promise((resolve) => {
-            windowRef.current = resolve;
-            listenForCommand(allowed, opts)
-              .catch(() => ({ command: null, heard: '' }))
-              .then((r) => {
-                if (windowRef.current === resolve) {
-                  windowRef.current = null;
-                  resolve(r);
-                }
-              });
-          });
-        },
-        takeCommand: () => {
-          const p = pendingRef.current;
-          if (p === 'pause' || p === 'next') {
-            pendingRef.current = null;
-            return p;
-          }
-          return null;
-        },
+        listenForCommand: (allowed, opts) => channel.listen(allowed, opts),
+        takeCommand: () => channel.take(),
         looksLikeParent: (pitch, parentPitch) => looksLikeParent(pitch, parentPitch),
         prevBest: (id) => prevBest(id, a.sessionId).catch(() => null),
         sleep,
@@ -314,6 +294,7 @@ export default function Practice({ words, mic, ensureMic, settings, onDone }) {
     () => () => {
       ctlRef.current?.abort();
       micRef.current?.stop();
+      channelRef.current?.close();
     },
     [],
   );
@@ -322,9 +303,8 @@ export default function Practice({ words, mic, ensureMic, settings, onDone }) {
     if (status === 'paused') return finish('ended_early');
     ctlRef.current?.abort();
     micRef.current?.stop();
-    const f = windowRef.current;
-    windowRef.current = null;
-    f?.({ command: null, heard: '' });
+    stopPlayback();
+    channelRef.current.close();
   };
 
   const retryMic = async () => {
