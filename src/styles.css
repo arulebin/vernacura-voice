@@ -1892,3 +1892,13 @@ small .gloss,
 .outbox-sent {
   color: var(--leaf);
 }
+
+.reply-banner.is-heard {
+  border-color: var(--line);
+  background: var(--card);
+  box-shadow: none;
+}
+
+.reply-banner.is-heard .reply-hint {
+  color: var(--ink-2);
+}

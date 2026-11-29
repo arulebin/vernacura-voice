@@ -28,6 +28,7 @@ import { WORDS } from '../data/words.js';
 
 const STICKERS = ['🦁', '🐘', '🦜', '🐢', '🐠', '🦋', '🐞', '🐯', '🐒', '🦚', '🐬', '🐝'];
 const SHELF_MAX = 24;
+const REPLY_RECENT_MS = 7 * 24 * 3600 * 1000; // a heard reply stays on Home this long
 
 function GoalRing({ days, goal, showEnglish }) {
   const r = 42;
@@ -186,8 +187,16 @@ export default function Home({
     refreshReplies();
   }, [refreshReplies]);
 
+  // The banner: an unheard reply first; else the one just played, or the newest heard one
+  // from the last week, shown as "heard" and still replayable.
+  const [heardId, setHeardId] = useState(null);
   const unheard = replies.filter((r) => !r.heard);
-  const reply = unheard[0];
+  const latestHeard = replies
+    .filter((r) => r.heard)
+    .sort((a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0))[0];
+  const recent = latestHeard && Date.now() - (Date.parse(latestHeard.createdAt) || 0) < REPLY_RECENT_MS;
+  const reply = unheard[0] || replies.find((r) => r.sessionId === heardId) || (recent ? latestHeard : null);
+  const isHeard = Boolean(reply?.heard);
 
   const playReply = async () => {
     if (!reply || playing) return;
@@ -195,10 +204,13 @@ export default function Home({
     setPlayFailed(false);
     let played = false;
     try {
-      await say('new_reply');
+      if (!reply.heard) await say('new_reply');
       played = await tryPlayUrl(replyUrl(reply.sessionId, family));
       // Only a reply that actually played counts as heard; otherwise the banner stays.
-      if (played) await markHeard(reply.sessionId, family);
+      if (played) {
+        setHeardId(reply.sessionId);
+        if (!reply.heard) await markHeard(reply.sessionId, family);
+      }
     } catch {
       /* the banner stays until it plays */
     }
@@ -246,14 +258,18 @@ export default function Home({
       )}
 
       {reply && (
-        <button className="reply-banner" onClick={playReply} disabled={playing}>
+        <button className={`reply-banner${isHeard ? ' is-heard' : ''}`} onClick={playReply} disabled={playing}>
           <span className="reply-icon" aria-hidden="true">
-            {playing ? '🔊' : '💌'}
+            {playing ? '🔊' : isHeard ? '✅' : '💌'}
           </span>
           <span className="reply-body">
             <Phrase id="new_reply" showEnglish={en} live={false} />
             <span className="reply-hint">
-              <T k={playing ? 'replyPlaying' : playFailed ? 'replyRetry' : 'replyTap'} showEnglish={en} />
+              {!playing && !playFailed && isHeard ? (
+                <TX k="replyHeard" showEnglish={en} />
+              ) : (
+                <T k={playing ? 'replyPlaying' : playFailed ? 'replyRetry' : 'replyTap'} showEnglish={en} />
+              )}
             </span>
           </span>
         </button>
