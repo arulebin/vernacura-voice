@@ -5,7 +5,8 @@
 export const LEXICON = {
   next: ['அடுத்தது', 'அடுத்து', 'அடுத்த', 'நெக்ஸ்ட்', 'next'],
   again: ['மறுபடியும்', 'மறுபடி', 'இன்னொரு தடவ', 'இன்னொரு தடவை', 'திரும்ப', 'அகெய்ன்', 'again'],
-  correct: ['கரெக்ட்', 'கரெக்ட்டு', 'ஸ்டார்', 'correct', 'star'],
+  // Not "star": parents say it as praise, and "correct" permanently adds a reference.
+  correct: ['கரெக்ட்', 'கரெக்ட்டு', 'correct'],
   pause: ['நிறுத்து', 'போதும்', 'ஸ்டாப்', 'stop', 'pause'],
   yes: ['சரி', 'ஆமா', 'ஆமாம்', 'ஓகே', 'ok', 'okay', 'yes', 'எஸ்'],
   no: ['வேண்டாம்', 'வேணாம்', 'இல்ல', 'இல்லை', 'நோ', 'no'],

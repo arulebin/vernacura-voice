@@ -141,11 +141,11 @@ test('matchCommand: Tamil-script English from the ta-IN recogniser', () => {
   assert.equal(matchCommand('நெக்ஸ்ட்', SESSION), 'next');
   assert.equal(matchCommand('அகெய்ன்', SESSION), 'again');
   assert.equal(matchCommand('கரெக்ட்', SESSION), 'correct');
-  assert.equal(matchCommand('ஸ்டார்', SESSION), 'correct');
+  assert.equal(matchCommand('ஸ்டார்', SESSION), null); // praise, not an override
   assert.equal(matchCommand('ஸ்டாப்', SESSION), 'pause');
   assert.equal(matchCommand('ஓகே', ['yes', 'no']), 'yes');
   assert.equal(matchCommand('நோ', ['yes', 'no']), 'no');
-  assert.equal(matchCommand('ஸ்டார்ட்', ALL), 'start'); // longest match wins over ஸ்டார் (correct)
+  assert.equal(matchCommand('ஸ்டார்ட்', ALL), 'start');
 });
 
 test('matchCommand: English, case and punctuation', () => {
