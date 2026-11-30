@@ -145,6 +145,7 @@ npm start
 
 - The first visit opens the spoken setup: the language, a welcome, the child's name, consent, and the setup questions (each step can be skipped). Tap **"Try it with a sample family"** on its last step, or on the home screen, to practise at once with five words in the sample voice. Settings removes them later.
 - No API keys, accounts or `.env` file are needed.
+- Checked from a fresh clone: `docker compose up` serves the app on port 3000 with no `.env`, and the end-to-end voice test passes against it (`E2E_BASE=http://localhost:3000 node e2e/flow.e2e.mjs`, 14 of 14 checks).
 - Demo therapist PIN: **1234**.
 - `.env.example` lists the optional variables (`PORT`, `DATA_DIR`, `THERAPIST_PIN`).
 - Chrome is recommended. Spoken commands and note transcription use the browser's Web Speech API, which Chrome supports for Tamil (`ta-IN`). In other browsers the app still works with on-screen buttons, and notes are recorded without a transcript.
