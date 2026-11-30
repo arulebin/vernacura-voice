@@ -2,7 +2,7 @@
 
 [![Vernacura voice launch film: the parent records a word, the child says it back, the phone scores it against the parent's voice and praises in Tamil](docs/launch/preview.gif)](docs/launch/vernacura-launch.mp4)
 
-**[Watch the 22-second launch film](docs/launch/vernacura-launch.mp4)** · [Poster](docs/launch/poster.jpg) · [Live demo](https://vernacura-voice.onrender.com)
+**[Watch the 3-minute demo](https://youtu.be/grWNYggef3I)** · [22-second launch film](docs/launch/vernacura-launch.mp4) · [Poster](docs/launch/poster.jpg) · [Live demo](https://vernacura-voice.onrender.com)
 
 Tamil home speech practice for young children with speech delay, run hands-free by the parent's voice, and scored against the parent's own recording of each word.
 
