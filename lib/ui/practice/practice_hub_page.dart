@@ -3,6 +3,7 @@ import 'package:vernacura/data/models/usermodel.dart';
 import 'package:vernacura/logic/language_service.dart';
 import 'package:vernacura/logic/locator.dart';
 import 'package:vernacura/ui/design/components.dart';
+import 'package:vernacura/ui/design/voice_check_banner.dart';
 import 'package:vernacura/ui/practice/picture_match_page.dart';
 import 'package:vernacura/ui/practice/practice_session_page.dart';
 import 'package:flutter/material.dart';
@@ -42,6 +43,7 @@ class PracticeHubPage extends StatelessWidget {
           title: tr('Practice', 'பயிற்சி'),
           showBack: false,
           children: [
+            const VoiceCheckBanner(),
             Text(
               tr('Short, focused exercises. Do a little every day — regular practice matters more than long sessions.',
                   'சிறிய பயிற்சிகள். தினமும் கொஞ்சம் செய்யுங்கள் — நீண்ட அமர்வுகளை விட தொடர்ச்சியே முக்கியம்.'),
