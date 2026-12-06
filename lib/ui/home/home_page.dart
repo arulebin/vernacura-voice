@@ -1,0 +1,339 @@
+import 'package:vernacura/data/learning/practice_catalog.dart';
+import 'package:vernacura/data/models/usermodel.dart';
+import 'package:vernacura/logic/comfort_settings.dart';
+import 'package:vernacura/logic/language_service.dart';
+import 'package:vernacura/logic/locator.dart';
+import 'package:vernacura/ui/design/components.dart';
+import 'package:vernacura/ui/home/main_navigation.dart';
+import 'package:vernacura/ui/practice/picture_match_page.dart';
+import 'package:vernacura/ui/practice/practice_session_page.dart';
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+/// One step of today's plan. `kind == null` means picture match.
+class PlanStep {
+  const PlanStep(this.id, this.kind, this.title, this.minutes, this.icon);
+  final String id;
+  final PracticeKind? kind;
+  final String title;
+  final int minutes;
+  final IconData icon;
+
+  static List<PlanStep> forUser(UserModel? user) {
+    PlanStep k(PracticeKind kind) =>
+        PlanStep(kind.id, kind, kind.title, kind.minutes, kind.icon);
+    final picture = PlanStep(
+      'picture',
+      null,
+      tr('Picture match', 'படப் பொருத்தம்'),
+      3,
+      Icons.grid_view_rounded,
+    );
+    return switch (user?.recommendedFocus) {
+      'letters' => [k(PracticeKind.letters), k(PracticeKind.words), picture],
+      'sentences' => [
+          k(PracticeKind.words),
+          k(PracticeKind.sentences),
+          k(PracticeKind.naming),
+        ],
+      _ => [k(PracticeKind.letters), k(PracticeKind.words), k(PracticeKind.naming)],
+    };
+  }
+}
+
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  final _users = Locator.userDatabaseService;
+
+  Future<void> _open(PlanStep step) async {
+    if (step.kind == null) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const PictureMatchPage()),
+      );
+    } else {
+      await openPractice(context, step.kind!);
+    }
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<UserModel?>(
+      valueListenable: _users.currentUser,
+      builder: (context, user, _) {
+        final t = Theme.of(context).textTheme;
+        final today = dayKey(DateTime.now());
+        final done = ComfortSettings.instance.planDone(today);
+        final plan = PlanStep.forUser(user);
+        final remaining = plan.where((s) => !done.contains(s.id)).toList();
+        final mins = remaining.fold<int>(0, (a, s) => a + s.minutes);
+        final firstName = (user?.name ?? '').split(' ').first;
+        final hour = DateTime.now().hour;
+        final greeting = hour < 12
+            ? tr('Good morning', 'காலை வணக்கம்')
+            : hour < 17
+                ? tr('Good afternoon', 'மதிய வணக்கம்')
+                : tr('Good evening', 'மாலை வணக்கம்');
+
+        return AphScaffold(
+          onRefresh: () async {
+            await _users.refreshCurrentUser();
+          },
+          children: [
+            const Gap(AphSpace.md),
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        DateFormat('EEEE, d MMMM').format(DateTime.now()),
+                        style: t.bodyMedium,
+                      ),
+                      const Gap(AphSpace.xxs),
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          firstName.isEmpty ? greeting : '$greeting, $firstName',
+                          style: t.headlineLarge,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if ((user?.streakDays ?? 0) > 0)
+                  StatusPill(
+                    label: tr('${user!.streakDays}-day streak',
+                        '${user.streakDays} நாள் தொடர்'),
+                    icon: Icons.local_fire_department_rounded,
+                    color: AphColors.accent,
+                    soft: AphColors.accentSoft,
+                  ),
+              ],
+            ),
+            if (ComfortSettings.instance.assistedMode.value) ...[
+              const Gap(AphSpace.md),
+              FeedbackBanner(
+                tone: FeedbackTone.info,
+                title: tr('Assisted mode is on', 'உதவி முறை இயக்கத்தில்'),
+                message: tr(
+                  'Sessions start with a hand-over step and end with a helper note.',
+                  'அமர்வுகள் ஒப்படைப்பு படியுடன் தொடங்கி உதவியாளர் குறிப்புடன் முடிகின்றன.',
+                ),
+              ),
+            ],
+            if ((user?.therapistNote ?? '').isNotEmpty) ...[
+              const Gap(AphSpace.md),
+              AphCard(
+                color: AphColors.infoSoft,
+                borderColor: AphColors.info.withValues(alpha: 0.3),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(Icons.medical_services_rounded,
+                        color: AphColors.info, size: 28),
+                    const Gap(AphSpace.sm),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(tr('From your therapist', 'உங்கள் சிகிச்சையாளரிடமிருந்து'),
+                              style: t.titleMedium?.copyWith(color: AphColors.info)),
+                          const Gap(AphSpace.xxs),
+                          Text(user!.therapistNote!, style: t.bodyLarge),
+                        ],
+                      ),
+                    ),
+                    ReadAloudButton(text: user.therapistNote!, compact: true),
+                  ],
+                ),
+              ),
+            ],
+            if (user != null && user.preAssessmentScore == null) ...[
+              const Gap(AphSpace.md),
+              ActionTile(
+                icon: Icons.assignment_rounded,
+                title: tr('Start with a speech check-up', 'பேச்சு மதிப்பீட்டுடன் தொடங்குங்கள்'),
+                subtitle: tr(
+                  '10 minutes. We use it to choose the right exercises for you.',
+                  '10 நிமிடம். உங்களுக்கு ஏற்ற பயிற்சிகளைத் தேர்ந்தெடுக்க.',
+                ),
+                color: AphColors.accent,
+                softColor: AphColors.accentSoft,
+                onTap: () async {
+                  await openPractice(context, PracticeKind.assessment);
+                  if (mounted) setState(() {});
+                },
+              ),
+            ],
+            SectionHeader(
+              tr("Today's plan", 'இன்றைய திட்டம்'),
+              subtitle: remaining.isEmpty
+                  ? tr('All done for today — wonderful work.',
+                      'இன்றைக்கு எல்லாம் முடிந்தது — அருமை.')
+                  : tr('${remaining.length} exercises · about $mins minutes',
+                      '${remaining.length} பயிற்சிகள் · சுமார் $mins நிமிடங்கள்'),
+            ),
+            AphCard(
+              padding: const EdgeInsets.all(AphSpace.md),
+              child: Column(
+                children: [
+                  for (final (i, step) in plan.indexed) ...[
+                    if (i > 0) const Divider(height: AphSpace.md),
+                    _PlanRow(
+                      step: step,
+                      done: done.contains(step.id),
+                      onTap: () => _open(step),
+                    ),
+                  ],
+                  const Gap(AphSpace.md),
+                  if (remaining.isNotEmpty)
+                    AphButton(
+                      label: tr('Start: ${remaining.first.title}',
+                          'தொடங்கு: ${remaining.first.title}'),
+                      icon: Icons.play_arrow_rounded,
+                      onPressed: () => _open(remaining.first),
+                    )
+                  else
+                    AphButton.secondary(
+                      label: tr('Practise more', 'மேலும் பயிற்சி'),
+                      icon: Icons.add_rounded,
+                      onPressed: () =>
+                          MainNavigation.goTo(context, MainNavigation.practice),
+                    ),
+                ],
+              ),
+            ),
+            SectionHeader(tr('This week', 'இந்த வாரம்')),
+            _WeekCard(user: user),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _PlanRow extends StatelessWidget {
+  const _PlanRow({required this.step, required this.done, required this.onTap});
+  final PlanStep step;
+  final bool done;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return Semantics(
+      button: true,
+      label: '${step.title}, about ${step.minutes} minutes, ${done ? 'done' : 'not done yet'}',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AphRadius.md),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Row(
+            children: [
+              Icon(
+                done ? Icons.check_circle_rounded : step.icon,
+                color: done ? AphColors.success : AphColors.primary,
+                size: 30,
+              ),
+              const Gap(AphSpace.md),
+              Expanded(
+                child: Text(
+                  step.title,
+                  style: t.titleMedium?.copyWith(
+                    decoration: done ? TextDecoration.lineThrough : null,
+                    color: done ? AphColors.inkMuted : AphColors.ink,
+                  ),
+                ),
+              ),
+              Text(
+                done ? tr('Done', 'முடிந்தது') : '${step.minutes} min',
+                style: t.bodySmall,
+              ),
+              const Icon(Icons.chevron_right_rounded,
+                  color: AphColors.inkSubtle),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _WeekCard extends StatelessWidget {
+  const _WeekCard({required this.user});
+  final UserModel? user;
+
+  @override
+  Widget build(BuildContext context) {
+    final counts = user?.recentActivityCounts(days: 7) ?? List.filled(7, 0);
+    final now = DateTime.now();
+    final labels = [
+      for (var i = 6; i >= 0; i--)
+        DateFormat('E').format(now.subtract(Duration(days: i))).substring(0, 2),
+    ];
+    return AphCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: _Mini(
+                  value: '${counts.fold<int>(0, (a, b) => a + b)}',
+                  label: tr('exercises', 'பயிற்சிகள்'),
+                ),
+              ),
+              Expanded(
+                child: _Mini(
+                  value: '${user?.streakDays ?? 0}',
+                  label: tr('day streak', 'நாள் தொடர்'),
+                ),
+              ),
+              Expanded(
+                child: _Mini(
+                  value: '${(user?.averageAccuracy ?? 0).round()}',
+                  label: tr('avg score', 'சராசரி'),
+                ),
+              ),
+            ],
+          ),
+          const Gap(AphSpace.lg),
+          WeekBars(counts: counts, labels: labels),
+        ],
+      ),
+    );
+  }
+}
+
+class _Mini extends StatelessWidget {
+  const _Mini({required this.value, required this.label});
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return Semantics(
+      label: '$value $label',
+      excludeSemantics: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(value, style: t.headlineMedium),
+          Text(label, style: t.bodySmall),
+        ],
+      ),
+    );
+  }
+}
