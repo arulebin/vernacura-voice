@@ -1,5 +1,6 @@
 import 'package:vernacura/firebase_options.dart';
 import 'package:vernacura/logic/comfort_settings.dart';
+import 'package:vernacura/logic/family_voice_store.dart';
 import 'package:vernacura/logic/locator.dart';
 import 'package:vernacura/ui/auth/language_selection_page.dart';
 import 'package:vernacura/ui/auth/login_page.dart';
@@ -35,6 +36,8 @@ Future<void> main() async {
   // Tamil month/weekday names for DateFormat(…, appDateLocale).
   await initializeDateFormatting();
   await ComfortSettings.instance.load();
+  // Family Voice recordings live on the device; read which exist.
+  await FamilyVoiceStore.instance.load();
   Locator.setUpServices();
 
   final restored = await Locator.userDatabaseService.restoreSession();
