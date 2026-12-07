@@ -1,5 +1,6 @@
 import 'package:vernacura/data/learning/child_profile.dart';
 import 'package:vernacura/data/models/usermodel.dart';
+import 'package:vernacura/logic/family_voice_store.dart';
 import 'package:vernacura/logic/language_service.dart';
 import 'package:vernacura/logic/locator.dart';
 import 'package:vernacura/ui/design/components.dart';
@@ -93,6 +94,36 @@ class ProfilePage extends StatelessWidget {
                 if (!ok) return;
                 await Locator.userDatabaseService.logout();
                 if (context.mounted) context.go('/login');
+              },
+            ),
+            const Gap(AphSpace.sm),
+            AphButton.ghost(
+              label: tr('Delete account and data', 'கணக்கையும் தரவையும் நீக்கு'),
+              icon: Icons.delete_forever_rounded,
+              onPressed: () async {
+                final ok = await confirmDialog(
+                  context,
+                  title: tr('Delete everything?', 'அனைத்தையும் நீக்கவா?'),
+                  message: tr(
+                      "This permanently deletes your child's profile, all practice results and the Family Voice recordings on this phone. It cannot be undone.",
+                      'குழந்தையின் சுயவிவரம், அனைத்துப் பயிற்சி முடிவுகள், இந்தத் தொலைபேசியில் உள்ள குடும்பக் குரல் பதிவுகள் நிரந்தரமாக நீக்கப்படும். திரும்பப் பெற முடியாது.'),
+                  confirm: tr('Delete', 'நீக்கு'),
+                );
+                if (!ok) return;
+                try {
+                  await Locator.userDatabaseService.deleteUser();
+                  await FamilyVoiceStore.instance.deleteAll();
+                  if (context.mounted) context.go('/login');
+                } catch (e) {
+                  if (context.mounted) {
+                    showAphSnack(
+                      context,
+                      tr('Could not delete. Sign out, sign in again, then try once more.',
+                          'நீக்க முடியவில்லை. வெளியேறி மீண்டும் உள்நுழைந்து முயற்சிக்கவும்.'),
+                      tone: FeedbackTone.error,
+                    );
+                  }
+                }
               },
             ),
             const Gap(AphSpace.md),
