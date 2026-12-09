@@ -3,6 +3,7 @@ import 'package:vernacura/data/models/therapist_model.dart';
 import 'package:vernacura/data/models/usermodel.dart';
 import 'package:vernacura/logic/language_service.dart';
 import 'package:vernacura/logic/locator.dart';
+import 'package:vernacura/logic/video_room.dart';
 import 'package:vernacura/ui/design/components.dart';
 import 'package:vernacura/ui/video_call/videocall_page.dart';
 import 'package:flutter/material.dart';
@@ -255,7 +256,10 @@ class _CareTeamPageState extends State<CareTeamPage> {
                       context,
                       MaterialPageRoute(
                         builder: (_) => VideoCallPage(
-                          channelName: 'aphora_${th.code}_${user.uid}',
+                          patientUid: user.uid,
+                          therapistCode: th.code,
+                          displayName: VideoRoom.firstName(user.name,
+                              fallback: tr('Family', 'குடும்பம்')),
                           peerName: th.name,
                         ),
                       ),
