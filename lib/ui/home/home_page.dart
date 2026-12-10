@@ -6,6 +6,7 @@ import 'package:vernacura/logic/language_service.dart';
 import 'package:vernacura/logic/locator.dart';
 import 'package:vernacura/ui/design/components.dart';
 import 'package:vernacura/ui/home/main_navigation.dart';
+import 'package:vernacura/ui/home/therapist_reply_banner.dart';
 import 'package:vernacura/ui/intake/intake_page.dart';
 import 'package:vernacura/ui/practice/picture_match_page.dart';
 import 'package:vernacura/ui/practice/practice_session_page.dart';
@@ -132,6 +133,8 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
             ],
+            if (user != null && user.hasTherapist)
+              TherapistReplyBanner(patientUid: user.uid),
             if ((user?.therapistNote ?? '').isNotEmpty) ...[
               const Gap(AphSpace.md),
               AphCard(

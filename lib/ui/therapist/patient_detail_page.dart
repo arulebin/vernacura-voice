@@ -10,6 +10,7 @@ import 'package:vernacura/logic/locator.dart';
 import 'package:vernacura/logic/practice_rewards.dart';
 import 'package:vernacura/ui/design/components.dart';
 import 'package:vernacura/ui/progress/progress_page.dart';
+import 'package:vernacura/ui/therapist/voice_notes_section.dart';
 import 'package:vernacura/ui/video_call/videocall_page.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -200,6 +201,11 @@ class _PatientDetailPageState extends State<PatientDetailPage> {
           icon: Icons.save_rounded,
           loading: _savingNote,
           onPressed: _saveNote,
+        ),
+        VoiceNotesSection(
+          patientUid: p.uid,
+          therapistCode: widget.therapistCode,
+          isChild: p.isChild,
         ),
         SectionHeader('Progress'),
         ProgressBody(

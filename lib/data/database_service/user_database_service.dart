@@ -365,16 +365,26 @@ class UserDatabaseService {
     return updated;
   }
 
-  Future<void> recordSession(SessionRecord session) async {
+  /// A fresh id for a session document, made on the phone (works offline).
+  /// A screen can take one when the session starts, attach a voice note to
+  /// it, and pass the same id to [recordSession] later.
+  String newSessionId() => _db.collection(userCollection).doc().id;
+
+  /// Saves a finished session and returns its document id (null when no
+  /// one is signed in). With [id] the document gets that id (see
+  /// [newSessionId]); without it an automatic id is used, as before.
+  Future<String?> recordSession(SessionRecord session, {String? id}) async {
     final user = currentUser.value;
-    if (user == null) return;
+    if (user == null) return null;
     final ref = _db.collection(userCollection).doc(user.uid);
+    final sessionRef = ref.collection('sessions').doc(id);
     final batch = _db.batch()
-      ..set(ref.collection('sessions').doc(), session.toMap())
+      ..set(sessionRef, session.toMap())
       ..update(ref, {'sessionsCompleted': FieldValue.increment(1)});
     await batch.commit();
     currentUser.value =
         user.copyWith(sessionsCompleted: user.sessionsCompleted + 1);
+    return sessionRef.id;
   }
 
   Future<void> savePreAssessment({
@@ -441,10 +451,12 @@ class UserDatabaseService {
     if (user == null) return;
     final ref = _db.collection(userCollection).doc(user.uid);
     // Firestore does not delete subcollections with their parent: remove
-    // the child's attempts and sessions explicitly, in batches of 400.
-    for (final sub in ['attempts', 'sessions']) {
+    // the child's attempts, sessions and voice messages explicitly, in
+    // batches of 400 (voice documents carry audio, so they go 20 at a time).
+    for (final sub in ['attempts', 'sessions', 'voiceNotes', 'voiceReplies']) {
+      final pageSize = sub.startsWith('voice') ? 20 : 400;
       while (true) {
-        final page = await ref.collection(sub).limit(400).get();
+        final page = await ref.collection(sub).limit(pageSize).get();
         if (page.docs.isEmpty) break;
         final batch = _db.batch();
         for (final d in page.docs) {

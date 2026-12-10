@@ -1,11 +1,9 @@
-import 'dart:async';
-
 import 'package:vernacura/data/learning/packs/condition_packs.dart';
 import 'package:vernacura/data/learning/practice_catalog.dart';
 import 'package:vernacura/logic/family_voice_store.dart';
 import 'package:vernacura/logic/language_service.dart';
-import 'package:vernacura/logic/voice_recorder.dart';
 import 'package:vernacura/ui/design/components.dart';
+import 'package:vernacura/ui/practice/family_voice_recorder.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 
@@ -23,7 +21,6 @@ class FamilyVoicePage extends StatefulWidget {
 
 class _FamilyVoicePageState extends State<FamilyVoicePage> {
   final _store = FamilyVoiceStore.instance;
-  final _recorder = VoiceRecorder();
   final _player = AudioPlayer();
 
   late final ConditionPack _pack = ConditionPacks.current;
@@ -32,12 +29,13 @@ class _FamilyVoicePageState extends State<FamilyVoicePage> {
       _pack.familyVoiceSets(language: LanguageService.currentLanguage);
   late String _set = _sets.first.id;
   String? _recordingKey;
-  String? _savingKey;
   String? _playingKey;
-  Timer? _autoStop;
 
-  /// Longest single recording — one word or a short phrase.
-  static const _maxSeconds = 6;
+  /// Whether any word on this page has a bundled sample voice (the kids
+  /// pack in Tamil), so the sample offer is worth showing.
+  late final bool _samplesOffered = _sets.any(
+    (s) => s.items.any((i) => _store.hasSample(i.voiceKey)),
+  );
 
   @override
   void initState() {
@@ -50,8 +48,6 @@ class _FamilyVoicePageState extends State<FamilyVoicePage> {
 
   @override
   void dispose() {
-    _autoStop?.cancel();
-    _recorder.dispose();
     _player.dispose();
     super.dispose();
   }
@@ -63,61 +59,40 @@ class _FamilyVoicePageState extends State<FamilyVoicePage> {
 
   String _progressLabel(int done, int total) => _current.progress(done, total);
 
-  Future<void> _startRecording(PracticeItem item) async {
-    if (_recordingKey != null || _savingKey != null) return;
+  /// Records [item] hands-free: beep, take 1, beep, take 2, play back, and
+  /// a spoken or tapped yes / no (see [showFamilyVoiceRecorder]).
+  Future<void> _record(PracticeItem item) async {
+    if (_recordingKey != null) return;
     await _player.stop();
-    final ok = await _recorder.start();
     if (!mounted) return;
-    if (!ok) {
-      showAphSnack(
-        context,
-        tr(
-          'Please allow the microphone to record your voice.',
-          'உங்கள் குரலைப் பதிவு செய்ய மைக்ரோஃபோனை அனுமதிக்கவும்.',
-        ),
-        tone: FeedbackTone.warning,
-      );
-      return;
-    }
     setState(() {
       _recordingKey = item.voiceKey;
       _playingKey = null;
     });
-    _autoStop = Timer(const Duration(seconds: _maxSeconds), _stopRecording);
-  }
-
-  Future<void> _stopRecording() async {
-    _autoStop?.cancel();
-    final key = _recordingKey;
-    if (key == null) return;
-    setState(() {
-      _recordingKey = null;
-      _savingKey = key;
-    });
-    final bytes = await _recorder.stop();
-    final saved = bytes != null && await _store.save(key, bytes);
+    final saved = await showFamilyVoiceRecorder(context, item, store: _store);
     if (!mounted) return;
-    setState(() => _savingKey = null);
+    setState(() => _recordingKey = null);
     if (saved) {
-      await _play(key);
-    } else {
       showAphSnack(
         context,
-        tr(
-          'That was too short. Tap record, say the word, then tap stop.',
-          'பதிவு மிகக் குறுகியது. பதிவைத் தட்டி, சொல்லைச் சொல்லி, நிறுத்தைத் தட்டவும்.',
-        ),
-        tone: FeedbackTone.warning,
+        tr('Saved “${item.target}” in your voice.',
+            '“${item.target}” உங்கள் குரலில் சேமிக்கப்பட்டது.'),
+        tone: FeedbackTone.success,
       );
     }
   }
 
+  /// Plays the model for [key]: the parent's take 1, or the sample voice.
   Future<void> _play(String key) async {
-    final path = await _store.pathFor(key);
-    if (path == null) return;
+    final model = await _store.modelFor(key);
+    if (model == null) return;
     try {
       await _player.stop();
-      await _player.play(DeviceFileSource(path));
+      await _player.play(
+        model.isAsset
+            ? AssetSource(model.path.replaceFirst('assets/', ''))
+            : DeviceFileSource(model.path),
+      );
       if (mounted) setState(() => _playingKey = key);
     } catch (_) {
       if (mounted) setState(() => _playingKey = null);
@@ -125,13 +100,20 @@ class _FamilyVoicePageState extends State<FamilyVoicePage> {
   }
 
   Future<void> _delete(PracticeItem item) async {
+    final sampleNext =
+        _store.sampleVoices.value && _store.hasSample(item.voiceKey);
     final ok = await confirmDialog(
       context,
       title: tr('Delete this recording?', 'இந்தப் பதிவை நீக்கவா?'),
-      message: tr(
-        'Practice will use the phone’s voice for “${item.target}” again.',
-        '“${item.target}” க்கு மீண்டும் தொலைபேசியின் குரல் பயன்படும்.',
-      ),
+      message: sampleNext
+          ? tr(
+              'Practice will use the sample voice for “${item.target}” again.',
+              '“${item.target}” க்கு மீண்டும் மாதிரி குரல் பயன்படும்.',
+            )
+          : tr(
+              'Practice will use the phone’s voice for “${item.target}” again.',
+              '“${item.target}” க்கு மீண்டும் தொலைபேசியின் குரல் பயன்படும்.',
+            ),
       confirm: tr('Delete', 'நீக்கு'),
       cancel: tr('Keep', 'வைத்திரு'),
       destructive: true,
@@ -140,6 +122,64 @@ class _FamilyVoicePageState extends State<FamilyVoicePage> {
     await _player.stop();
     await _store.delete(item.voiceKey);
     if (mounted) setState(() => _playingKey = null);
+  }
+
+  Future<void> _setSamples(bool on) async {
+    await _player.stop();
+    await _store.setSampleVoices(on);
+    if (mounted) setState(() => _playingKey = null);
+  }
+
+  /// "Try it with sample voices", or the switch to turn them off again.
+  Widget _sampleCard(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final on = _store.sampleVoices.value;
+    if (!on) {
+      return AphCard(
+        key: const ValueKey('fv_sample_offer'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              tr(
+                'No time to record yet? A few words have a sample voice, so practice can start now. Your own recording always replaces it.',
+                'இப்போது பதிவு செய்ய நேரமில்லையா? சில சொற்களுக்கு மாதிரி குரல் உள்ளது; உடனே பயிற்சி தொடங்கலாம். உங்கள் சொந்தப் பதிவு எப்போதும் அதற்குப் பதிலாக வரும்.',
+              ),
+              style: t.bodyMedium,
+            ),
+            const Gap(AphSpace.sm),
+            AphButton.secondary(
+              key: const ValueKey('fv_sample_on'),
+              label: tr('Try it with sample voices',
+                  'மாதிரி குரலில் முயற்சி செய்யுங்கள்'),
+              icon: Icons.volume_up_rounded,
+              onPressed: () => _setSamples(true),
+            ),
+          ],
+        ),
+      );
+    }
+    return AphCard(
+      key: const ValueKey('fv_sample_switch'),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AphSpace.md,
+        vertical: AphSpace.xs,
+      ),
+      child: SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        value: true,
+        onChanged: _setSamples,
+        title: Text(tr('Sample voices', 'மாதிரி குரல்கள்'),
+            style: t.titleMedium),
+        subtitle: Text(
+          tr(
+            'Used for words you have not recorded yet. Synthetic speech, not a real parent.',
+            'நீங்கள் இன்னும் பதிவு செய்யாத சொற்களுக்குப் பயன்படும். இது இயந்திரக் குரல், உண்மையான பெற்றோர் அல்ல.',
+          ),
+          style: t.bodySmall,
+        ),
+      ),
+    );
   }
 
   @override
@@ -163,9 +203,9 @@ class _FamilyVoicePageState extends State<FamilyVoicePage> {
         ],
       );
     }
-    return ValueListenableBuilder<Set<String>>(
-      valueListenable: _store.recorded,
-      builder: (context, _, _) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([_store.recorded, _store.sampleVoices]),
+      builder: (context, _) {
         final items = _items;
         final done = _store.countRecorded(items.map((i) => i.voiceKey));
         return AphScaffold(
@@ -194,6 +234,10 @@ class _FamilyVoicePageState extends State<FamilyVoicePage> {
                 icon: Icons.lock_rounded,
               ),
             ),
+            if (_samplesOffered) ...[
+              const Gap(AphSpace.md),
+              _sampleCard(context),
+            ],
             const Gap(AphSpace.md),
             ChoiceGroup<String>(
               label: tr('What to record', 'எதைப் பதிவு செய்வது'),
@@ -250,44 +294,36 @@ class _FamilyVoicePageState extends State<FamilyVoicePage> {
     final t = Theme.of(context).textTheme;
     final key = item.voiceKey;
     final has = _store.has(key);
+    final sample = _store.usesSample(key);
     final recording = _recordingKey == key;
-    final saving = _savingKey == key;
-    final busy = _recordingKey != null || _savingKey != null;
+    final busy = _recordingKey != null;
+
+    Widget playButton() => IconButton(
+          key: ValueKey('fv_play_$key'),
+          tooltip: tr('Play', 'கேள்'),
+          onPressed: busy ? null : () => _play(key),
+          icon: Icon(
+            _playingKey == key
+                ? Icons.volume_up_rounded
+                : Icons.play_arrow_rounded,
+          ),
+          color: AphColors.primary,
+        );
 
     Widget trailing;
     if (recording) {
-      trailing = FilledButton.icon(
-        style: FilledButton.styleFrom(backgroundColor: AphColors.danger),
-        onPressed: _stopRecording,
-        icon: const Icon(Icons.stop_rounded),
-        label: Text(tr('Stop', 'நிறுத்து')),
-      );
-    } else if (saving) {
       trailing = const Padding(
         padding: EdgeInsets.all(AphSpace.sm),
-        child: SizedBox(
-          width: 24,
-          height: 24,
-          child: CircularProgressIndicator(strokeWidth: 3),
-        ),
+        child: Icon(Icons.mic_rounded, color: AphColors.danger),
       );
     } else if (has) {
       trailing = Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          IconButton(
-            tooltip: tr('Play', 'கேள்'),
-            onPressed: busy ? null : () => _play(key),
-            icon: Icon(
-              _playingKey == key
-                  ? Icons.volume_up_rounded
-                  : Icons.play_arrow_rounded,
-            ),
-            color: AphColors.primary,
-          ),
+          playButton(),
           IconButton(
             tooltip: tr('Record again', 'மீண்டும் பதிவு செய்'),
-            onPressed: busy ? null : () => _startRecording(item),
+            onPressed: busy ? null : () => _record(item),
             icon: const Icon(Icons.refresh_rounded),
           ),
           IconButton(
@@ -298,9 +334,12 @@ class _FamilyVoicePageState extends State<FamilyVoicePage> {
           ),
         ],
       );
+    } else if (sample) {
+      trailing = playButton();
     } else {
       trailing = OutlinedButton.icon(
-        onPressed: busy ? null : () => _startRecording(item),
+        key: ValueKey('fv_record_$key'),
+        onPressed: busy ? null : () => _record(item),
         icon: const Icon(Icons.mic_rounded),
         label: Text(tr('Record', 'பதிவு')),
       );
@@ -348,8 +387,8 @@ class _FamilyVoicePageState extends State<FamilyVoicePage> {
                 if (recording)
                   Text(
                     tr(
-                      'Recording… say it now',
-                      'பதிவாகிறது… இப்போது சொல்லுங்கள்',
+                      'Recording… say it after the beep',
+                      'பதிவாகிறது… ஒலிக்குப் பிறகு சொல்லுங்கள்',
                     ),
                     style: t.bodySmall?.copyWith(color: AphColors.danger),
                   )
@@ -370,6 +409,23 @@ class _FamilyVoicePageState extends State<FamilyVoicePage> {
                       ),
                     ],
                   ),
+                if (sample && !recording) ...[
+                  const Gap(AphSpace.xxs),
+                  const SampleVoiceTag(),
+                  TextButton(
+                    key: ValueKey('fv_own_$key'),
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(0, AphSize.minTap),
+                      alignment: Alignment.centerLeft,
+                    ),
+                    onPressed: busy ? null : () => _record(item),
+                    child: Text(
+                      tr('Record in your own voice',
+                          'உங்கள் குரலில் பதிவு செய்யுங்கள்'),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -378,4 +434,21 @@ class _FamilyVoicePageState extends State<FamilyVoicePage> {
       ),
     );
   }
+}
+
+/// Small "Sample voice" label for a word that still uses the bundled
+/// synthetic voice, so nobody mistakes it for a parent's recording.
+class SampleVoiceTag extends StatelessWidget {
+  const SampleVoiceTag({super.key});
+
+  @override
+  Widget build(BuildContext context) => Align(
+        alignment: Alignment.centerLeft,
+        child: StatusPill(
+          label: tr('Sample voice', 'மாதிரி குரல்'),
+          icon: Icons.volume_up_rounded,
+          color: AphColors.info,
+          soft: AphColors.infoSoft,
+        ),
+      );
 }

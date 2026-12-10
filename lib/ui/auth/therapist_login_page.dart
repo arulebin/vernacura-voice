@@ -99,6 +99,7 @@ class _TherapistLoginPageState extends State<TherapistLoginPage> {
             children: [
               if (_register) ...[
                 AphTextField(
+                  key: const ValueKey('therapist_name'),
                   controller: _name,
                   label: 'Full name',
                   hint: 'Dr. Priya Raman',
@@ -110,6 +111,7 @@ class _TherapistLoginPageState extends State<TherapistLoginPage> {
                 const Gap(AphSpace.md),
               ],
               AphTextField(
+                key: const ValueKey('therapist_phone'),
                 controller: _phone,
                 label: 'Mobile number',
                 icon: Icons.phone_rounded,
@@ -122,6 +124,7 @@ class _TherapistLoginPageState extends State<TherapistLoginPage> {
               ),
               const Gap(AphSpace.md),
               AphTextField(
+                key: const ValueKey('therapist_password'),
                 controller: _password,
                 label: 'Password',
                 icon: Icons.lock_rounded,

@@ -286,18 +286,36 @@ abstract final class PracticeCatalog {
       );
 
   /// Picture + word shown. Early-sound words first.
-  static List<PracticeItem> words({int count = 10, Language? language}) {
+  static List<PracticeItem> words({int count = 10, Language? language, FamilyVoiceStore? store}) {
     final ta = _isTa(language);
     final early = kidWords.where((w) => w.level == 1).toList()..shuffle();
     final later = kidWords.where((w) => w.level == 2).toList()..shuffle();
-    return [...early, ...later].take(count).map((w) => _fromKid(w, ta)).toList();
+    final all = [...early, ...later].map((w) => _fromKid(w, ta)).toList();
+    return voicedFirst(all, store: store).take(count).toList();
+  }
+
+  /// Once this many words have a family recording, a session practises only
+  /// those words, so it runs hands-free from start to end.
+  static const voicedSessionMin = 5;
+
+  /// Words with a family recording (the parent's own, or a sample voice)
+  /// come first: those are the ones the child can practise hands-free.
+  /// With [voicedSessionMin] or more, only those words are kept.
+  /// Order within each group is kept.
+  static List<PracticeItem> voicedFirst(List<PracticeItem> items, {FamilyVoiceStore? store}) {
+    final s = store ?? FamilyVoiceStore.instance;
+    final voiced = [for (final i in items) if (s.hasReference(i.voiceKey)) i];
+    if (voiced.isEmpty) return items;
+    if (voiced.length >= voicedSessionMin) return voiced;
+    return [...voiced, for (final i in items) if (!voiced.contains(i)) i];
   }
 
   /// Picture only — the child finds the word, with the hint ladder.
-  static List<PracticeItem> naming({int count = 10, Language? language}) {
+  static List<PracticeItem> naming({int count = 10, Language? language, FamilyVoiceStore? store}) {
     final ta = _isTa(language);
     final pool = List<KidWord>.from(kidWords)..shuffle();
-    return pool.take(count).map((w) => _fromKid(w, ta, hide: true)).toList();
+    final all = pool.map((w) => _fromKid(w, ta, hide: true)).toList();
+    return voicedFirst(all, store: store).take(count).toList();
   }
 
   static String _sentenceId(String en) =>
@@ -363,7 +381,7 @@ abstract final class PracticeCatalog {
     FamilyVoiceStore? store,
   }) {
     final s = store ?? FamilyVoiceStore.instance;
-    final family = recordable.where((i) => s.has(i.voiceKey)).toList()
+    final family = recordable.where((i) => s.hasReference(i.voiceKey)).toList()
       ..shuffle();
     if (family.isNotEmpty) return family.take(count).toList();
     return bundledPhonetic;

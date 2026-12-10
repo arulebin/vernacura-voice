@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:vernacura/logic/comfort_settings.dart';
+import 'package:vernacura/logic/language_service.dart';
 import 'package:vernacura/logic/speech_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -1263,8 +1264,12 @@ class _PulsePainter extends CustomPainter {
 /// second — a raw “43%” after a stroke is discouraging; “Getting there”
 /// is accurate and kind.
 class ScoreBand {
-  const ScoreBand(this.label, this.color, this.soft, this.icon);
-  final String label;
+  const ScoreBand(this.english, this.color, this.soft, this.icon, {required this.tamil});
+  final String english;
+  final String tamil;
+
+  /// In the app's language.
+  String get label => tr(english, tamil);
   final Color color;
   final Color soft;
   final IconData icon;
@@ -1276,6 +1281,7 @@ class ScoreBand {
         AphColors.success,
         AphColors.successSoft,
         Icons.verified_rounded,
+        tamil: 'மிகச் சிறப்பு',
       );
     }
     if (score >= 70) {
@@ -1284,6 +1290,7 @@ class ScoreBand {
         AphColors.success,
         AphColors.successSoft,
         Icons.check_circle_rounded,
+        tamil: 'நன்று',
       );
     }
     if (score >= 45) {
@@ -1292,6 +1299,7 @@ class ScoreBand {
         AphColors.warning,
         AphColors.warningSoft,
         Icons.trending_up_rounded,
+        tamil: 'நெருங்கிவிட்டீர்கள்',
       );
     }
     return const ScoreBand(
@@ -1299,6 +1307,7 @@ class ScoreBand {
       AphColors.info,
       AphColors.infoSoft,
       Icons.replay_rounded,
+      tamil: 'பயிற்சி தொடருங்கள்',
     );
   }
 }

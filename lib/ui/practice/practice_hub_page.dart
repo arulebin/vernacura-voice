@@ -138,32 +138,65 @@ class PracticeHubPage extends StatelessWidget {
               ),
             ],
             const Gap(AphSpace.sm),
-            ValueListenableBuilder<Set<String>>(
-              valueListenable: FamilyVoiceStore.instance.recorded,
-              builder: (context, _, _) {
+            ListenableBuilder(
+              listenable: Listenable.merge([
+                FamilyVoiceStore.instance.recorded,
+                FamilyVoiceStore.instance.sampleVoices,
+              ]),
+              builder: (context, _) {
+                final store = FamilyVoiceStore.instance;
                 final words = pack
                     .familyVoiceSets(language: LanguageService.currentLanguage)
                     .first
                     .items;
-                final done = FamilyVoiceStore.instance
-                    .countRecorded(words.map((w) => w.voiceKey));
-                return ActionTile(
-                  key: const ValueKey('hub_family_voice'),
-                  icon: Icons.record_voice_over_rounded,
-                  title: tr('Family Voice', 'குடும்பக் குரல்'),
-                  subtitle: child
-                      ? tr(
-                          'Record words in your own voice · $done of ${words.length} words recorded',
-                          'உங்கள் குரலில் சொற்களைப் பதிவு செய்யுங்கள் · ${words.length} இல் $done')
-                      : tr(
-                          'Record words in a familiar voice · $done of ${words.length} words recorded',
-                          'பழக்கமான குரலில் சொற்களைப் பதிவு செய்யுங்கள் · ${words.length} இல் $done'),
-                  color: AphColors.accent,
-                  softColor: AphColors.accentSoft,
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const FamilyVoicePage()),
-                  ),
+                final keys = words.map((w) => w.voiceKey).toList();
+                final done = store.countRecorded(keys);
+                final samples = store.countSamples(keys);
+                // Offer the sample voices while nothing is recorded yet and
+                // this pack and language have any.
+                final offerSamples = store.isSupported &&
+                    done == 0 &&
+                    !store.sampleVoices.value &&
+                    keys.any(store.hasSample);
+                void open() => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const FamilyVoicePage()),
+                    );
+                final sampleNote = samples > 0
+                    ? tr(' · $samples with a sample voice',
+                        ' · $samples மாதிரி குரலில்')
+                    : '';
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ActionTile(
+                      key: const ValueKey('hub_family_voice'),
+                      icon: Icons.record_voice_over_rounded,
+                      title: tr('Family Voice', 'குடும்பக் குரல்'),
+                      subtitle: (child
+                              ? tr(
+                                  'Record words in your own voice · $done of ${words.length} words recorded',
+                                  'உங்கள் குரலில் சொற்களைப் பதிவு செய்யுங்கள் · ${words.length} இல் $done')
+                              : tr(
+                                  'Record words in a familiar voice · $done of ${words.length} words recorded',
+                                  'பழக்கமான குரலில் சொற்களைப் பதிவு செய்யுங்கள் · ${words.length} இல் $done')) +
+                          sampleNote,
+                      color: AphColors.accent,
+                      softColor: AphColors.accentSoft,
+                      onTap: open,
+                    ),
+                    if (offerSamples)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: AphButton.ghost(
+                          key: const ValueKey('hub_sample_voices'),
+                          label: tr('Try it with sample voices',
+                              'மாதிரி குரலில் முயற்சி செய்யுங்கள்'),
+                          icon: Icons.volume_up_rounded,
+                          onPressed: () => store.setSampleVoices(true),
+                        ),
+                      ),
+                  ],
                 );
               },
             ),

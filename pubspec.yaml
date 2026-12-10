@@ -85,6 +85,8 @@ flutter:
     - assets/images/
     - assets/images/questions/
     - assets/icon/mark.png
+    # Sample family voices (synthetic speech, see assets/sample_voice/NOTICE.md).
+    - assets/sample_voice/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

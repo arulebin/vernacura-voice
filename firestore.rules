@@ -30,6 +30,32 @@ service cloud.firestore {
          after.get('videoRoom', '').matches('vernacura-[0-9a-f]{32}') &&
          before.get('videoRoomFor', '') != myCode());
     }
+    // Voice clips: audio bytes up to 800 000 (VoiceLimits.maxAudioBytes),
+    // at most a minute long, and a short transcript.
+    function validClip(d) {
+      return d.audio is bytes && d.audio.size() > 0 && d.audio.size() <= 800000 &&
+             d.mimeType is string && d.mimeType.matches('audio/[a-z0-9.+-]+') &&
+             d.durationMs is int && d.durationMs >= 0 && d.durationMs <= 61000 &&
+             d.createdAt is timestamp;
+    }
+    function validVoiceNote(d) {
+      return d.keys().hasOnly(['sessionId', 'sessionTitle', 'audio', 'mimeType',
+                               'durationMs', 'transcript', 'language', 'createdAt']) &&
+             validClip(d) &&
+             d.sessionId is string && d.sessionId.size() <= 128 &&
+             d.sessionTitle is string && d.sessionTitle.size() <= 200 &&
+             d.transcript is string && d.transcript.size() <= 4000 &&
+             d.language is string && d.language.size() <= 8;
+    }
+    function validVoiceReply(d) {
+      return d.keys().hasOnly(['noteId', 'sessionId', 'therapistUid', 'therapistCode',
+                               'audio', 'mimeType', 'durationMs', 'createdAt']) &&
+             validClip(d) &&
+             d.therapistUid == request.auth.uid &&
+             d.therapistCode == myCode() &&
+             d.noteId is string && d.noteId.size() <= 128 &&
+             d.sessionId is string && d.sessionId.size() <= 128;
+    }
     // The patient doc's linkedCaregiverId holds the therapist's share code.
     function linkedTo(patientUid) {
       return isTherapist() &&
@@ -57,6 +83,28 @@ service cloud.firestore {
       match /sessions/{id} {
         allow read: if signedIn() && (request.auth.uid == uid || linkedTo(uid));
         allow create, delete: if signedIn() && request.auth.uid == uid;
+      }
+      // Voice notes the parent records after a session (see
+      // lib/data/models/voice_message.dart). Audio is stored in the
+      // document, so its size is capped well under the 1 MiB limit.
+      match /voiceNotes/{id} {
+        allow read: if signedIn() && (request.auth.uid == uid || linkedTo(uid));
+        allow create: if signedIn() && request.auth.uid == uid &&
+          validVoiceNote(request.resource.data);
+        allow delete: if signedIn() && request.auth.uid == uid;
+      }
+      // Spoken replies from the linked therapist. The therapist creates
+      // them (signed with their own uid and code); the parent may only
+      // mark one heard, once, and may delete them with the account.
+      match /voiceReplies/{id} {
+        allow read: if signedIn() && (request.auth.uid == uid || linkedTo(uid));
+        allow create: if linkedTo(uid) && validVoiceReply(request.resource.data);
+        allow update: if signedIn() && request.auth.uid == uid &&
+          !('heardAt' in resource.data) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['heardAt']) &&
+          request.resource.data.heardAt == request.time;
+        allow delete: if signedIn() &&
+          (request.auth.uid == uid || resource.data.therapistUid == request.auth.uid);
       }
     }
 

@@ -144,6 +144,26 @@ class SpeechService {
     }
   }
 
+  /// Speaks [text] and completes only when the phone has finished saying it
+  /// (or after [maxWait]), so hands-free practice can open the microphone
+  /// without recording its own voice. Other callers keep [speakText], which
+  /// returns as soon as speech starts.
+  Future<void> speakTextAndWait(String text,
+      {String? language, double? rate, Duration maxWait = const Duration(seconds: 12)}) async {
+    if (text.trim().isEmpty) return;
+    await _ready;
+    try {
+      await _tts.awaitSpeakCompletion(true);
+      await speakText(text, language: language, rate: rate).timeout(maxWait);
+    } catch (e) {
+      debugPrint('TTS speak-and-wait failed: $e');
+    } finally {
+      try {
+        await _tts.awaitSpeakCompletion(false);
+      } catch (_) {}
+    }
+  }
+
   Future<void> stopSpeaking() async {
     try {
       await _tts.stop();
@@ -302,10 +322,13 @@ class SpeechService {
   }
 
   Future<void> stopListening() async {
-    try {
-      await _stt.stop();
-    } catch (_) {}
+    // End the attempt first: the screen must never wait on the platform.
+    // Some phones' recognisers do not answer stop() when they never really
+    // started, which left the mic button stuck on "Listening".
     _finish();
+    try {
+      await _stt.stop().timeout(const Duration(seconds: 2));
+    } catch (_) {}
   }
 
   /// Pages call this on dispose; the shared engine stays alive, we only

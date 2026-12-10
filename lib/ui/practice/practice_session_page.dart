@@ -2,23 +2,31 @@ import 'dart:async';
 
 import 'package:vernacura/data/intake/intake_questions.dart' show StartLevel;
 import 'package:vernacura/data/learning/letter_training_data.dart';
-import 'package:vernacura/data/vernacura_api_service.dart' show VernacuraApiException;
 import 'package:vernacura/data/learning/packs/condition_packs.dart';
 import 'package:vernacura/data/learning/practice_catalog.dart';
 import 'package:vernacura/data/models/practice_record.dart';
 import 'package:vernacura/logic/comfort_settings.dart';
+import 'package:vernacura/logic/command_listener.dart';
 import 'package:vernacura/logic/family_voice_store.dart';
+import 'package:vernacura/logic/hands_free_rules.dart';
 import 'package:vernacura/logic/language_service.dart';
 import 'package:vernacura/data/models/oral_records.dart';
 import 'package:vernacura/logic/baseline_scoring.dart';
 import 'package:vernacura/logic/locator.dart';
 import 'package:vernacura/logic/self_baseline_feedback.dart';
 import 'package:vernacura/logic/practice_rewards.dart';
+import 'package:vernacura/logic/scoring/on_device_scorer.dart';
+import 'package:vernacura/logic/scoring/score.dart' show ScoreStatus;
 import 'package:vernacura/logic/speech_service.dart';
+import 'package:vernacura/logic/utterance_detector.dart';
+import 'package:vernacura/logic/utterance_recorder.dart';
+import 'package:vernacura/logic/voice_commands.dart';
 import 'package:vernacura/logic/voice_recorder.dart';
 import 'package:vernacura/ui/design/components.dart';
 import 'package:vernacura/ui/practice/kid_rewards.dart';
 import 'package:vernacura/ui/practice/practice_safety.dart';
+import 'package:vernacura/ui/practice/voice_note_card.dart';
+import 'package:vernacura/ui/practice/family_voice_page.dart' show SampleVoiceTag;
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -72,15 +80,11 @@ class _Result {
     required this.score,
     required this.spoken,
     required this.method,
-    this.serverFeedback,
     this.tricky = const [],
-    this.cer,
   });
   final double score;
-  final double? cer;
   final String spoken;
   final String method;
-  final String? serverFeedback;
   final List<String> tricky;
 }
 
@@ -125,10 +129,44 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
   bool _newStar = false;
   final _family = FamilyVoiceStore.instance;
 
-  bool _serverAvailable = false;
+  /// This phone can record WAV, so items with a reference recording are
+  /// scored on the phone, sound against sound (no server, no internet).
+  bool _acousticAvailable = false;
+
+  // ── Hands-free practice ──
+  // The word plays, the mic opens by itself, the child's try is scored on the
+  // phone, feedback is spoken, and the parent can say a command (next, again,
+  // correct, pause) instead of tapping. Every command also has a button.
+  final _utter = UtteranceRecorder();
+  final _gate = NoiseGate();
+  final _commands = CommandListener.shared;
+  bool _handsFree = true;
+  bool _paused = false;
+  bool _noisyRoom = false;
+  bool _undoVisible = false;
+  Completer<bool>? _undo;
+  int _turnToken = 0;
+  int _tryNo = 0;
+  int _maxTries = HandsFreeRules.maxTries;
+  int _silences = 0;
+  int _overlaps = 0;
+  int _oddSounds = 0;
+  SessionCommand? _tapped;
+
+  bool get _handsFreeOn => _handsFree && _useAcoustic && !_measure;
   Timer? _autoStop;
   bool _saving = false;
   bool _saved = false;
+
+  /// Made before saving, so a voice note sent before the session is saved
+  /// (assisted mode waits for the helper's note) still links to it.
+  late final String _sessionId = () {
+    try {
+      return Locator.userDatabaseService.newSessionId();
+    } catch (_) {
+      return ''; // no services (widget tests)
+    }
+  }();
 
   bool get _isAssessment => widget.kind == PracticeKind.assessment;
 
@@ -163,20 +201,23 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
   bool get _wordVisible => !_item.hideTarget || _cue >= 3;
 
   /// Amma/Appa recorded this item in Family Voice.
-  bool _hasFamily(PracticeItem i) => _family.has(i.voiceKey);
+  /// A family recording to use: the parent's own, or a sample voice when
+  /// sample voices are on and the parent has not recorded this word yet.
+  bool _hasFamily(PracticeItem i) => _family.hasReference(i.voiceKey);
 
-  /// A reference recording the server can score against: the parent's
-  /// (in "Copy the voice") or a bundled fluent speaker.
+  /// A reference recording to score against on the phone: the parent's own
+  /// Family Voice take (children's practice and "Copy the voice"), or a
+  /// bundled fluent speaker.
   bool _hasReference(PracticeItem i) =>
       i.referenceAudio != null ||
-      (widget.kind == PracticeKind.phonetic && _hasFamily(i));
+      ((widget.kind == PracticeKind.phonetic || _child) && _hasFamily(i));
 
   int get _stars => PracticeRewards.stars(_best.values.map((r) => r.score));
 
   @override
   void initState() {
     super.initState();
-    _checkServer();
+    _checkAcoustic();
     if (_selfBaseline) _loadHistory();
     if (_phase == _Phase.prompt) _onItemShown();
   }
@@ -184,6 +225,13 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
   /// When the word is on screen and Amma/Appa recorded it, play their
   /// voice straight away (instead of the phone reading the word).
   void _onItemShown() {
+    if (_handsFreeOn) {
+      _resetWord();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_paused) _turn();
+      });
+      return;
+    }
     if (!ComfortSettings.instance.autoReadAloud.value || _measure) return;
     if (_item.hideTarget || !_hasFamily(_item)) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -191,15 +239,22 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
     });
   }
 
-  Future<void> _checkServer() async {
+  Future<void> _checkAcoustic() async {
     if (!_items.any(_hasReference)) return;
-    final ok = await Locator.vernacuraApiService.isReachable() &&
-        await _recorder.canRecordWav();
-    if (mounted) setState(() => _serverAvailable = ok);
+    final ok = await _recorder.canRecordWav();
+    if (!mounted) return;
+    setState(() => _acousticAvailable = ok);
+    // The first word may already be on screen: start hands-free now.
+    if (_handsFreeOn && _phase == _Phase.prompt && _current == null && _mic == MicState.idle) {
+      _onItemShown();
+    }
   }
 
   @override
   void dispose() {
+    _turnToken++;
+    _commands.cancel();
+    _utter.dispose();
     _autoStop?.cancel();
     _speech.dispose();
     _recorder.dispose();
@@ -211,19 +266,19 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
 
   // ── Listening & scoring ──────────────────────────────────────────────
 
-  bool get _useServer => _serverAvailable && _hasReference(_item);
+  bool get _useAcoustic => _acousticAvailable && _hasReference(_item);
 
   Future<void> _onMic() async {
     if (_mic == MicState.processing) return;
     if (_mic == MicState.listening) {
-      _useServer ? await _stopRecording() : await _speech.stopListening();
+      _useAcoustic ? await _stopRecording() : await _speech.stopListening();
       return;
     }
     setState(() {
       _error = null;
       _current = null;
     });
-    _useServer ? await _startRecording() : await _listenOnDevice();
+    _useAcoustic ? await _startRecording() : await _listenOnDevice();
   }
 
   Future<void> _listenOnDevice() async {
@@ -244,7 +299,7 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
     final ok = await _recorder.start();
     if (!ok) {
       // Fall back to device recognition for the rest of the session.
-      setState(() => _serverAvailable = false);
+      setState(() => _acousticAvailable = false);
       await _listenOnDevice();
       return;
     }
@@ -272,46 +327,75 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
       return;
     }
     try {
-      final item = _item;
-      final api = Locator.vernacuraApiService;
-      // Parent's own recording first (Family Voice), else the bundled one.
-      final family = widget.kind == PracticeKind.phonetic
-          ? await _family.bytesFor(item.voiceKey)
-          : null;
-      final language = item.locale.split('-').first;
-      final r = family != null
-          ? await api.evaluate(
-              referenceBytes: family,
-              referenceFilename: FamilyVoiceStore.fileNameFor(item.voiceKey),
-              userAudioBytes: bytes,
-              referenceText: item.target,
-              language: language,
-            )
-          : item.referenceAudio != null
-              ? await api.evaluateAgainstAsset(
-                  referenceAssetPath: item.referenceAudio!,
-                  userAudioBytes: bytes,
-                  referenceText: item.target,
-                  language: language,
-                )
-              : throw VernacuraApiException('No reference recording for this item.');
+      final ref = await _referenceFor(_item);
+      final family = ref.family ? ref.takes : null;
+      final r = await scoreOnDevice(attemptWav: bytes, referenceWavs: ref.takes);
+      if (!mounted) return;
+      if (!r.isOk) {
+        setState(() {
+          _mic = MicState.idle;
+          _error = r.status == ScoreStatus.tooShort
+              ? tr("We didn't catch a word. Tap the microphone and say it again.",
+                  'வார்த்தை கேட்கவில்லை. மைக்கைத் தட்டி மீண்டும் சொல்லுங்கள்.')
+              : tr('That was long or noisy. Tap the microphone and say just the word.',
+                  'நீளமாக அல்லது சத்தமாக இருந்தது. மைக்கைத் தட்டி வார்த்தையை மட்டும் சொல்லுங்கள்.');
+        });
+        return;
+      }
+      // Practising with a child against Amma/Appa's voice: if it sounds like
+      // the parent saying it, let the child have the turn instead of scoring.
+      if (_child && family != null && r.sameVoice) {
+        setState(() {
+          _mic = MicState.idle;
+          _error = tr('That sounded like you. Let the little one say it.',
+              'அது உங்கள் குரல் போல இருந்தது. குழந்தை சொல்லட்டும்.');
+        });
+        return;
+      }
       _commit(_Result(
-        score: r.combinedAccuracy,
-        spoken: r.userText ?? '',
-        method: 'server',
-        serverFeedback: r.feedbackMessage,
-        cer: r.characterErrorRate,
+        score: r.score!.toDouble(),
+        spoken: '',
+        method: 'on-device',
       ));
-    } on Exception catch (e) {
+    } catch (e) {
+      if (!mounted) return;
       setState(() {
-        _serverAvailable = false;
+        _acousticAvailable = false;
         _mic = MicState.idle;
         _error = tr(
-          'The scoring server is not reachable ($e). Switched to on-phone listening — please try again.',
-          'மதிப்பீட்டு சேவையகம் கிடைக்கவில்லை. தொலைபேசியிலேயே கேட்கிறோம் — மீண்டும் முயலவும்.',
+          "Couldn't check that recording. Switched to on-phone listening — please try again.",
+          'பதிவைச் சரிபார்க்க முடியவில்லை. தொலைபேசியிலேயே கேட்கிறோம் — மீண்டும் முயலவும்.',
         );
       });
     }
+  }
+
+  /// The recording to score against: the parent's own Family Voice take
+  /// first, else the bundled one. Throws when the item has neither.
+  /// The recordings to score against: the parent's own Family Voice takes
+  /// first (both takes), else a sample voice, else the bundled recording.
+  /// [family] is true only for the parent's own voice, so the "parent
+  /// talking over the child" check never runs against a sample voice.
+  Future<({List<List<int>> takes, bool family})> _referenceFor(PracticeItem item) async {
+    if (widget.kind == PracticeKind.phonetic || _child) {
+      final refs = await _family.referencesFor(item.voiceKey);
+      if (refs.takes.isNotEmpty) return (takes: refs.takes, family: !refs.sample);
+    }
+    if (item.referenceAudio != null) {
+      final asset = (await rootBundle.load(item.referenceAudio!)).buffer.asUint8List();
+      return (takes: <List<int>>[asset], family: false);
+    }
+    throw StateError('No reference recording for this item.');
+  }
+
+  /// The model to play: the parent's take, a sample voice, or the bundled one.
+  Future<Source?> _modelSource(PracticeItem item) async {
+    final m = await _family.modelFor(item.voiceKey);
+    if (m != null) {
+      return m.isAsset ? AssetSource(m.path.replaceFirst('assets/', '')) : DeviceFileSource(m.path);
+    }
+    final ref = item.referenceAudio;
+    return ref != null ? AssetSource(ref.replaceFirst('assets/', '')) : null;
   }
 
   void _score(String spoken, {required String method}) {
@@ -334,7 +418,7 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
     ));
   }
 
-  void _commit(_Result r) {
+  void _commit(_Result r, {bool speak = true, bool persist = true}) {
     HapticFeedback.lightImpact();
     final prev = _best[_index];
     final hints = _item.hideTarget ? _cue : 0;
@@ -344,7 +428,6 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
         at: DateTime.now(),
         method: r.method,
         score: r.score,
-        cer: r.cer,
         transcript: r.spoken,
       );
       if (a != null) {
@@ -369,8 +452,17 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
     });
     // Persist each attempt; failures are non-fatal (offline queue in
     // Firestore will retry).
-    _persist(() => Locator.userDatabaseService
-        .recordExerciseResult(
+    if (persist) _persistAttempt(r, hints);
+    final band = ScoreBand.of(r.score);
+    if (speak && ComfortSettings.instance.autoReadAloud.value && !_measure) {
+      _speech.speakText(_selfBaseline && _band != null
+          ? SelfBaselineFeedback.messageFor(_band!, LanguageService.currentLanguage).title
+          : _praise(band, r.score));
+    }
+  }
+
+  void _persistAttempt(_Result r, int hints) {
+    _persist(() => Locator.userDatabaseService.recordExerciseResult(
           taskId: _item.id,
           accuracy: r.score,
           category: widget.kind.id,
@@ -379,14 +471,292 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
           method: r.method,
           assisted: _assisted,
           hintsUsed: hints,
-          cer: r.cer,
         ));
-    final band = ScoreBand.of(r.score);
-    if (ComfortSettings.instance.autoReadAloud.value && !_measure) {
-      _speech.speakText(_selfBaseline && _band != null
-          ? SelfBaselineFeedback.messageFor(_band!, LanguageService.currentLanguage).title
-          : _praise(band, r.score));
+  }
+
+  // ── Hands-free turn ──────────────────────────────────────────────────
+
+  void _resetWord() {
+    _tryNo = 0;
+    _maxTries = HandsFreeRules.maxTries;
+    _silences = 0;
+    _overlaps = 0;
+    _tapped = null;
+  }
+
+  bool _turnAlive(int token) =>
+      mounted && token == _turnToken && !_paused && _phase == _Phase.prompt;
+
+  Future<void> _say(String english, String tamil) =>
+      _speech.speakTextAndWait(tr(english, tamil));
+
+  String _lineText(FeedbackLine line) => switch (line) {
+        FeedbackLine.great => tr('Super! You said it well!', 'சூப்பர்! நல்லா சொல்லிட்ட!'),
+        FeedbackLine.better => tr('Better than before! Say it once more.', 'முன்னவிட நல்லா சொன்ன! இன்னொரு தடவ சொல்லு.'),
+        FeedbackLine.good => tr('Well said! Say it once more.', 'நல்லா சொன்ன! இன்னொரு தடவ சொல்லு.'),
+        FeedbackLine.listen => tr('Listen.', 'கேளு.'),
+        FeedbackLine.tried => tr('You tried well!', 'நல்லா ட்ரை பண்ண!'),
+      };
+
+  /// Plays the model and completes when it has finished, so the mic never
+  /// records the phone's own voice.
+  Future<void> _playModelAndWait(ModelMode mode) async {
+    final item = _item;
+    if (mode == ModelMode.firstSound && item.firstSound.trim().isNotEmpty) {
+      await _speech.speakTextAndWait(item.firstSound, language: item.locale);
+      await Future<void>.delayed(const Duration(milliseconds: 400));
     }
+    final source = await _modelSource(item);
+    if (source != null) {
+      try {
+        await _speech.stopSpeaking();
+        await _player.stop();
+        await _player.setPlaybackRate(mode == ModelMode.slow ? 0.8 : 1.0);
+        final done = _player.onPlayerComplete.first;
+        await _player.play(source);
+        await done.timeout(const Duration(seconds: 10));
+        return;
+      } catch (_) {
+        /* fall through to the phone's voice */
+      } finally {
+        try {
+          await _player.setPlaybackRate(1.0);
+        } catch (_) {}
+      }
+    }
+    await _speech.speakTextAndWait(item.chunks?.join(', ') ?? item.target,
+        language: item.locale, rate: mode == ModelMode.slow ? 0.3 : null);
+  }
+
+  SessionCommand? _sessionCommand(VoiceCommand? c) => switch (c) {
+        VoiceCommand.next => SessionCommand.next,
+        VoiceCommand.again => SessionCommand.again,
+        VoiceCommand.correct => SessionCommand.correct,
+        VoiceCommand.pause => SessionCommand.pause,
+        _ => null,
+      };
+
+  /// One try: model, listen, score, spoken feedback, the parent's command.
+  Future<void> _turn({ModelMode mode = ModelMode.full}) async {
+    final token = ++_turnToken;
+    _commands.cancel();
+    setState(() {
+      _current = null;
+      _error = null;
+      _undoVisible = false;
+    });
+    try {
+      // Measure the room once per session: the mic then listens relative to
+      // it, so a loud hall never blocks practice; it only shows a tip.
+      if (_gate.floorDb == null) {
+        final floor = await _utter.measureNoise();
+        _gate.calibrate(floor);
+        debugPrint('[hf] room floor ${floor.toStringAsFixed(1)} dBFS');
+        if (mounted) setState(() => _noisyRoom = floor > -45);
+      }
+      if (!_turnAlive(token)) return;
+      await _playModelAndWait(mode);
+      if (!_turnAlive(token)) return;
+      await Future<void>.delayed(HandsFreeRules.micDelay);
+      if (!_turnAlive(token)) return;
+      setState(() => _mic = MicState.listening);
+      final rec = await _utter.recordUtterance();
+      debugPrint('[hf] heard ${rec.status.name} ${rec.duration.inMilliseconds}ms');
+      if (!_turnAlive(token)) return;
+
+      if (!rec.isOk || rec.wav == null) {
+        _silences++;
+        setState(() => _mic = MicState.idle);
+        if (moveOnAfterSilence(_silences)) {
+          await _say("That's okay, let's see the next one.", 'பரவாயில்ல, அடுத்தது பாக்கலாம்.');
+          if (_turnAlive(token)) _next();
+        } else if (_turnAlive(token)) {
+          _turn(mode: mode); // replay the word; no try used
+        }
+        return;
+      }
+      _silences = 0;
+      setState(() => _mic = MicState.processing);
+      final ref = await _referenceFor(_item);
+      final r = await scoreOnDevice(attemptWav: rec.wav!, referenceWavs: ref.takes);
+      debugPrint('[hf] score ${r.status.name} ${r.score} sameVoice=${r.sameVoice}');
+      if (!_turnAlive(token)) return;
+
+      if (!r.isOk) {
+        // A cough, a click, or crying far longer than the word: never ask
+        // for a retry; skip kindly, and end warmly after the second.
+        _oddSounds++;
+        setState(() => _mic = MicState.idle);
+        if (endSessionAfterOddSound(_oddSounds)) {
+          await _say("Let's stop here for today. Well done!", 'இன்னைக்கு இது போதும். நல்லா பண்ணீங்க!');
+          if (_turnAlive(token)) _finishSession();
+        } else {
+          await _say("That's okay.", 'பரவாயில்ல.');
+          if (_turnAlive(token)) _next();
+        }
+        return;
+      }
+      if (_child && ref.family && r.sameVoice) {
+        _overlaps++;
+        setState(() => _mic = MicState.idle);
+        await _say('Let the little one say it.', 'குட்டி சொல்லட்டும்.');
+        if (!_turnAlive(token)) return;
+        _overlaps >= HandsFreeRules.overlapsToMoveOn ? _next() : _turn(mode: mode);
+        return;
+      }
+
+      _tryNo++;
+      final fb = feedbackFor(
+        score: r.score!,
+        tryNo: _tryNo,
+        uncertain: r.uncertain,
+        previousBest: _best[_index]?.score.round(),
+        maxTries: _maxTries,
+      );
+      final scored = _Result(score: r.score!.toDouble(), spoken: '', method: 'on-device');
+      _commit(scored, speak: false);
+      await _speech.speakTextAndWait(_lineText(fb.line));
+      if (!mounted || token != _turnToken) return;
+
+      // The parent's command: spoken, or a tap on one of the buttons.
+      final heard = _paused ? null : await _commands.listen(sessionCommands);
+      if (!mounted || token != _turnToken) return;
+      final cmd = _tapped ?? _sessionCommand(heard);
+      _tapped = null;
+      final step = stepAfterTry(feedback: fb, tryNo: _tryNo, command: cmd, maxTries: _maxTries);
+      _maxTries = step.maxTries;
+      switch (step.step) {
+        case TurnStep.pause:
+          _pause();
+        case TurnStep.nextWord:
+          _next();
+        case TurnStep.tryAgain:
+          _turn(mode: cmd == SessionCommand.again ? ModelMode.full : fb.nextMode);
+        case TurnStep.markCorrect:
+          await _markCorrect(token, scored, fb);
+      }
+    } on UtteranceRecorderException catch (e) {
+      if (!mounted || token != _turnToken) return;
+      setState(() {
+        _mic = MicState.idle;
+        _paused = true;
+        _error = switch (e.kind) {
+          UtteranceErrorKind.permissionDenied => tr(
+              'The microphone is blocked. Allow it in the phone settings, then tap Continue.',
+              'மைக் அனுமதி இல்லை. போன் செட்டிங்ஸில் அனுமதித்து, பிறகு தொடரவும்.'),
+          UtteranceErrorKind.micLost => tr(
+              'The microphone stopped. Check the headset, then tap Continue.',
+              'மைக் நின்றுவிட்டது. ஹெட்செட்டைப் பார்த்து, பிறகு தொடரவும்.'),
+          _ => tr("Couldn't open the microphone. Tap Continue to try again.",
+              'மைக்கைத் திறக்க முடியவில்லை. மீண்டும் முயல தொடரவும்.'),
+        };
+      });
+    } catch (_) {
+      if (!mounted || token != _turnToken) return;
+      setState(() {
+        _mic = MicState.idle;
+        _paused = true;
+        _error = tr("Something went wrong with that try. Tap Continue.",
+            'அந்த முயற்சியில் சிக்கல். தொடரவும்.');
+      });
+    }
+  }
+
+  /// The parent said (or tapped) "correct": it counts as 100, with Undo on
+  /// offer for a few seconds before it is saved.
+  Future<void> _markCorrect(int token, _Result scored, TryFeedback fb) async {
+    final kept = _best[_index];
+    final override = _Result(score: 100, spoken: '', method: 'parent-marked');
+    _undo = Completer<bool>();
+    setState(() {
+      _best[_index] = override;
+      _current = override;
+      _undoVisible = true;
+    });
+    await _say('Super! You said it well!', 'சூப்பர்! நல்லா சொல்லிட்ட!');
+    final undone = await _undo!.future
+        .timeout(HandsFreeRules.undoWindow, onTimeout: () => false);
+    _undo = null;
+    if (!mounted || token != _turnToken) return;
+    setState(() => _undoVisible = false);
+    if (!undone) {
+      _persistAttempt(override, _item.hideTarget ? _cue : 0);
+      _next();
+      return;
+    }
+    setState(() {
+      if (kept != null) _best[_index] = kept;
+      _current = scored;
+    });
+    final step = stepAfterTry(feedback: fb, tryNo: _tryNo, command: null, maxTries: _maxTries);
+    step.step == TurnStep.nextWord ? _next() : _turn(mode: fb.nextMode);
+  }
+
+  void _stopTurn() {
+    _turnToken++;
+    _commands.cancel();
+    _utter.stop();
+    _player.stop();
+    _speech.stopSpeaking();
+  }
+
+  void _pause() {
+    _stopTurn();
+    if (!mounted) return;
+    setState(() {
+      _paused = true;
+      _mic = MicState.idle;
+    });
+  }
+
+  void _resume() {
+    setState(() {
+      _paused = false;
+      _error = null;
+    });
+    _turn();
+  }
+
+  /// A command button. Inside the listening window it answers the window;
+  /// outside it acts at once.
+  void _tap(SessionCommand c) {
+    if (_commands.listening.value) {
+      _tapped = c;
+      _commands.cancel();
+      return;
+    }
+    switch (c) {
+      case SessionCommand.pause:
+        _pause();
+      case SessionCommand.next:
+        _stopTurn();
+        _next();
+      case SessionCommand.again:
+        _stopTurn();
+        _paused = false;
+        _turn();
+      case SessionCommand.correct:
+        break; // only meaningful right after a try
+    }
+  }
+
+  void _setHandsFree(bool on) {
+    _stopTurn();
+    setState(() {
+      _handsFree = on;
+      _paused = false;
+      _mic = MicState.idle;
+      _undoVisible = false;
+    });
+    if (on && _useAcoustic) {
+      _resetWord();
+      _turn();
+    }
+  }
+
+  void _finishSession() {
+    setState(() => _index = _items.length - 1);
+    _next();
   }
 
   /// Runs a save in the background; a failure never breaks the session.
@@ -413,20 +783,12 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
   }
 
   Future<void> _playModel() async {
-    final family = await _family.pathFor(_item.voiceKey);
-    if (family != null) {
+    final source = await _modelSource(_item);
+    if (source != null) {
       try {
         await _speech.stopSpeaking();
         await _player.stop();
-        await _player.play(DeviceFileSource(family));
-        return;
-      } catch (_) {/* fall through */}
-    }
-    final ref = _item.referenceAudio;
-    if (ref != null) {
-      try {
-        await _player.stop();
-        await _player.play(AssetSource(ref.replaceFirst('assets/', '')));
+        await _player.play(source);
         return;
       } catch (_) {/* fall through to TTS */}
     }
@@ -438,6 +800,7 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
   // ── Navigation ───────────────────────────────────────────────────────
 
   void _next() {
+    _commands.cancel();
     if (_index >= _items.length - 1) {
       if (_measure) {
         final language = LanguageService.currentLanguage;
@@ -491,7 +854,7 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
         helperName: _assisted ? ComfortSettings.instance.helperName.value : null,
         note: _note.text.trim().isEmpty ? null : _note.text.trim(),
         createdAt: DateTime.now(),
-      ));
+      ), id: _sessionId.isEmpty ? null : _sessionId);
       if (_isAssessment && _pack.checkUpSetsLevel) {
         await Locator.userDatabaseService.savePreAssessment(
           score: _average,
@@ -701,7 +1064,7 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
         onPressed: () => Navigator.of(context).maybePop(),
       ),
       actions: [
-        if (_useServer && !kid)
+        if (_useAcoustic && !kid)
           Padding(
             padding: const EdgeInsets.only(right: AphSpace.xs),
             child: Center(
@@ -711,9 +1074,26 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
               ),
             ),
           ),
+        if (_useAcoustic && !_measure)
+          IconButton(
+            key: const ValueKey('hands_free_toggle'),
+            tooltip: _handsFree
+                ? tr('Hands-free is on. Tap to use buttons only.', 'கைகள் இல்லாமல் இயக்கம் ஆன். பட்டன்கள் மட்டும் பயன்படுத்த தட்டவும்.')
+                : tr('Turn on hands-free', 'கைகள் இல்லாமல் இயக்கத்தை ஆன் செய்'),
+            isSelected: _handsFree,
+            icon: const Icon(Icons.touch_app_rounded),
+            selectedIcon: const Icon(Icons.record_voice_over_rounded),
+            onPressed: () => _setHandsFree(!_handsFree),
+          ),
         if (_child) Center(child: StarCounter(stars: _stars)),
       ],
-      bottom: answered
+      bottom: _handsFreeOn
+          ? _CommandBar(
+              answered: answered,
+              paused: _paused,
+              onTap: _tap,
+            )
+          : answered
           ? Row(
               children: [
                 if (!_isAssessment) ...[
@@ -783,7 +1163,7 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
               language: item.locale,
               compact: true,
               // Family voice plays the word itself (see _onItemShown).
-              autoPlay: !(family && _wordVisible),
+              autoPlay: !(family && _wordVisible) && !_handsFreeOn,
             ),
           ],
         ),
@@ -794,6 +1174,7 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
           cue: _cue,
           onPlay: _playModel,
           familyVoice: family,
+          sampleVoice: family && _family.usesSample(item.voiceKey),
           big: kid,
           child: _child,
           noModel: _measure,
@@ -820,7 +1201,104 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
           ),
         ],
         const Gap(AphSpace.lg),
-        if (!answered) ...[
+        if (_handsFreeOn) ...[
+          if (_noisyRoom) ...[
+            FeedbackBanner(
+              tone: FeedbackTone.warning,
+              title: tr('It is noisy here', 'இங்கே சத்தமாக இருக்கிறது'),
+              message: tr('Hold the phone close to your child, or use a headset with a mic.',
+                  'போனை குழந்தைக்கு அருகில் வையுங்கள், அல்லது மைக் உள்ள ஹெட்செட் பயன்படுத்துங்கள்.'),
+            ),
+            const Gap(AphSpace.md),
+          ],
+          if (_paused) ...[
+            FeedbackBanner(
+              tone: _error != null ? FeedbackTone.warning : FeedbackTone.info,
+              title: tr('Paused', 'நிறுத்தப்பட்டது'),
+              message: _error ??
+                  tr('Tap Continue when you are both ready.', 'இருவரும் தயாரானதும் தொடரவும்.'),
+            ),
+            const Gap(AphSpace.md),
+            AphButton(
+              key: const ValueKey('hands_free_continue'),
+              label: tr('Continue', 'தொடரவும்'),
+              icon: Icons.play_arrow_rounded,
+              onPressed: _resume,
+            ),
+          ] else ...[
+            if (answered) ...[
+              if (kid)
+                KidRewardCard(
+                  key: ValueKey('reward_${item.id}_${identityHashCode(r)}'),
+                  correct: PracticeRewards.isCorrect(r.score),
+                  newStar: _newStar,
+                )
+              else
+                _ResultCard(result: r, item: item, praise: _praise(ScoreBand.of(r.score), r.score)),
+              const Gap(AphSpace.md),
+            ] else
+              Center(
+                child: MicButton(
+                  state: _mic,
+                  onPressed: () {
+                    if (_mic == MicState.listening) {
+                      _utter.stop();
+                    } else if (_mic == MicState.idle) {
+                      _turn();
+                    }
+                  },
+                  idleLabel: tr('Tap to hear the word again', 'வார்த்தையை மீண்டும் கேட்க தட்டவும்'),
+                  listeningLabel: tr('Listening for your child…', 'குழந்தை சொல்வதைக் கேட்கிறது…'),
+                  processingLabel: tr('Checking…', 'சரிபார்க்கிறது…'),
+                ),
+              ),
+            if (_undoVisible) ...[
+              const Gap(AphSpace.sm),
+              FeedbackBanner(
+                tone: FeedbackTone.success,
+                title: tr('Marked correct', 'சரி என்று குறிக்கப்பட்டது'),
+                message: tr('Saved in a few seconds.', 'சில விநாடிகளில் சேமிக்கப்படும்.'),
+              ),
+              Align(
+                child: AphButton.ghost(
+                  key: const ValueKey('hands_free_undo'),
+                  label: tr('Undo', 'திரும்பப் பெறு'),
+                  icon: Icons.undo_rounded,
+                  onPressed: () {
+                    final u = _undo;
+                    if (u != null && !u.isCompleted) u.complete(true);
+                  },
+                ),
+              ),
+            ],
+            const Gap(AphSpace.sm),
+            ValueListenableBuilder<bool>(
+              valueListenable: _commands.listening,
+              builder: (_, open, _) => open
+                  ? Text(
+                      tr('You can say: next · again · correct · pause',
+                          'சொல்லலாம்: அடுத்தது · மறுபடி · கரெக்ட் · நிறுத்து'),
+                      textAlign: TextAlign.center,
+                      style: t.bodyMedium?.copyWith(color: AphColors.primary),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+            ValueListenableBuilder<bool>(
+              valueListenable: _commands.available,
+              builder: (_, on, _) => on
+                  ? const SizedBox.shrink()
+                  : Padding(
+                      padding: const EdgeInsets.only(top: AphSpace.xs),
+                      child: Text(
+                        tr('Voice commands are off. Use the buttons below.',
+                            'குரல் கட்டளைகள் இயங்கவில்லை. கீழே உள்ள பட்டன்களைப் பயன்படுத்துங்கள்.'),
+                        textAlign: TextAlign.center,
+                        style: t.bodySmall,
+                      ),
+                    ),
+            ),
+          ],
+        ] else if (!answered) ...[
           Center(
             child: MicButton(
               state: _mic,
@@ -830,7 +1308,7 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
               processingLabel: tr('Checking…', 'சரிபார்க்கிறது…'),
             ),
           ),
-          if (_mic == MicState.listening && !_useServer)
+          if (_mic == MicState.listening && !_useAcoustic)
             ValueListenableBuilder<String>(
               valueListenable: _speech.partial,
               builder: (_, text, _) => text.isEmpty
@@ -1046,6 +1524,8 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
             ),
           ),
         ],
+        if (_best.isNotEmpty && _sessionId.isNotEmpty)
+          VoiceNoteCard(sessionId: _sessionId, sessionTitle: _title),
         if (_assisted) ...[
           SectionHeader(
             tr('Helper log', 'உதவியாளர் குறிப்பு'),
@@ -1076,6 +1556,7 @@ class _PromptCard extends StatelessWidget {
     required this.cue,
     required this.onPlay,
     this.familyVoice = false,
+    this.sampleVoice = false,
     this.big = false,
     this.child = true,
     this.noModel = false,
@@ -1091,6 +1572,9 @@ class _PromptCard extends StatelessWidget {
 
   /// Amma/Appa recorded this word — the listen button plays them.
   final bool familyVoice;
+
+  /// The family voice is a bundled sample, not the parent's own recording.
+  final bool sampleVoice;
 
   /// Parent mode: bigger picture and word, no gloss.
   final bool big;
@@ -1223,18 +1707,23 @@ class _PromptCard extends StatelessWidget {
           if (noModel)
             const SizedBox.shrink()
           else if (familyVoice && wordVisible) ...[
-            StatusPill(
-              label: tr('Family voice', 'குடும்பக் குரல்'),
-              icon: Icons.favorite_rounded,
-              color: AphColors.accent,
-              soft: AphColors.accentSoft,
-            ),
+            if (sampleVoice)
+              const Center(child: SampleVoiceTag())
+            else
+              StatusPill(
+                label: tr('Family voice', 'குடும்பக் குரல்'),
+                icon: Icons.favorite_rounded,
+                color: AphColors.accent,
+                soft: AphColors.accentSoft,
+              ),
             const Gap(AphSpace.xs),
             AphButton.secondary(
               key: const ValueKey('play_family_voice'),
-              label: child
-                  ? tr('Amma/Appa’s voice', 'அம்மா/அப்பா குரல்')
-                  : tr('Family voice', 'குடும்பக் குரல்'),
+              label: sampleVoice
+                  ? tr('Hear the word', 'சொல்லைக் கேளுங்கள்')
+                  : child
+                      ? tr('Amma/Appa’s voice', 'அம்மா/அப்பா குரல்')
+                      : tr('Family voice', 'குடும்பக் குரல்'),
               icon: Icons.record_voice_over_rounded,
               onPressed: onPlay,
             ),
@@ -1396,6 +1885,99 @@ class _SelfBaselineCard extends StatelessWidget {
   }
 }
 
+/// Buttons for every spoken command, so a noisy room never blocks practice.
+class _CommandBar extends StatelessWidget {
+  const _CommandBar({required this.answered, required this.paused, required this.onTap});
+
+  final bool answered;
+  final bool paused;
+  final void Function(SessionCommand) onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(AphSpace.sm, 0, AphSpace.sm, AphSpace.xs),
+      child: Row(
+        children: [
+          _CommandButton(SessionCommand.again, tr('Again', 'மறுபடி'), Icons.replay_rounded,
+              enabled: !paused, onTap: onTap),
+          _CommandButton(SessionCommand.correct, tr('Correct', 'கரெக்ட்'), Icons.check_rounded,
+              enabled: answered && !paused, onTap: onTap),
+          _CommandButton(SessionCommand.pause, tr('Pause', 'நிறுத்து'), Icons.pause_rounded,
+              enabled: !paused, onTap: onTap),
+          _CommandButton(SessionCommand.next, tr('Next', 'அடுத்து'), Icons.skip_next_rounded,
+              onTap: onTap),
+        ],
+      ),
+    );
+  }
+}
+
+/// Icon above a one-line label, so four fit across a phone in Tamil too.
+class _CommandButton extends StatelessWidget {
+  const _CommandButton(this.command, this.label, this.icon,
+      {required this.onTap, this.enabled = true});
+
+  final SessionCommand command;
+  final String label;
+  final IconData icon;
+  final bool enabled;
+  final void Function(SessionCommand) onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = enabled ? AphColors.primary : AphColors.borderStrong;
+    return Expanded(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 3),
+        child: Material(
+          color: AphColors.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AphRadius.md),
+            side: BorderSide(color: enabled ? AphColors.borderStrong : AphColors.border),
+          ),
+          child: InkWell(
+            key: ValueKey('cmd_${command.name}'),
+            borderRadius: BorderRadius.circular(AphRadius.md),
+            onTap: enabled ? () => onTap(command) : null,
+            child: Semantics(
+              button: true,
+              enabled: enabled,
+              label: label,
+              excludeSemantics: true,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 64),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(icon, color: color, size: 26),
+                      const SizedBox(height: 4),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          style: Theme.of(context)
+                              .textTheme
+                              .labelLarge
+                              ?.copyWith(color: color, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _ResultCard extends StatelessWidget {
   const _ResultCard({
     required this.result,
@@ -1462,14 +2044,6 @@ class _ResultCard extends StatelessWidget {
               _Line(
                 label: tr('Sounds to practise', 'பயிற்சிக்கான ஒலிகள்'),
                 value: result.tricky.take(4).join('  ·  '),
-              ),
-            ],
-            if (result.serverFeedback != null &&
-                result.serverFeedback!.isNotEmpty) ...[
-              const Gap(AphSpace.xs),
-              _Line(
-                label: tr('Voice match', 'குரல் பொருத்தம்'),
-                value: result.serverFeedback!,
               ),
             ],
           ],
