@@ -360,7 +360,7 @@ void main() {
       expect(s, contains('Adult aphasia pack'));
     });
 
-    test('a custom summarizer can replace the template (LLM hook)', () async {
+    test('a custom summarizer can replace the template wording', () async {
       final rec = await IntakeEngine.record(childOk(),
           name: 'K', now: DateTime(2026), summarizer: const _Fixed());
       expect(rec.summary, 'fixed');

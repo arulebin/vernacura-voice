@@ -20,7 +20,7 @@ class UserModel {
 
   // Progress tracking
   final int sessionsCompleted;
-  double progressScore; // AI-generated score
+  double progressScore; // overall practice score
   List<String> completedExercises;
 
   // Analytics

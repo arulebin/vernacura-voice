@@ -3,7 +3,7 @@ import 'package:vernacura/data/intake/intake_questions.dart';
 import 'package:vernacura/data/intake/intake_record.dart';
 
 /// Deterministic scoring and routing for the intake questionnaire.
-/// Pure Dart, no AI: the same answers always give the same result, and every
+/// Pure Dart, fixed rules: the same answers always give the same result, and every
 /// rule is covered by `test/intake_engine_test.dart`. The rules are listed
 /// for clinician review in the wiki note `vernacura-intake-questions`.
 class IntakeResult {
@@ -306,10 +306,9 @@ abstract final class IntakeEngine {
 
 /// Writes the therapist-facing summary of an intake.
 ///
-/// HOOK: an LLM-backed implementation could later rewrite the template
-/// text into smoother prose. It must only rephrase — the pack, level, focus
-/// and red flags always come from [IntakeEngine], never from a model. No AI
-/// service is called today.
+/// Another implementation can replace the template wording. It may only
+/// rephrase: the pack, level, focus and red flags always come from
+/// [IntakeEngine]. The app uses [TemplateIntakeSummarizer].
 abstract interface class IntakeSummarizer {
   Future<String> summarize({
     required String name,
