@@ -26,6 +26,29 @@ class VoiceSupport {
   bool get allGood => canSpeak && canListen;
 }
 
+/// The recogniser locale to ask for, given the one [wanted] ('en-IN') and
+/// the ones the phone lists ([available]). Android lists them with an
+/// underscore ('en_IN'), so '-' and '_' count as the same. Without an exact
+/// match it takes the same language in India, then any country of that
+/// language, then [wanted] as it is. Never the first 'en' in the list:
+/// that was 'en_AU', and Indian English was heard as Australian English.
+String pickLocale(String wanted, List<String> available) {
+  String norm(String s) => s.replaceAll('_', '-').toLowerCase();
+  final w = norm(wanted);
+  final lang = w.split('-').first;
+  String? find(bool Function(String n) test) {
+    for (final a in available) {
+      if (test(norm(a))) return a;
+    }
+    return null;
+  }
+
+  return find((n) => n == w) ??
+      find((n) => n == '$lang-in') ??
+      find((n) => n == lang || n.startsWith('$lang-')) ??
+      wanted;
+}
+
 /// Why a listening attempt ended without words.
 enum ListenFailure { none, unavailable, permissionDenied, noSpeech, error }
 
@@ -271,13 +294,9 @@ class SpeechService {
     } catch (_) {
       _locales = const [];
     }
-    final locales = _locales!;
-    var localeId = wanted;
-    if (locales.isNotEmpty && !locales.any((l) => l.localeId == wanted)) {
-      final prefix = wanted.split('-').first;
-      final match = locales.where((l) => l.localeId.startsWith(prefix));
-      if (match.isNotEmpty) localeId = match.first.localeId;
-    }
+    final localeId =
+        pickLocale(wanted, [for (final l in _locales!) l.localeId]);
+    debugPrint('[stt] listen wanted=$wanted using=$localeId');
 
     try {
       await _stt.listen(
