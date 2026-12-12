@@ -32,6 +32,11 @@ class HandsFreeRules {
   /// How long "Undo" stays up after the parent says "correct".
   static const undoWindow = Duration(seconds: 5);
 
+  /// The result stays on screen at least this long before the next try or
+  /// word starts, even when the command window ends early (no recogniser,
+  /// or it gave up at once). Otherwise the child sees it for a blink.
+  static const feedbackHold = Duration(milliseconds: 2500);
+
   static const silencesToMoveOn = 2;
   static const oddSoundsToEnd = 2;
   static const overlapsToMoveOn = 3;

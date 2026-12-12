@@ -619,6 +619,7 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
       );
       final scored = _Result(score: r.score!.toDouble(), spoken: '', method: 'on-device');
       _commit(scored, speak: false);
+      final shownAt = DateTime.now();
       await _speech.speakTextAndWait(_lineText(fb.line));
       if (!mounted || token != _turnToken) return;
 
@@ -627,8 +628,18 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
       if (!mounted || token != _turnToken) return;
       final cmd = _tapped ?? _sessionCommand(heard);
       _tapped = null;
+      final shownMs = DateTime.now().difference(shownAt).inMilliseconds;
+      debugPrint('[hf] command ${heard?.name ?? 'none'} tapped=${cmd?.name} '
+          'after ${shownMs}ms available=${_commands.available.value}');
       final step = stepAfterTry(feedback: fb, tryNo: _tryNo, command: cmd, maxTries: _maxTries);
       _maxTries = step.maxTries;
+      // Let the child see the result before it is replaced, unless the
+      // parent chose what happens next.
+      final hold = HandsFreeRules.feedbackHold - DateTime.now().difference(shownAt);
+      if (cmd == null && hold > Duration.zero) {
+        await Future<void>.delayed(hold);
+        if (!mounted || token != _turnToken) return;
+      }
       switch (step.step) {
         case TurnStep.pause:
           _pause();
