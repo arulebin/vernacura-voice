@@ -286,6 +286,8 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
     final spoken = await _speech.startListening(language: _item.locale);
     if (!mounted) return;
     if (spoken.isEmpty) {
+      debugPrint('[stt] target="${_item.target}" heard nothing '
+          '(${_speech.lastFailure.name})');
       setState(() {
         _mic = MicState.idle;
         _error = _speech.failureMessage();
@@ -408,6 +410,8 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
     // A hint lowers the credit a little, the way therapists score cued
     // responses — but never below the honest similarity floor.
     final penalty = _item.hideTarget ? [0, 5, 10, 20][_cue] : 0;
+    debugPrint('[stt] target="${_item.target}" heard="$spoken" '
+        'similarity=${best.similarity.toStringAsFixed(0)} hintPenalty=$penalty');
     _commit(_Result(
       score: (best.similarity - penalty).clamp(0, 100).toDouble(),
       spoken: spoken,
