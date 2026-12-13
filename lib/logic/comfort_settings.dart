@@ -55,6 +55,10 @@ class ComfortSettings {
   /// over the child.
   final pitchCheck = ValueNotifier<bool>(true);
 
+  /// Hands-free in a loud place (a hall, a busy home): never pause or wait
+  /// for quiet; only show the "noisy" tip.
+  final noisyPlace = ValueNotifier<bool>(false);
+
   Listenable get any => Listenable.merge([
         textScale,
         speechRate,
@@ -69,6 +73,7 @@ class ComfortSettings {
         language,
         showTryScore,
         pitchCheck,
+        noisyPlace,
       ]);
 
   Future<void> load() async {
@@ -92,6 +97,7 @@ class ComfortSettings {
     onboarded.value = p.getBool('onboarded') ?? onboarded.value;
     showTryScore.value = p.getBool('showTryScore') ?? showTryScore.value;
     pitchCheck.value = p.getBool('pitchCheck') ?? pitchCheck.value;
+    noisyPlace.value = p.getBool('noisyPlace') ?? noisyPlace.value;
     final lang = p.getString('language');
     language.value = lang == 'english' ? Language.english : Language.tamil;
     LanguageService.setLanguage(language.value);
@@ -118,6 +124,7 @@ class ComfortSettings {
     bind(onboarded, 'onboarded');
     bind(showTryScore, 'showTryScore');
     bind(pitchCheck, 'pitchCheck');
+    bind(noisyPlace, 'noisyPlace');
     language.addListener(() {
       LanguageService.setLanguage(language.value);
       p.setString('language', language.value.name);

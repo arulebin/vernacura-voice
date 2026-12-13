@@ -661,13 +661,16 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
       // Check the room before every try. Too loud: say so kindly, wait and
       // check again a few times, then pause. The first reading also sets
       // the floor the mic listens relative to.
+      // "We are in a noisy place" (Settings): one reading for the mic floor
+      // and the tip, then go on; never wait or pause for quiet.
+      final noisyPlace = ComfortSettings.instance.noisyPlace.value;
       final room = await waitForQuiet(
         measure: () async {
           final db = await _utter.measureNoise(d: HandsFreeRules.noiseMeasure);
           if (_gate.floorDb == null) _gate.calibrate(db);
           debugPrint('[hf] room ${db.toStringAsFixed(1)} dBFS');
           if (mounted) setState(() => _noisyRoom = db > -45);
-          return db;
+          return noisyPlace ? double.negativeInfinity : db;
         },
         onNoisy: (_) => _say("It's a bit noisy. Let's wait a moment.",
             'கொஞ்சம் சத்தமா இருக்கு. கொஞ்ச நேரம் காத்திருக்கலாம்.'),
@@ -1386,6 +1389,17 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
               title: tr('It is noisy here', 'இங்கே சத்தமாக இருக்கிறது'),
               message: tr('Hold the phone close to your child, or use a headset with a mic.',
                   'போனை குழந்தைக்கு அருகில் வையுங்கள், அல்லது மைக் உள்ள ஹெட்செட் பயன்படுத்துங்கள்.'),
+            ),
+            // Quick switch on the spot, same as Settings > "We are in a noisy place".
+            ValueListenableBuilder<bool>(
+              valueListenable: ComfortSettings.instance.noisyPlace,
+              builder: (_, on, _) => SwitchListTile(
+                key: const ValueKey('noisy_place_quick'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(tr('Keep going in the noise', 'சத்தத்திலும் தொடர்')),
+                value: on,
+                onChanged: (v) => ComfortSettings.instance.noisyPlace.value = v,
+              ),
             ),
             const Gap(AphSpace.md),
           ],

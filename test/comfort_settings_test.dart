@@ -23,4 +23,19 @@ void main() {
     expect(prefs.getBool('showTryScore'), isTrue);
     expect(prefs.getBool('pitchCheck'), isTrue);
   });
+
+  test('noisy place: off by default, remembered', () async {
+    SharedPreferences.setMockInitialValues({});
+    final c = ComfortSettings.instance;
+    c.noisyPlace.value = false;
+    expect(c.noisyPlace.value, isFalse);
+
+    SharedPreferences.setMockInitialValues({'noisyPlace': true});
+    await c.load();
+    expect(c.noisyPlace.value, isTrue);
+
+    c.noisyPlace.value = false;
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool('noisyPlace'), isFalse);
+  });
 }
