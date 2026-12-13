@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
+import 'package:flutter/foundation.dart'
+    show debugPrint, kIsWeb, visibleForTesting;
 import 'package:http/http.dart' as http;
 
 /// A small client for the Claude Messages API (raw HTTP; there is no Dart
@@ -80,6 +81,10 @@ class ClaudeClient {
               'anthropic-version': '2023-06-01',
               'anthropic-beta': 'server-side-fallback-2026-07-01',
               'content-type': 'application/json',
+              // A browser only lets the web build call the API with this
+              // header (CORS). Local demo only: on the web the key is
+              // visible to anyone who opens the page.
+              if (kIsWeb) 'anthropic-dangerous-direct-browser-access': 'true',
             },
             body: jsonEncode(body(system: system, user: user, schema: schema)),
           )

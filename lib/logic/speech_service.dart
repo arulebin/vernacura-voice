@@ -157,13 +157,79 @@ class SpeechService {
     await _ready;
     try {
       await _tts.stop();
-      await _tts.setLanguage(language ?? appSpeechLocale);
-      await _tts.setSpeechRate(
-        rate ?? ComfortSettings.instance.speechRate.value,
-      );
+      var locale = language ?? appSpeechLocale;
+      // In a browser an English voice skips Tamil letters entirely, so any
+      // line with Tamil in it goes to the Tamil voice (which also reads the
+      // English words in it).
+      if (kIsWeb && hasTamil(text)) locale = 'ta-IN';
+      await _tts.setLanguage(locale);
+      if (kIsWeb) await _useNaturalWebVoice(locale);
+      final r = rate ?? ComfortSettings.instance.speechRate.value;
+      // The rate is on Android's scale (0.5 = normal). Browsers use 1.0 for
+      // normal, so the same setting would speak at half speed there.
+      await _tts.setSpeechRate(kIsWeb ? webSpeechRate(r) : r);
       await _tts.speak(text);
     } catch (e) {
       debugPrint('TTS speak failed: $e');
+    }
+  }
+
+  /// Whether [text] contains Tamil script.
+  static bool hasTamil(String text) =>
+      text.runes.any((r) => r >= 0x0B80 && r <= 0x0BFF);
+
+  /// Browser speech rate for an Android-scale [rate] (0.5 = normal).
+  static double webSpeechRate(double rate) => (rate * 2).clamp(0.5, 1.6);
+
+  final Map<String, Map<String, String>?> _webVoiceFor = {};
+
+  /// In a browser, picks the most natural voice for [locale]: Edge's
+  /// "Online (Natural)" voices first, then any online voice, then any
+  /// voice of that language. Without this the browser takes the first
+  /// voice it lists, often a robotic one.
+  Future<void> _useNaturalWebVoice(String locale) async {
+    if (!_webVoiceFor.containsKey(locale)) {
+      Map<String, String>? pick;
+      var voices = const <dynamic>[];
+      // Edge and Chrome fill the voice list a moment after the page loads.
+      for (var i = 0; i < 6 && voices.isEmpty; i++) {
+        try {
+          voices = (await _tts.getVoices as List?) ?? const [];
+        } catch (_) {}
+        if (voices.isEmpty) await Future.delayed(const Duration(milliseconds: 250));
+      }
+      try {
+        final want = locale.toLowerCase().replaceAll('_', '-');
+        final lang = want.split('-').first;
+        final matching = <Map<String, String>>[];
+        for (final v in voices) {
+          if (v is! Map) continue;
+          final name = '${v['name'] ?? ''}';
+          final loc = '${v['locale'] ?? ''}'.toLowerCase().replaceAll('_', '-');
+          if (loc == want || loc.split('-').first == lang) {
+            matching.add({'name': name, 'locale': '${v['locale']}'});
+          }
+        }
+        int rank(Map<String, String> v) {
+          final n = v['name']!.toLowerCase();
+          final exact = v['locale']!.toLowerCase().replaceAll('_', '-') == want;
+          return (n.contains('natural') ? 0 : n.contains('online') || n.contains('google') ? 2 : 4) +
+              (exact ? 0 : 1);
+        }
+        matching.sort((a, b) => rank(a).compareTo(rank(b)));
+        pick = matching.isEmpty ? null : matching.first;
+        debugPrint('[tts] web voice for $locale: ${pick?['name'] ?? 'none'}');
+      } catch (e) {
+        debugPrint('[tts] voice list failed: $e');
+      }
+      if (pick != null) _webVoiceFor[locale] = pick;
+      if (pick == null) return;
+    }
+    final v = _webVoiceFor[locale];
+    if (v != null) {
+      try {
+        await _tts.setVoice(v);
+      } catch (_) {}
     }
   }
 

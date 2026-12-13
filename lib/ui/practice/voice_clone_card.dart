@@ -75,10 +75,27 @@ class VoiceCloneCard extends StatefulWidget {
   State<VoiceCloneCard> createState() => _VoiceCloneCardState();
 }
 
-class _VoiceCloneCardState extends State<VoiceCloneCard> {
+class _VoiceCloneCardState extends State<VoiceCloneCard>
+    with AutomaticKeepAliveClientMixin {
+  /// One client for the whole app: closing it would cancel a word that is
+  /// still being made, so it is never closed.
+  static final VoiceCloneClient _shared = VoiceCloneClient();
+
+  /// The page is a scrolling list that drops cards scrolled off screen.
+  /// Keep this one while words are being made or waiting for a decision,
+  /// so scrolling never cancels them.
+  @override
+  bool get wantKeepAlive => _running || _results.isNotEmpty;
+
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    updateKeepAlive(); // _running / _results may have changed
+  }
+
   late final FamilyVoiceStore _store =
       widget.store ?? FamilyVoiceStore.instance;
-  late final VoiceCloneClient _client = widget.client ?? VoiceCloneClient();
+  late final VoiceCloneClient _client = widget.client ?? _shared;
   final _player = AudioPlayer();
 
   bool _available = false;
@@ -105,7 +122,6 @@ class _VoiceCloneCardState extends State<VoiceCloneCard> {
   void dispose() {
     _cancel = true;
     _player.dispose();
-    if (widget.client == null) _client.close();
     super.dispose();
   }
 
@@ -273,6 +289,7 @@ class _VoiceCloneCardState extends State<VoiceCloneCard> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     if (!_available) return const SizedBox.shrink();
     final t = Theme.of(context).textTheme;
     final refsItems = cloneReferenceItems(widget.items, _store);
