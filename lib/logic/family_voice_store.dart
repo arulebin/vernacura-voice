@@ -1,9 +1,10 @@
-import 'dart:io' show Directory, File;
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
-import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'family_voice_storage.dart';
+import 'family_voice_storage_stub.dart'
+    if (dart.library.io) 'family_voice_storage_io.dart';
 
 /// Reads a bundled asset as bytes. Replaced in tests.
 typedef AssetBytesLoader = Future<List<int>> Function(String asset);
@@ -13,18 +14,24 @@ typedef AssetBytesLoader = Future<List<int>> Function(String asset);
 typedef FamilyReferences = ({List<List<int>> takes, bool sample});
 
 /// What to play as the model for a key: a file on the phone (the parent's
-/// take 1) or a bundled asset (the sample voice's take 1).
-typedef FamilyModel = ({String path, bool isAsset, bool sample});
+/// take 1), the take's bytes when there is no file (the web build), or a
+/// bundled asset (the sample voice's take 1).
+typedef FamilyModel = ({
+  String path,
+  bool isAsset,
+  bool sample,
+  Uint8List? bytes,
+});
 
 /// Family Voice: a parent's own recordings of the practice words, kept
-/// ONLY on this device (app documents folder, never uploaded to the cloud).
+/// ONLY on this device (never uploaded to the cloud): files in the app
+/// documents folder on a phone, the browser's local storage on the web
+/// (see [FamilyVoiceStorage]).
 ///
 /// Up to two takes per recordable item, named by the item's stable voice key
-/// (`PracticeItem.voiceKey`, e.g. `kid_cat_ta`): `<key>.wav` is take 1 (the
-/// single file older versions saved) and `<key>_2.wav` is take 2. Voice keys
-/// always end in a language code, so a file ending in `_2` is never a key of
-/// its own. The set of recorded keys is held in memory so screens and the
-/// catalog can ask "is there a family recording?" synchronously.
+/// (`PracticeItem.voiceKey`, e.g. `kid_cat_ta`). The set of recorded keys is
+/// held in memory so screens and the catalog can ask "is there a family
+/// recording?" synchronously.
 ///
 /// When the parent says "correct" over a child's try, that try is kept as
 /// an extra reference for the word: `<key>.extra1.wav` and so on, newest
@@ -37,20 +44,32 @@ typedef FamilyModel = ({String path, bool isAsset, bool sample});
 /// see `assets/sample_voice/NOTICE.md`), so a fresh install can practise
 /// before a parent has recorded anything. Samples are used only while
 /// [sampleVoices] is on, and a parent's own recording always wins.
+///
+/// A word can also be "made from your voice": generated from the parent's
+/// own recordings and kept only after the parent listened and approved it.
+/// Those keys are in [generated] and lose the mark when the parent records
+/// the word again or deletes it.
 class FamilyVoiceStore {
-  FamilyVoiceStore._() : _loadAsset = _bundleBytes;
+  FamilyVoiceStore._() : _loadAsset = _bundleBytes, _storageOverride = null;
 
-  /// Store rooted in [dir], with sample assets read by [loadAsset] — used by
+  /// Store over [storage], with sample assets read by [loadAsset] — used by
   /// tests.
   @visibleForTesting
-  FamilyVoiceStore.forDirectory(Directory dir, {AssetBytesLoader? loadAsset})
-      : _dir = dir,
-        _loadAsset = loadAsset ?? _bundleBytes;
+  FamilyVoiceStore.withStorage(
+    FamilyVoiceStorage storage, {
+    AssetBytesLoader? loadAsset,
+  }) : _storageOverride = storage,
+       _loadAsset = loadAsset ?? _bundleBytes;
 
   static final FamilyVoiceStore instance = FamilyVoiceStore._();
 
-  Directory? _dir;
+  final FamilyVoiceStorage? _storageOverride;
   final AssetBytesLoader _loadAsset;
+
+  /// Files on a phone, the browser's local storage on the web.
+  late final FamilyVoiceStorage _storage =
+      _storageOverride ??
+      (kIsWeb ? PrefsFamilyVoiceStorage() : defaultFileStorage());
 
   static Future<List<int>> _bundleBytes(String asset) async =>
       (await rootBundle.load(asset)).buffer.asUint8List();
@@ -58,13 +77,18 @@ class FamilyVoiceStore {
   /// Keys that have a parent's recording. Listen to rebuild progress counts.
   final recorded = ValueNotifier<Set<String>>(const {});
 
+  /// Keys whose saved recording was made from the parent's voice (and
+  /// approved by them) rather than recorded. Held as stems.
+  final generated = ValueNotifier<Set<String>>(const {});
+
   /// Whether words without a parent's recording may use the bundled sample
   /// voice. Off until the parent chooses "Try it with sample voices".
   /// Change it with [setSampleVoices] so the choice is saved.
   final sampleVoices = ValueNotifier<bool>(false);
 
-  /// Recordings need a real file system (not the web build).
-  bool get isSupported => !kIsWeb;
+  /// Recordings can be kept on every platform: files on a phone, the
+  /// browser's local storage on the web.
+  bool get isSupported => true;
 
   /// Recordings shorter than this are a mis-tap (~0.25 s of 16 kHz mono WAV).
   static const minBytes = 8000;
@@ -74,6 +98,9 @@ class FamilyVoiceStore {
 
   /// Preference key for [sampleVoices].
   static const samplePrefKey = 'familyVoice.sampleVoices';
+
+  /// Preference key for [generated].
+  static const generatedPrefKey = 'familyVoice.generated';
 
   /// Bundled sample takes per voice key. Only the Tamil words of the kids
   /// pack that the web prototype's sample family used.
@@ -100,60 +127,38 @@ class FamilyVoiceStore {
     ],
   };
 
-  static const _takeTwoSuffix = '_2';
-
   /// How many approved child tries are kept per key.
   static const maxExtras = 3;
 
   /// File name of extra reference [n] (1-based) for [key]. Keys never hold
   /// a dot, so these never read as a key of their own.
-  static String extraFileName(String key, int n) => '${_stem(key)}.extra$n.wav';
+  static String extraFileName(String key, int n) =>
+      '${stemOf(key)}.extra$n.wav';
 
   /// File-safe form of a key: ids are ASCII already, this is belt and braces.
-  static String fileNameFor(String key) => '${_stem(key)}.wav';
+  static String fileNameFor(String key) => '${stemOf(key)}.wav';
 
-  /// File name of take [take] (1 or 2) for [key].
+  /// File name of take [take] (1 or 2) for [key] in the file backend.
   static String takeFileName(String key, int take) =>
-      take <= 1 ? fileNameFor(key) : '${_stem(key)}$_takeTwoSuffix.wav';
+      take <= 1 ? fileNameFor(key) : '${stemOf(key)}_2.wav';
 
-  static String _stem(String key) =>
+  /// File-safe stem of [key], as kept in [recorded] and [generated].
+  static String stemOf(String key) =>
       key.toLowerCase().replaceAll(RegExp(r'[^a-z0-9_]+'), '_');
 
-  Future<Directory?> _folder() async {
-    if (!isSupported) return null;
-    if (_dir == null) {
-      final docs = await getApplicationDocumentsDirectory();
-      _dir = Directory('${docs.path}/family_voice');
-    }
-    if (!await _dir!.exists()) await _dir!.create(recursive: true);
-    return _dir;
-  }
-
-  /// Reads the sample setting and which recordings exist. Safe to call more
+  /// Reads the settings and which recordings exist. Safe to call more
   /// than once.
   Future<void> load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       sampleVoices.value = prefs.getBool(samplePrefKey) ?? false;
+      generated.value =
+          (prefs.getStringList(generatedPrefKey) ?? const <String>[]).toSet();
     } catch (e) {
       debugPrint('Family voice settings load failed: $e');
     }
     try {
-      final dir = await _folder();
-      if (dir == null) return;
-      final keys = <String>{};
-      await for (final f in dir.list()) {
-        final name = f.uri.pathSegments.last;
-        if (f is File && name.endsWith('.wav')) {
-          final stem = name.substring(0, name.length - 4);
-          // Take 2 files belong to the key without the suffix; extras
-          // (with a dot) are not the parent's recording.
-          if (!stem.endsWith(_takeTwoSuffix) && !stem.contains('.')) {
-            keys.add(stem);
-          }
-        }
-      }
-      recorded.value = keys;
+      recorded.value = await _storage.stems();
     } catch (e) {
       debugPrint('Family voice load failed: $e');
     }
@@ -170,8 +175,27 @@ class FamilyVoiceStore {
     }
   }
 
+  Future<void> _setGenerated(Set<String> stems) async {
+    generated.value = stems;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(generatedPrefKey, stems.toList()..sort());
+    } catch (e) {
+      debugPrint('Family voice generated-mark save failed: $e');
+    }
+  }
+
   /// True when the parent has recorded [key] themselves.
-  bool has(String key) => recorded.value.contains(_stem(key));
+  bool has(String key) => recorded.value.contains(stemOf(key));
+
+  /// True when the saved recording of [key] was made from the parent's
+  /// voice rather than recorded by them.
+  bool isGenerated(String key) =>
+      has(key) && generated.value.contains(stemOf(key));
+
+  /// True when the parent recorded [key] with their own voice (not a
+  /// sample voice, not made from their voice).
+  bool hasOwnRecording(String key) => has(key) && !isGenerated(key);
 
   /// True when a bundled sample voice exists for [key], whether or not
   /// sample voices are switched on.
@@ -182,11 +206,9 @@ class FamilyVoiceStore {
   /// out. The scorer compares an attempt with these too, so a different
   /// word than the target scores low even in the same voice.
   Set<String> otherReferenceKeys(String exceptKey) {
-    final skip = _stem(exceptKey);
-    return {
-      ...recorded.value,
-      if (sampleVoices.value) ...sampleAssets.keys,
-    }..remove(skip);
+    final skip = stemOf(exceptKey);
+    return {...recorded.value, if (sampleVoices.value) ...sampleAssets.keys}
+      ..remove(skip);
   }
 
   /// True when [key] will use the sample voice: there is no parent's
@@ -205,35 +227,38 @@ class FamilyVoiceStore {
   int countSamples(Iterable<String> keys) => keys.where(usesSample).length;
 
   /// Path of take 1 of the parent's recording for [key], or null if there
-  /// is none.
+  /// is none or the takes are not files (the web build: use [bytesFor]).
   Future<String?> pathFor(String key) async {
     final paths = await pathsFor(key);
     return paths.isEmpty ? null : paths.first;
   }
 
   /// Paths of every take the parent recorded for [key] (take 1 first).
-  /// Empty when there is none.
+  /// Empty when there is none, and always on the web.
   Future<List<String>> pathsFor(String key) async {
     if (!has(key)) return const [];
-    final dir = await _folder();
-    if (dir == null) return const [];
-    final out = <String>[];
-    for (var take = 1; take <= maxTakes; take++) {
-      final f = File('${dir.path}/${takeFileName(key, take)}');
-      if (await f.exists()) out.add(f.path);
+    try {
+      return await _storage.pathsOf(stemOf(key));
+    } catch (e) {
+      debugPrint('Family voice paths failed: $e');
+      return const [];
     }
-    return out;
+  }
+
+  Future<List<Uint8List>> _ownTakes(String key) async {
+    if (!has(key)) return const [];
+    try {
+      return await _storage.readTakes(stemOf(key));
+    } catch (e) {
+      debugPrint('Family voice read failed: $e');
+      return const [];
+    }
   }
 
   /// Take 1 of the parent's recording for [key], or null.
   Future<List<int>?> bytesFor(String key) async {
-    final p = await pathFor(key);
-    if (p == null) return null;
-    try {
-      return await File(p).readAsBytes();
-    } catch (_) {
-      return null;
-    }
+    final takes = await _ownTakes(key);
+    return takes.isEmpty ? null : takes.first;
   }
 
   /// Every reference take for [key]: the parent's own takes first; when
@@ -244,15 +269,8 @@ class FamilyVoiceStore {
     String key, {
     bool allowSample = true,
   }) async {
-    final own = <List<int>>[];
-    for (final p in await pathsFor(key)) {
-      try {
-        own.add(await File(p).readAsBytes());
-      } catch (e) {
-        debugPrint('Family voice read failed: $e');
-      }
-    }
-    if (own.isNotEmpty) return (takes: own, sample: false);
+    final own = await _ownTakes(key);
+    if (own.isNotEmpty) return (takes: <List<int>>[...own], sample: false);
     if (allowSample && usesSample(key)) {
       final takes = <List<int>>[];
       for (final asset in sampleAssets[key]!) {
@@ -267,15 +285,33 @@ class FamilyVoiceStore {
     return (takes: const <List<int>>[], sample: false);
   }
 
-  /// What to play as the model for [key]: the parent's take 1 as a file, or
-  /// (when sample voices are on and [allowSample]) the sample's take 1 as a
-  /// bundled asset path such as `assets/sample_voice/amma-1.wav`. Null when
-  /// neither exists.
+  /// What to play as the model for [key]: the parent's take 1 as a file (or
+  /// as bytes where there are no files), or (when sample voices are on and
+  /// [allowSample]) the sample's take 1 as a bundled asset path such as
+  /// `assets/sample_voice/amma-1.wav`. Null when neither exists.
   Future<FamilyModel?> modelFor(String key, {bool allowSample = true}) async {
     final own = await pathFor(key);
-    if (own != null) return (path: own, isAsset: false, sample: false);
+    if (own != null) {
+      return (path: own, isAsset: false, sample: false, bytes: null);
+    }
+    if (has(key)) {
+      final bytes = await bytesFor(key);
+      if (bytes != null) {
+        return (
+          path: '',
+          isAsset: false,
+          sample: false,
+          bytes: bytes is Uint8List ? bytes : Uint8List.fromList(bytes),
+        );
+      }
+    }
     if (allowSample && usesSample(key)) {
-      return (path: sampleAssets[key]!.first, isAsset: true, sample: true);
+      return (
+        path: sampleAssets[key]!.first,
+        isAsset: true,
+        sample: true,
+        bytes: null,
+      );
     }
     return null;
   }
@@ -283,30 +319,37 @@ class FamilyVoiceStore {
   /// Saves (or replaces) a single take for [key]; any older take 2 is
   /// removed so the two never come from different sittings. Returns false
   /// if the recording is too short or the write failed.
-  Future<bool> save(String key, List<int> wavBytes) => saveTakes(key, [wavBytes]);
+  Future<bool> save(String key, List<int> wavBytes, {bool generated = false}) =>
+      saveTakes(key, [wavBytes], generated: generated);
 
   /// Saves (or replaces) one or two takes for [key]. Nothing is written if
-  /// any take is too short. Returns false if nothing was saved.
-  Future<bool> saveTakes(String key, List<List<int>> takes) async {
+  /// any take is too short. Returns false if nothing was saved (including
+  /// when the browser's storage is full).
+  ///
+  /// [generated] marks the word as made from the parent's voice; a normal
+  /// save (the parent recording it) clears that mark.
+  Future<bool> saveTakes(
+    String key,
+    List<List<int>> takes, {
+    bool generated = false,
+  }) async {
     if (takes.isEmpty || takes.length > maxTakes) return false;
     if (takes.any((t) => t.length < minBytes)) return false;
+    final stem = stemOf(key);
     try {
-      final dir = await _folder();
-      if (dir == null) return false;
-      for (var take = 1; take <= maxTakes; take++) {
-        final f = File('${dir.path}/${takeFileName(key, take)}');
-        if (take <= takes.length) {
-          await f.writeAsBytes(takes[take - 1], flush: true);
-        } else if (await f.exists()) {
-          await f.delete();
-        }
-      }
-      recorded.value = {...recorded.value, _stem(key)};
-      return true;
+      await _storage.replace(stem, takes);
     } catch (e) {
       debugPrint('Family voice save failed: $e');
       return false;
     }
+    recorded.value = {...recorded.value, stem};
+    final marks = this.generated.value;
+    if (generated && !marks.contains(stem)) {
+      await _setGenerated({...marks, stem});
+    } else if (!generated && marks.contains(stem)) {
+      await _setGenerated({...marks}..remove(stem));
+    }
+    return true;
   }
 
   /// Keeps a child's try that the parent marked correct as an extra
@@ -315,22 +358,12 @@ class FamilyVoiceStore {
   Future<bool> saveExtra(String key, List<int> wavBytes) async {
     if (wavBytes.length < minBytes) return false;
     try {
-      final dir = await _folder();
-      if (dir == null) return false;
-      File f(int n) => File('${dir.path}/${extraFileName(key, n)}');
-      var count = 0;
-      while (count < maxExtras && await f(count + 1).exists()) {
-        count++;
-      }
-      if (count == maxExtras) {
-        // Full: shift down so the newest is always the last.
-        await f(1).delete();
-        for (var n = 2; n <= maxExtras; n++) {
-          await f(n).rename(f(n - 1).path);
-        }
-        count--;
-      }
-      await f(count + 1).writeAsBytes(wavBytes, flush: true);
+      final stem = stemOf(key);
+      final kept = [...await _storage.readExtras(stem), wavBytes];
+      await _storage.writeExtras(
+        stem,
+        kept.sublist(kept.length > maxExtras ? kept.length - maxExtras : 0),
+      );
       return true;
     } catch (e) {
       debugPrint('Family voice extra save failed: $e');
@@ -338,55 +371,42 @@ class FamilyVoiceStore {
     }
   }
 
-  /// The approved child tries kept for [key], oldest first. Empty when
-  /// there are none.
+  /// The extra references kept for [key], oldest first.
   Future<List<List<int>>> extrasFor(String key) async {
-    final out = <List<int>>[];
     try {
-      final dir = await _folder();
-      if (dir == null) return out;
-      for (var n = 1; n <= maxExtras; n++) {
-        final f = File('${dir.path}/${extraFileName(key, n)}');
-        if (!await f.exists()) break;
-        out.add(await f.readAsBytes());
-      }
+      return await _storage.readExtras(stemOf(key));
     } catch (e) {
       debugPrint('Family voice extra read failed: $e');
+      return const [];
     }
-    return out;
   }
 
   /// Deletes every take of the parent's recording for [key], and its
   /// extras. A sample voice, if any and switched on, is used again
   /// afterwards.
   Future<void> delete(String key) async {
+    final stem = stemOf(key);
     try {
-      final dir = await _folder();
-      if (dir == null) return;
-      for (var take = 1; take <= maxTakes; take++) {
-        final f = File('${dir.path}/${takeFileName(key, take)}');
-        if (await f.exists()) await f.delete();
-      }
-      for (var n = 1; n <= maxExtras; n++) {
-        final f = File('${dir.path}/${extraFileName(key, n)}');
-        if (await f.exists()) await f.delete();
-      }
+      await _storage.remove(stem);
     } catch (e) {
       debugPrint('Family voice delete failed: $e');
     }
-    recorded.value = {...recorded.value}..remove(_stem(key));
+    recorded.value = {...recorded.value}..remove(stem);
+    if (generated.value.contains(stem)) {
+      await _setGenerated({...generated.value}..remove(stem));
+    }
   }
 
-  /// Removes every family recording on this phone and turns the sample
+  /// Removes every family recording on this device and turns the sample
   /// voices off (account deletion).
   Future<void> deleteAll() async {
     try {
-      final dir = await _folder();
-      if (dir != null && await dir.exists()) await dir.delete(recursive: true);
+      await _storage.clear();
     } catch (e) {
       debugPrint('Family voice delete-all failed: $e');
     }
     recorded.value = const {};
+    await _setGenerated(const {});
     await setSampleVoices(false);
   }
 }

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:vernacura/data/learning/practice_catalog.dart';
 import 'package:vernacura/logic/beep.dart';
 import 'package:vernacura/logic/family_voice_store.dart';
+import 'package:vernacura/logic/family_voice_storage_io.dart';
 import 'package:vernacura/logic/language_service.dart';
 import 'package:vernacura/logic/scoring/wav.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,8 +22,7 @@ void main() {
 
   late Directory dir;
   late List<String> loadedAssets;
-  FamilyVoiceStore newStore() => FamilyVoiceStore.forDirectory(
-        dir,
+  FamilyVoiceStore newStore() => FamilyVoiceStore.withStorage(FileFamilyVoiceStorage(dir),
         loadAsset: (a) {
           loadedAssets.add(a);
           return _readAsset(a);

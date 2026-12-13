@@ -4,6 +4,7 @@ import 'package:vernacura/data/learning/kids_words.dart';
 import 'package:vernacura/data/learning/practice_catalog.dart';
 import 'package:vernacura/data/models/practice_record.dart';
 import 'package:vernacura/logic/family_voice_store.dart';
+import 'package:vernacura/logic/family_voice_storage_io.dart';
 import 'package:vernacura/logic/language_service.dart';
 import 'package:vernacura/logic/practice_rewards.dart';
 import 'package:vernacura/ui/practice/kid_rewards.dart';
@@ -36,7 +37,7 @@ void main() {
     tearDown(() async => dir.delete(recursive: true));
 
     test('saves, finds, survives a reload, and deletes a recording', () async {
-      final store = FamilyVoiceStore.forDirectory(dir);
+      final store = FamilyVoiceStore.withStorage(FileFamilyVoiceStorage(dir));
       expect(store.has('kid_cat_ta'), isFalse);
       expect(await store.save('kid_cat_ta', _wav()), isTrue);
       expect(store.has('kid_cat_ta'), isTrue);
@@ -46,7 +47,7 @@ void main() {
       );
       expect(store.countRecorded(['kid_cat_ta', 'kid_dog_ta']), 1);
 
-      final reopened = FamilyVoiceStore.forDirectory(dir);
+      final reopened = FamilyVoiceStore.withStorage(FileFamilyVoiceStorage(dir));
       await reopened.load();
       expect(reopened.has('kid_cat_ta'), isTrue);
 
@@ -56,7 +57,7 @@ void main() {
     });
 
     test('rejects a mis-tap that is too short to be a word', () async {
-      final store = FamilyVoiceStore.forDirectory(dir);
+      final store = FamilyVoiceStore.withStorage(FileFamilyVoiceStorage(dir));
       expect(await store.save('kid_cat_ta', _wav(100)), isFalse);
       expect(store.has('kid_cat_ta'), isFalse);
     });
@@ -65,7 +66,7 @@ void main() {
       '"Copy the voice" uses family recordings when there are any',
       () async {
         LanguageService.setLanguage(Language.tamil);
-        final store = FamilyVoiceStore.forDirectory(dir);
+        final store = FamilyVoiceStore.withStorage(FileFamilyVoiceStorage(dir));
         expect(
           PracticeCatalog.phonetic(store: store),
           same(PracticeCatalog.bundledPhonetic),

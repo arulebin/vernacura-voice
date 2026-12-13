@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vernacura/data/learning/practice_catalog.dart';
 import 'package:vernacura/logic/family_voice_store.dart';
+import 'package:vernacura/logic/family_voice_storage_io.dart';
 import 'package:vernacura/logic/language_service.dart';
 import 'package:vernacura/logic/mismatch_hint.dart';
 import 'package:vernacura/logic/scoring/mismatch.dart';
@@ -31,7 +32,7 @@ void main() {
     late FamilyVoiceStore store;
     setUp(() async {
       dir = await Directory.systemTemp.createTemp('hint_card');
-      store = FamilyVoiceStore.forDirectory(dir);
+      store = FamilyVoiceStore.withStorage(FileFamilyVoiceStorage(dir));
     });
     tearDown(() async {
       if (await dir.exists()) await dir.delete(recursive: true);

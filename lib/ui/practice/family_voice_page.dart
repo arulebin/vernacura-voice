@@ -4,14 +4,17 @@ import 'package:vernacura/logic/family_voice_store.dart';
 import 'package:vernacura/logic/language_service.dart';
 import 'package:vernacura/ui/design/components.dart';
 import 'package:vernacura/ui/practice/family_style_card.dart';
+import 'package:vernacura/ui/practice/family_voice_audio.dart';
 import 'package:vernacura/ui/practice/family_voice_recorder.dart';
+import 'package:vernacura/ui/practice/voice_clone_card.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 
 /// Family Voice: Amma/Appa (or, for an adult, a family member or carer)
 /// record the practice words in their own voice. Practice then plays that
 /// voice instead of the phone's, and "Copy the voice" scores against it.
-/// Recordings never leave the phone. What can be recorded comes from the
+/// Recordings never leave the device (files on a phone, the browser's
+/// local storage on the web). What can be recorded comes from the
 /// person's condition pack (`ConditionPack.familyVoiceSets`).
 class FamilyVoicePage extends StatefulWidget {
   const FamilyVoicePage({super.key});
@@ -89,11 +92,7 @@ class _FamilyVoicePageState extends State<FamilyVoicePage> {
     if (model == null) return;
     try {
       await _player.stop();
-      await _player.play(
-        model.isAsset
-            ? AssetSource(model.path.replaceFirst('assets/', ''))
-            : DeviceFileSource(model.path),
-      );
+      await _player.play(familyModelSource(model));
       if (mounted) setState(() => _playingKey = key);
     } catch (_) {
       if (mounted) setState(() => _playingKey = null);
@@ -186,26 +185,9 @@ class _FamilyVoicePageState extends State<FamilyVoicePage> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    if (!_store.isSupported) {
-      return AphScaffold(
-        title: tr('Family Voice', 'குடும்பக் குரல்'),
-        children: [
-          EmptyState(
-            icon: Icons.phone_android_rounded,
-            title: tr(
-              'Available in the phone app',
-              'தொலைபேசி செயலியில் மட்டும்',
-            ),
-            message: tr(
-              'Recordings are kept on the phone, so this needs the Android or iOS app.',
-              'பதிவுகள் தொலைபேசியிலேயே இருக்கும்; Android/iOS செயலி தேவை.',
-            ),
-          ),
-        ],
-      );
-    }
     return ListenableBuilder(
-      listenable: Listenable.merge([_store.recorded, _store.sampleVoices]),
+      listenable: Listenable.merge(
+          [_store.recorded, _store.sampleVoices, _store.generated]),
       builder: (context, _) {
         final items = _items;
         final done = _store.countRecorded(items.map((i) => i.voiceKey));
@@ -229,8 +211,8 @@ class _FamilyVoicePageState extends State<FamilyVoicePage> {
               alignment: Alignment.centerLeft,
               child: StatusPill(
                 label: tr(
-                  'Stays on this phone — never uploaded',
-                  'இந்தத் தொலைபேசியிலேயே இருக்கும் — பதிவேற்றப்படாது',
+                  'Stays on this device — never uploaded',
+                  'இந்தச் சாதனத்திலேயே இருக்கும் — பதிவேற்றப்படாது',
                 ),
                 icon: Icons.lock_rounded,
               ),
@@ -239,6 +221,11 @@ class _FamilyVoicePageState extends State<FamilyVoicePage> {
               const Gap(AphSpace.md),
               _sampleCard(context),
             ],
+            // Hidden unless the voice server on this laptop answers.
+            VoiceCloneCard(
+              items: [for (final s in _sets) ...s.items],
+              store: _store,
+            ),
             const Gap(AphSpace.md),
             ChoiceGroup<String>(
               label: tr('What to record', 'எதைப் பதிவு செய்வது'),
@@ -416,6 +403,10 @@ class _FamilyVoicePageState extends State<FamilyVoicePage> {
                       ),
                     ],
                   ),
+                if (has && !recording && _store.isGenerated(key)) ...[
+                  const Gap(AphSpace.xxs),
+                  const MadeFromVoiceTag(),
+                ],
                 if (sample && !recording) ...[
                   const Gap(AphSpace.xxs),
                   const SampleVoiceTag(),

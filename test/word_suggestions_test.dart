@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:vernacura/logic/claude_client.dart';
 import 'package:vernacura/logic/family_voice_store.dart';
+import 'package:vernacura/logic/family_voice_storage_io.dart';
 import 'package:vernacura/logic/language_service.dart';
 import 'package:vernacura/logic/sound_practice.dart';
 import 'package:vernacura/logic/word_suggestions.dart';
@@ -118,7 +119,7 @@ void main() {
     setUp(() async {
       LanguageService.setLanguage(Language.english);
       dir = await Directory.systemTemp.createTemp('sound_practice');
-      store = FamilyVoiceStore.forDirectory(dir);
+      store = FamilyVoiceStore.withStorage(FileFamilyVoiceStorage(dir));
     });
     tearDown(() async {
       if (await dir.exists()) await dir.delete(recursive: true);
