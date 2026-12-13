@@ -85,6 +85,8 @@ class SessionRecord {
     required this.createdAt,
     this.helperName,
     this.note,
+    this.summary,
+    this.summaryTamil,
     this.id = '',
   });
 
@@ -99,7 +101,31 @@ class SessionRecord {
 
   /// Free-text observation from the caregiver / volunteer.
   final String? note;
+
+  /// Optional short practice summary for the therapist (three lines,
+  /// English), written with the online helper and checked by the parent.
+  /// Older documents have none.
+  final String? summary;
+
+  /// The same summary in simple Tamil, for the parent.
+  final String? summaryTamil;
   final DateTime createdAt;
+
+  SessionRecord withSummary({String? summary, String? summaryTamil, String? note}) =>
+      SessionRecord(
+        id: id,
+        kind: kind,
+        title: title,
+        itemCount: itemCount,
+        averageScore: averageScore,
+        minutes: minutes,
+        assisted: assisted,
+        createdAt: createdAt,
+        helperName: helperName,
+        note: note ?? this.note,
+        summary: summary,
+        summaryTamil: summaryTamil,
+      );
 
   Map<String, dynamic> toMap() => {
         'kind': kind,
@@ -110,6 +136,8 @@ class SessionRecord {
         'assisted': assisted,
         'helperName': helperName,
         'note': note,
+        if (summary != null) 'summary': summary,
+        if (summaryTamil != null) 'summaryTa': summaryTamil,
         'createdAt': Timestamp.fromDate(createdAt),
       };
 
@@ -124,6 +152,8 @@ class SessionRecord {
         assisted: m['assisted'] == true,
         helperName: m['helperName'] as String?,
         note: m['note'] as String?,
+        summary: m['summary'] is String ? m['summary'] as String : null,
+        summaryTamil: m['summaryTa'] is String ? m['summaryTa'] as String : null,
         createdAt: _date(m['createdAt']),
       );
 }

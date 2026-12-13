@@ -7,6 +7,7 @@ import 'package:vernacura/data/learning/practice_catalog.dart';
 import 'package:vernacura/data/models/practice_record.dart';
 import 'package:vernacura/logic/comfort_settings.dart';
 import 'package:vernacura/logic/command_listener.dart';
+import 'package:vernacura/logic/family_style.dart';
 import 'package:vernacura/logic/family_voice_store.dart';
 import 'package:vernacura/logic/hands_free_rules.dart';
 import 'package:vernacura/logic/language_service.dart';
@@ -14,6 +15,7 @@ import 'package:vernacura/data/models/oral_records.dart';
 import 'package:vernacura/logic/baseline_scoring.dart';
 import 'package:vernacura/logic/locator.dart';
 import 'package:vernacura/logic/self_baseline_feedback.dart';
+import 'package:vernacura/logic/session_summary.dart';
 import 'package:vernacura/logic/practice_rewards.dart';
 import 'package:vernacura/logic/scoring/on_device_scorer.dart';
 import 'package:vernacura/logic/scoring/score.dart' show ScoreStatus;
@@ -25,6 +27,7 @@ import 'package:vernacura/logic/voice_recorder.dart';
 import 'package:vernacura/ui/design/components.dart';
 import 'package:vernacura/ui/practice/kid_rewards.dart';
 import 'package:vernacura/ui/practice/practice_safety.dart';
+import 'package:vernacura/ui/practice/therapist_summary_card.dart';
 import 'package:vernacura/ui/practice/voice_note_card.dart';
 import 'package:vernacura/ui/practice/family_voice_page.dart' show SampleVoiceTag;
 import 'package:audioplayers/audioplayers.dart';
@@ -121,6 +124,12 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
   String? _error;
   final Map<int, _Result> _best = {};
   final Set<String> _trickyAll = {};
+
+  /// Scored tries per item (for the therapist summary).
+  final Map<int, int> _tries = {};
+
+  /// The summary the parent saved, kept with the session.
+  SessionSummary? _summary;
 
   /// Hints (cueing-ladder rungs) used per answered hidden-word item.
   final Map<int, int> _hintsUsed = {};
@@ -240,6 +249,7 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
   void initState() {
     super.initState();
     _checkAcoustic();
+    FamilyStyle.instance.load();
     if (_selfBaseline) _loadHistory();
     if (_phase == _Phase.prompt) _onItemShown();
   }
@@ -472,6 +482,7 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
     HapticFeedback.lightImpact();
     final prev = _best[_index];
     final hints = _item.hideTarget ? _cue : 0;
+    _tries.update(_index, (n) => n + 1, ifAbsent: () => 1);
     if (_selfBaseline) {
       final a = SelfBaselineFeedback.attempt(
         itemId: _item.id,
@@ -507,7 +518,7 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
     if (speak && ComfortSettings.instance.autoReadAloud.value && !_measure) {
       _speech.speakText(_selfBaseline && _band != null
           ? SelfBaselineFeedback.messageFor(_band!, LanguageService.currentLanguage).title
-          : _praise(band, r.score));
+          : _styledPraise(r.score) ?? _praise(band, r.score));
     }
   }
 
@@ -537,16 +548,32 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
   bool _turnAlive(int token) =>
       mounted && token == _turnToken && !_paused && _phase == _Phase.prompt;
 
-  Future<void> _say(String english, String tamil) =>
-      _speech.speakTextAndWait(tr(english, tamil));
+  /// Speaks the child-facing line [key] (see [FamilyStyle.defaults]).
+  Future<void> _say(String key) => _speech.speakTextAndWait(_line(key));
 
-  String _lineText(FeedbackLine line) => switch (line) {
-        FeedbackLine.great => tr('Super! You said it well!', 'சூப்பர்! நல்லா சொல்லிட்ட!'),
-        FeedbackLine.better => tr('Better than before! Say it once more.', 'முன்னவிட நல்லா சொன்ன! இன்னொரு தடவ சொல்லு.'),
-        FeedbackLine.good => tr('Well said! Say it once more.', 'நல்லா சொன்ன! இன்னொரு தடவ சொல்லு.'),
-        FeedbackLine.listen => tr('Listen.', 'கேளு.'),
-        FeedbackLine.tried => tr('You tried well!', 'நல்லா ட்ரை பண்ண!'),
-      };
+  /// The line for [key]: in a child's session in Tamil, the family's own
+  /// wording when the parent made one ("Speaks like the family"); otherwise
+  /// the app's usual line.
+  String _line(String key) {
+    final d = FamilyStyle.defaults[key]!;
+    return _child ? FamilyStyle.instance.say(key) : tr(d.english, d.tamil);
+  }
+
+  String _lineText(FeedbackLine line) => _line(switch (line) {
+        FeedbackLine.great => 'great',
+        FeedbackLine.better => 'better',
+        FeedbackLine.good => 'good',
+        FeedbackLine.listen => 'listen',
+        FeedbackLine.tried => 'tried',
+      });
+
+  /// Spoken praise after a tapped try in a child's session, in the family's
+  /// wording; null (the usual praise) when there is none.
+  String? _styledPraise(double score) {
+    if (!_child || !FamilyStyle.instance.active) return null;
+    if (LanguageService.currentLanguage != Language.tamil) return null;
+    return _line(score >= 70 ? 'great' : score >= 45 ? 'good' : 'tried');
+  }
 
   /// Plays the model and completes when it has finished, so the mic never
   /// records the phone's own voice.
@@ -618,7 +645,7 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
         _silences++;
         setState(() => _mic = MicState.idle);
         if (moveOnAfterSilence(_silences)) {
-          await _say("That's okay, let's see the next one.", 'பரவாயில்ல, அடுத்தது பாக்கலாம்.');
+          await _say('moveOn');
           if (_turnAlive(token)) _next();
         } else if (_turnAlive(token)) {
           _turn(mode: mode); // replay the word; no try used
@@ -640,10 +667,10 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
         _oddSounds++;
         setState(() => _mic = MicState.idle);
         if (endSessionAfterOddSound(_oddSounds)) {
-          await _say("Let's stop here for today. Well done!", 'இன்னைக்கு இது போதும். நல்லா பண்ணீங்க!');
+          await _say('stopToday');
           if (_turnAlive(token)) _finishSession();
         } else {
-          await _say("That's okay.", 'பரவாயில்ல.');
+          await _say('okay');
           if (_turnAlive(token)) _next();
         }
         return;
@@ -651,7 +678,7 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
       if (_child && ref.family && r.sameVoice) {
         _overlaps++;
         setState(() => _mic = MicState.idle);
-        await _say('Let the little one say it.', 'குட்டி சொல்லட்டும்.');
+        await _say('childSpeak');
         if (!_turnAlive(token)) return;
         _overlaps >= HandsFreeRules.overlapsToMoveOn ? _next() : _turn(mode: mode);
         return;
@@ -736,7 +763,7 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
       _current = override;
       _undoVisible = true;
     });
-    await _say('Super! You said it well!', 'சூப்பர்! நல்லா சொல்லிட்ட!');
+    await _say('great');
     final undone = await _undo!.future
         .timeout(HandsFreeRules.undoWindow, onTimeout: () => false);
     _undo = null;
@@ -902,13 +929,52 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
     return _best.values.fold<double>(0, (a, r) => a + r.score) / _best.length;
   }
 
+  SessionRecord? _savedRecord;
+
+  /// The words practised, for the therapist summary: no names or ids.
+  List<SummaryItem> _summaryItems() => [
+        for (final e in _best.entries)
+          (
+            target: _items[e.key].target,
+            bestScore: e.value.score.round(),
+            tries: _tries[e.key] ?? 1,
+          ),
+      ];
+
+  /// Keeps [s] with the session: in the first save, or added to the
+  /// session already saved.
+  Future<bool> _saveSummary(SessionSummary s) async {
+    _summary = s;
+    if (!_saved) {
+      await _saveSession();
+      return _saved;
+    }
+    final saved = _savedRecord;
+    if (saved == null || _sessionId.isEmpty) return false;
+    final note = _note.text.trim();
+    try {
+      await Locator.userDatabaseService.addSessionSummary(
+        _sessionId,
+        saved.withSummary(
+          summary: s.englishText,
+          summaryTamil: s.tamilText,
+          note: note.isEmpty ? null : note,
+        ),
+      );
+      return true;
+    } catch (e) {
+      debugPrint('[summary] save failed: ${e.runtimeType}');
+      return false;
+    }
+  }
+
   Future<void> _saveSession() async {
     if (_saved || _best.isEmpty) return;
     setState(() => _saving = true);
     try {
       final minutes =
           (DateTime.now().difference(_started).inSeconds / 60).ceil();
-      await Locator.userDatabaseService.recordSession(SessionRecord(
+      final record = SessionRecord(
         kind: widget.kind.id,
         title: _title,
         itemCount: _best.length,
@@ -917,8 +983,13 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
         assisted: _assisted,
         helperName: _assisted ? ComfortSettings.instance.helperName.value : null,
         note: _note.text.trim().isEmpty ? null : _note.text.trim(),
+        summary: _summary?.englishText,
+        summaryTamil: _summary?.tamilText,
         createdAt: DateTime.now(),
-      ), id: _sessionId.isEmpty ? null : _sessionId);
+      );
+      await Locator.userDatabaseService
+          .recordSession(record, id: _sessionId.isEmpty ? null : _sessionId);
+      _savedRecord = record;
       if (_isAssessment && _pack.checkUpSetsLevel) {
         await Locator.userDatabaseService.savePreAssessment(
           score: _average,
@@ -1595,6 +1666,28 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
         ],
         if (_best.isNotEmpty && _sessionId.isNotEmpty)
           VoiceNoteCard(sessionId: _sessionId, sessionTitle: _title),
+        if (_best.isNotEmpty)
+          TherapistSummaryCard(
+            condition: _pack.condition.english,
+            exercise: _pack.title(widget.kind),
+            items: _summaryItems,
+            note: () => _note.text,
+            onSave: _saveSummary,
+            // In assisted mode the helper log below is the note.
+            noteField: _assisted
+                ? null
+                : AphTextField(
+                    key: const ValueKey('summary_note'),
+                    controller: _note,
+                    label: tr('Anything you noticed? (optional)',
+                        'ஏதாவது கவனித்தீர்களா? (விருப்பம்)'),
+                    hint: tr('e.g. tired today, liked the animal words',
+                        'எ.கா. இன்று சோர்வு, விலங்குச் சொற்கள் பிடித்தன'),
+                    maxLines: 3,
+                    textInputAction: TextInputAction.done,
+                    textCapitalization: TextCapitalization.sentences,
+                  ),
+          ),
         if (_assisted) ...[
           SectionHeader(
             tr('Helper log', 'உதவியாளர் குறிப்பு'),

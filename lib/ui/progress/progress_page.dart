@@ -243,7 +243,7 @@ class ProgressBody extends StatelessWidget {
                       children: [
                         for (final (i, s) in sessions.indexed) ...[
                           if (i > 0) const Divider(),
-                          _SessionRow(s: s, showScore: !hideScores),
+                          _SessionRow(s: s, showScore: !hideScores, forTherapist: forTherapist),
                         ],
                       ],
                     ),
@@ -270,9 +270,20 @@ class ProgressBody extends StatelessWidget {
 }
 
 class _SessionRow extends StatelessWidget {
-  const _SessionRow({required this.s, this.showScore = true});
+  const _SessionRow({required this.s, this.showScore = true, this.forTherapist = false});
   final SessionRecord s;
   final bool showScore;
+
+  /// The therapist reads the English summary; the family reads it in the
+  /// app's language.
+  final bool forTherapist;
+
+  String? get _summary {
+    final ta = s.summaryTamil?.trim() ?? '';
+    final en = s.summary?.trim() ?? '';
+    final pick = !forTherapist && ta.isNotEmpty ? tr(en.isEmpty ? ta : en, ta) : en;
+    return pick.isEmpty ? (ta.isEmpty ? null : ta) : pick;
+  }
 
   static String _helper(String? name) => name?.isNotEmpty == true
       ? tr('with $name', '$name உடன்')
@@ -314,6 +325,32 @@ class _SessionRow extends StatelessWidget {
                     size: 20, color: AphColors.inkMuted),
                 const Gap(AphSpace.xs),
                 Expanded(child: Text(s.note!, style: t.bodyMedium)),
+              ],
+            ),
+          ],
+          if (_summary != null) ...[
+            const Gap(AphSpace.xs),
+            Row(
+              key: ValueKey('session_summary_${s.id}'),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.summarize_outlined,
+                    size: 20, color: AphColors.inkMuted),
+                const Gap(AphSpace.xs),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        forTherapist
+                            ? 'Practice summary (from the parent)'
+                            : tr('Summary for the therapist', 'சிகிச்சையாளருக்கான சுருக்கம்'),
+                        style: t.labelLarge,
+                      ),
+                      Text(_summary!, style: t.bodyMedium),
+                    ],
+                  ),
+                ),
               ],
             ),
           ],
