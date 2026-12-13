@@ -699,8 +699,8 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
           if (mounted) setState(() => _noisyRoom = db > -45);
           return noisyPlace ? double.negativeInfinity : db;
         },
-        onNoisy: (_) => _say("It's a bit noisy. Let's wait a moment.",
-            'கொஞ்சம் சத்தமா இருக்கு. கொஞ்ச நேரம் காத்திருக்கலாம்.'),
+        onNoisy: (_) => _speech.speakTextAndWait(tr("It's a bit noisy. Let's wait a moment.",
+            'கொஞ்சம் சத்தமா இருக்கு. கொஞ்ச நேரம் காத்திருக்கலாம்.')),
         wait: (d) => Future<void>.delayed(d),
         alive: () => _turnAlive(token),
       );

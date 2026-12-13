@@ -399,17 +399,14 @@ class UserDatabaseService {
         .doc(user.uid)
         .collection('sessions')
         .doc(id);
-    try {
-      await ref.update({
-        'summary': full.summary,
-        'summaryTa': full.summaryTamil,
-        'note': full.note,
-      });
-    } on FirebaseException catch (e) {
-      if (e.code != 'permission-denied') rethrow;
-      await ref.delete();
-      await ref.set(full.toMap());
-    }
+    // Needs the `update` rule for summary/summaryTa/note in firestore.rules.
+    // A failure is reported to the caller; the session itself is never
+    // deleted or rewritten here.
+    await ref.update({
+      'summary': full.summary,
+      'summaryTa': full.summaryTamil,
+      'note': full.note,
+    });
   }
 
   Future<void> savePreAssessment({
