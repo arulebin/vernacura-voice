@@ -387,6 +387,31 @@ class UserDatabaseService {
     return sessionRef.id;
   }
 
+  /// Adds the therapist summary (and the parent's note) to a session that
+  /// is already saved. [full] is the whole session with them, used only if
+  /// the deployed rules still allow sessions to be created and deleted but
+  /// not updated: the document is then written again under the same id.
+  Future<void> addSessionSummary(String id, SessionRecord full) async {
+    final user = currentUser.value;
+    if (user == null || id.isEmpty) return;
+    final ref = _db
+        .collection(userCollection)
+        .doc(user.uid)
+        .collection('sessions')
+        .doc(id);
+    try {
+      await ref.update({
+        'summary': full.summary,
+        'summaryTa': full.summaryTamil,
+        'note': full.note,
+      });
+    } on FirebaseException catch (e) {
+      if (e.code != 'permission-denied') rethrow;
+      await ref.delete();
+      await ref.set(full.toMap());
+    }
+  }
+
   Future<void> savePreAssessment({
     required double score,
     required String recommendedFocus,

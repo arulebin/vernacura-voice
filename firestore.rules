@@ -83,6 +83,10 @@ service cloud.firestore {
       match /sessions/{id} {
         allow read: if signedIn() && (request.auth.uid == uid || linkedTo(uid));
         allow create, delete: if signedIn() && request.auth.uid == uid;
+        // The parent may add the therapist summary and a note afterwards.
+        allow update: if signedIn() && request.auth.uid == uid &&
+          request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['summary', 'summaryTa', 'note']);
       }
       // Voice notes the parent records after a session (see
       // lib/data/models/voice_message.dart). Audio is stored in the
