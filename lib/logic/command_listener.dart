@@ -58,22 +58,31 @@ class CommandListener {
   /// [locale] defaults to the app language: 'ta-IN' in Tamil mode and
   /// 'en-IN' in English mode. Starting a new window cancels any open one.
   /// Never throws.
+  ///
+  /// With [understand], a sentence that matched no keyword is not thrown
+  /// away: when the window ends, the last thing heard is passed to it (for
+  /// example `understandCommand` from voice_intent.dart, which may ask the
+  /// online helper), and its answer, if allowed, is the result.
   Future<VoiceCommand?> listen(
     Iterable<VoiceCommand> allowed, {
     Duration window = defaultWindow,
     String? locale,
+    Future<VoiceCommand?> Function(String heard, List<VoiceCommand> allowed)?
+        understand,
   }) async {
     _current?.finish(null);
     final allow = allowed.toList(growable: false);
     if (allow.isEmpty) return null;
-    final w = _Window(this);
+    final w = _Window(this)
+      ..allow = allow
+      ..understand = understand;
     _current = w;
     try {
       await _run(w, allow, window, locale ?? appSpeechLocale);
     } catch (e) {
       debugPrint('Command window failed: $e');
     }
-    w.finish(null);
+    if (!w.resolving) w.finish(null);
     return w.result.future;
   }
 
@@ -104,11 +113,11 @@ class CommandListener {
     listening.value = true;
     w.hookPartials(() => check(_speech.partial.value));
     final deadline = DateTime.now().add(window);
-    w.timer = Timer(window, () => w.finish(null));
+    w.timer = Timer(window, () => w.resolveOrFinish(lastHeard));
 
     final scriptedAnswers = SpeechService.debugListenOverride != null;
     var quickErrors = 0;
-    while (!w.done) {
+    while (!w.done && !w.resolving) {
       final left = deadline.difference(DateTime.now());
       if (left <= _restartDelay) return;
       final started = DateTime.now();
@@ -125,9 +134,9 @@ class CommandListener {
       } catch (e) {
         debugPrint('Command listening failed: $e');
       }
-      if (w.done) return;
+      if (w.done || w.resolving) return;
       check(text);
-      if (w.done) return;
+      if (w.done || w.resolving) return;
 
       final failure = _speech.lastFailure;
       if (failure == ListenFailure.unavailable ||
@@ -148,7 +157,10 @@ class CommandListener {
       }
       // Integration tests answer each listen from a script; asking again
       // would use up answers meant for later steps.
-      if (scriptedAnswers) return;
+      if (scriptedAnswers) {
+        w.resolveOrFinish(lastHeard);
+        return;
+      }
       await Future<void>.delayed(_restartDelay);
     }
   }
@@ -174,6 +186,43 @@ class _Window {
   final CommandListener owner;
   final result = Completer<VoiceCommand?>();
   Timer? timer;
+  List<VoiceCommand> allow = const [];
+  Future<VoiceCommand?> Function(String heard, List<VoiceCommand> allowed)?
+      understand;
+
+  /// True while an unmatched sentence is being understood.
+  bool resolving = false;
+
+  // Longest wait for [understand] (it has its own, shorter, timeout).
+  static const _resolveLimit = Duration(seconds: 8);
+
+  /// At the end of the window: hand an unmatched [heard] to [understand],
+  /// or close with no command.
+  void resolveOrFinish(String heard) {
+    if (done || resolving) return;
+    final u = understand;
+    if (u == null || heard.trim().isEmpty) {
+      finish(null);
+      return;
+    }
+    resolving = true;
+    timer?.cancel();
+    final hook = _partialHook;
+    if (hook != null) owner._speech.partial.removeListener(hook);
+    _partialHook = null;
+    owner._speech.stopListening().catchError((Object _) {});
+    () async {
+      VoiceCommand? c;
+      try {
+        // Re-typed as nullable, so the timeout's null fits any callback.
+        c = await Future<VoiceCommand?>(() => u(heard.trim(), allow))
+            .timeout(_resolveLimit, onTimeout: () => null);
+      } catch (_) {
+        c = null;
+      }
+      finish(c != null && allow.contains(c) ? c : null);
+    }();
+  }
   void Function()? _partialHook;
 
   bool get done => result.isCompleted;

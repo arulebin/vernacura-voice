@@ -104,6 +104,7 @@ class _VoiceNoteCardState extends State<VoiceNoteCard> {
 
   Future<void> _record() async {
     _promptSpoken = true;
+    AskYesNoVoice.stop();
     await _speech.stopSpeaking();
     await _recorder?.dispose();
     final rec = VoiceClipRecorder(stopOnSilence: true);
@@ -139,7 +140,25 @@ class _VoiceNoteCardState extends State<VoiceNoteCard> {
       _clip = clip;
       _step = _Step.review;
     });
-    if (widget.speakPrompts) _speech.speakText(_askSend);
+    if (widget.speakPrompts) _askSendByVoice(clip);
+  }
+
+  /// Speaks "Send to the therapist?" and listens for a spoken yes / no
+  /// while the Send / Discard buttons stay live; the first answer wins.
+  Future<void> _askSendByVoice(RecordedClip clip) async {
+    bool? yes;
+    try {
+      yes = await AskYesNoVoice.listen(_askSend, allowYes: true);
+    } catch (_) {
+      yes = null;
+    }
+    // A tap (or a new recording) may have answered already.
+    if (!mounted || _step != _Step.review || !identical(clip, _clip)) return;
+    if (yes == true) {
+      await _send();
+    } else if (yes == false) {
+      _discard();
+    }
   }
 
   Future<void> _finishTranscript() async {
@@ -159,7 +178,8 @@ class _VoiceNoteCardState extends State<VoiceNoteCard> {
 
   Future<void> _send() async {
     final clip = _clip;
-    if (clip == null) return;
+    if (clip == null || _step == _Step.sending) return;
+    AskYesNoVoice.stop();
     await _speech.stopSpeaking();
     setState(() {
       _step = _Step.sending;
@@ -200,6 +220,7 @@ class _VoiceNoteCardState extends State<VoiceNoteCard> {
   }
 
   void _discard() {
+    AskYesNoVoice.stop();
     _speech.stopSpeaking();
     setState(() {
       _clip = null;

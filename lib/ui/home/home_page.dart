@@ -43,6 +43,40 @@ class PlanStep {
   }
 }
 
+/// Bumped when today's plan may have changed outside the Today tab (for
+/// example practice started by voice), so the tab redraws.
+final todayPlanChanged = ValueNotifier<int>(0);
+
+/// The steps of today's plan not done yet, for the signed-in person.
+List<PlanStep> remainingPlanSteps() {
+  final user = Locator.userDatabaseService.currentUser.value;
+  final done = ComfortSettings.instance
+      .planDone(dayKey(DateTime.now()), uid: user?.uid ?? '');
+  return PlanStep.forUser(user).where((s) => !done.contains(s.id)).toList();
+}
+
+/// Opens one step of today's plan (picture match or a practice session).
+Future<void> openPlanStep(BuildContext context, PlanStep step) async {
+  if (step.kind == null) {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const PictureMatchPage()),
+    );
+  } else {
+    await openPractice(context, step.kind!);
+  }
+  todayPlanChanged.value++;
+}
+
+/// The Today tab's primary action ("Start: ..."): opens the next exercise
+/// of today's plan. Returns false (and opens nothing) when all is done.
+Future<bool> startTodaysPlan(BuildContext context) async {
+  final remaining = remainingPlanSteps();
+  if (remaining.isEmpty) return false;
+  await openPlanStep(context, remaining.first);
+  return true;
+}
+
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
@@ -54,22 +88,16 @@ class _HomePageState extends State<HomePage> {
   final _users = Locator.userDatabaseService;
 
   Future<void> _open(PlanStep step) async {
-    if (step.kind == null) {
-      await Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const PictureMatchPage()),
-      );
-    } else {
-      await openPractice(context, step.kind!);
-    }
+    await openPlanStep(context, step);
     if (mounted) setState(() {});
   }
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<UserModel?>(
-      valueListenable: _users.currentUser,
-      builder: (context, user, _) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([_users.currentUser, todayPlanChanged]),
+      builder: (context, _) {
+        final user = _users.currentUser.value;
         final t = Theme.of(context).textTheme;
         final today = dayKey(DateTime.now());
         final done =

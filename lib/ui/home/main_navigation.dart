@@ -1,6 +1,8 @@
 import 'package:vernacura/logic/language_service.dart';
 import 'package:vernacura/ui/care/care_team_page.dart';
+import 'package:vernacura/ui/design/components.dart';
 import 'package:vernacura/ui/home/home_page.dart';
+import 'package:vernacura/ui/home/voice_nav_button.dart';
 import 'package:vernacura/ui/practice/practice_hub_page.dart';
 import 'package:vernacura/ui/profile/profile_page.dart';
 import 'package:vernacura/ui/progress/progress_page.dart';
@@ -23,21 +25,32 @@ class MainNavigation extends StatefulWidget {
 class _MainNavigationState extends State<MainNavigation> {
   int _index = 0;
 
-  void _select(int i) => setState(() => _index = i);
+  void _select(int i) {
+    if (mounted) setState(() => _index = i);
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       // IndexedStack keeps each tab's scroll position and state.
-      body: IndexedStack(
-        index: _index,
-        children: const [
-          HomePage(),
-          PracticeHubPage(),
-          ProgressPage(),
-          CareTeamPage(),
-          ProfilePage(),
-        ],
+      // Room at the end of each tab for the voice buttons below.
+      body: FabClearance(
+        height: 150,
+        child: IndexedStack(
+          index: _index,
+          children: const [
+            HomePage(),
+            PracticeHubPage(),
+            ProgressPage(),
+            CareTeamPage(),
+            ProfilePage(),
+          ],
+        ),
+      ),
+      // Everything on these tabs can be reached by voice as well as by tap.
+      floatingActionButton: VoiceNavButton(
+        onSelectTab: _select,
+        currentTab: () => _index,
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
