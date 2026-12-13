@@ -303,4 +303,63 @@ void main() {
       expect(decodeWav(beepWav(rate: 22050)).rate, 22050);
     });
   });
+
+  group('extra references from "correct"', () {
+    test('are kept apart from the parent takes', () async {
+      final store = newStore();
+      await store.saveTakes('kid_cat_ta', [_take(1), _take(2)]);
+      expect(await store.saveExtra('kid_cat_ta', _take(9)), isTrue);
+      expect(File('${dir.path}/kid_cat_ta.extra1.wav').existsSync(), isTrue);
+
+      final refs = await store.referencesFor('kid_cat_ta');
+      expect(refs.takes.map((t) => t.first), [1, 2]);
+      expect(await store.pathsFor('kid_cat_ta'), hasLength(2));
+      expect((await store.extrasFor('kid_cat_ta')).single.first, 9);
+    });
+
+    test('never make a word recorded or join the other words', () async {
+      final store = newStore();
+      await store.saveTakes('kid_cat_ta', [_take(1)]);
+      await store.saveExtra('kid_dog_ta', _take(9));
+      await store.saveExtra('kid_cat_ta', _take(8));
+
+      final again = newStore();
+      await again.load();
+      expect(again.recorded.value, {'kid_cat_ta'});
+      expect(again.has('kid_dog_ta'), isFalse);
+      expect(again.otherReferenceKeys('kid_fish_ta'), {'kid_cat_ta'});
+      expect((await again.referencesFor('kid_dog_ta')).takes, isEmpty);
+    });
+
+    test('survive a restart', () async {
+      await newStore().saveExtra('kid_cat_ta', _take(7));
+      final again = newStore();
+      await again.load();
+      expect((await again.extrasFor('kid_cat_ta')).single.first, 7);
+    });
+
+    test('keep the newest few, oldest dropped first', () async {
+      final store = newStore();
+      for (var i = 1; i <= FamilyVoiceStore.maxExtras + 2; i++) {
+        expect(await store.saveExtra('kid_cat_ta', _take(i)), isTrue);
+      }
+      final extras = await store.extrasFor('kid_cat_ta');
+      expect(extras.map((t) => t.first), [3, 4, 5]);
+    });
+
+    test('a too-short try is not kept', () async {
+      final store = newStore();
+      expect(await store.saveExtra('kid_cat_ta', _take(1, 10)), isFalse);
+      expect(await store.extrasFor('kid_cat_ta'), isEmpty);
+    });
+
+    test('are deleted with the word', () async {
+      final store = newStore();
+      await store.saveTakes('kid_cat_ta', [_take(1)]);
+      await store.saveExtra('kid_cat_ta', _take(9));
+      await store.delete('kid_cat_ta');
+      expect(await store.extrasFor('kid_cat_ta'), isEmpty);
+      expect(File('${dir.path}/kid_cat_ta.extra1.wav').existsSync(), isFalse);
+    });
+  });
 }

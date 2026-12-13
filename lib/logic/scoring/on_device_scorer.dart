@@ -49,9 +49,12 @@ class OnDeviceScore {
 }
 
 class _Job {
-  const _Job(this.attempt, this.references, this.cohort);
+  const _Job(this.attempt, this.references, this.cohort, [this.extras = const []]);
   final Uint8List attempt;
   final List<Uint8List> references;
+
+  /// Child tries the parent marked correct for this word.
+  final List<Uint8List> extras;
 
   /// The parent's OTHER words: one list of takes per word.
   final List<List<Uint8List>> cohort;
@@ -62,13 +65,17 @@ OnDeviceScore _run(_Job job) {
     for (final r in job.references) prepareReference(wavToPcm16k(r)),
   ].where((r) => r.feats.isNotEmpty).toList();
   if (refs.isEmpty) throw StateError('No usable reference recording.');
+  // Pitch from the parent's takes only, before the extras join.
+  final voiced = refs.where((r) => r.pitch > 0).map((r) => r.pitch).toList()..sort();
+  final refPitch = voiced.isEmpty ? 0.0 : voiced[voiced.length ~/ 2];
+  refs.addAll([
+    for (final e in job.extras) prepareReference(wavToPcm16k(e), extra: true),
+  ].where((r) => r.feats.isNotEmpty));
   final cohort = [
     for (final word in job.cohort)
       [for (final t in word) prepareReference(wavToPcm16k(t))],
   ];
   final s = scoreAttempt(wavToPcm16k(job.attempt), refs, cohort: cohort);
-  final voiced = refs.where((r) => r.pitch > 0).map((r) => r.pitch).toList()..sort();
-  final refPitch = voiced.isEmpty ? 0.0 : voiced[voiced.length ~/ 2];
   return OnDeviceScore(
     status: s.status,
     score: s.score,
@@ -89,10 +96,15 @@ OnDeviceScore _run(_Job job) {
 /// takes per word). With at least [Cohort.minWords] of them the score says
 /// how much closer the attempt is to the target than to those words, so an
 /// unrelated word scores low even when it is said in the same voice.
+///
+/// [extraWavs] are child tries the parent marked correct for this word:
+/// scored against too, but never used for [OnDeviceScore.referencePitch]
+/// or the same-voice check.
 Future<OnDeviceScore> scoreOnDevice({
   required List<int> attemptWav,
   required List<List<int>> referenceWavs,
   List<List<List<int>>> cohortWavs = const [],
+  List<List<int>> extraWavs = const [],
 }) =>
     compute(
       _run,
@@ -103,6 +115,7 @@ Future<OnDeviceScore> scoreOnDevice({
           for (final word in cohortWavs)
             [for (final t in word) Uint8List.fromList(t)],
         ],
+        [for (final e in extraWavs) Uint8List.fromList(e)],
       ),
       debugLabel: 'scoreOnDevice',
     );

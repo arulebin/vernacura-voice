@@ -26,6 +26,13 @@ typedef FamilyModel = ({String path, bool isAsset, bool sample});
 /// its own. The set of recorded keys is held in memory so screens and the
 /// catalog can ask "is there a family recording?" synchronously.
 ///
+/// When the parent says "correct" over a child's try, that try is kept as
+/// an extra reference for the word: `<key>.extra1.wav` and so on, newest
+/// last, at most [maxExtras]. Extras are only ever added to the target
+/// word's references when scoring ([extrasFor]); they never make a key
+/// "recorded", never join another word's comparison list, and never count
+/// as the parent's voice.
+///
 /// A few Tamil words also have a bundled "sample voice" (synthetic speech,
 /// see `assets/sample_voice/NOTICE.md`), so a fresh install can practise
 /// before a parent has recorded anything. Samples are used only while
@@ -95,6 +102,13 @@ class FamilyVoiceStore {
 
   static const _takeTwoSuffix = '_2';
 
+  /// How many approved child tries are kept per key.
+  static const maxExtras = 3;
+
+  /// File name of extra reference [n] (1-based) for [key]. Keys never hold
+  /// a dot, so these never read as a key of their own.
+  static String extraFileName(String key, int n) => '${_stem(key)}.extra$n.wav';
+
   /// File-safe form of a key: ids are ASCII already, this is belt and braces.
   static String fileNameFor(String key) => '${_stem(key)}.wav';
 
@@ -132,8 +146,11 @@ class FamilyVoiceStore {
         final name = f.uri.pathSegments.last;
         if (f is File && name.endsWith('.wav')) {
           final stem = name.substring(0, name.length - 4);
-          // Take 2 files belong to the key without the suffix.
-          if (!stem.endsWith(_takeTwoSuffix)) keys.add(stem);
+          // Take 2 files belong to the key without the suffix; extras
+          // (with a dot) are not the parent's recording.
+          if (!stem.endsWith(_takeTwoSuffix) && !stem.contains('.')) {
+            keys.add(stem);
+          }
         }
       }
       recorded.value = keys;
@@ -292,14 +309,66 @@ class FamilyVoiceStore {
     }
   }
 
-  /// Deletes every take of the parent's recording for [key]. A sample
-  /// voice, if any and switched on, is used again afterwards.
+  /// Keeps a child's try that the parent marked correct as an extra
+  /// reference for [key]. The oldest is dropped beyond [maxExtras].
+  /// Returns false if it is too short or the write failed.
+  Future<bool> saveExtra(String key, List<int> wavBytes) async {
+    if (wavBytes.length < minBytes) return false;
+    try {
+      final dir = await _folder();
+      if (dir == null) return false;
+      File f(int n) => File('${dir.path}/${extraFileName(key, n)}');
+      var count = 0;
+      while (count < maxExtras && await f(count + 1).exists()) {
+        count++;
+      }
+      if (count == maxExtras) {
+        // Full: shift down so the newest is always the last.
+        await f(1).delete();
+        for (var n = 2; n <= maxExtras; n++) {
+          await f(n).rename(f(n - 1).path);
+        }
+        count--;
+      }
+      await f(count + 1).writeAsBytes(wavBytes, flush: true);
+      return true;
+    } catch (e) {
+      debugPrint('Family voice extra save failed: $e');
+      return false;
+    }
+  }
+
+  /// The approved child tries kept for [key], oldest first. Empty when
+  /// there are none.
+  Future<List<List<int>>> extrasFor(String key) async {
+    final out = <List<int>>[];
+    try {
+      final dir = await _folder();
+      if (dir == null) return out;
+      for (var n = 1; n <= maxExtras; n++) {
+        final f = File('${dir.path}/${extraFileName(key, n)}');
+        if (!await f.exists()) break;
+        out.add(await f.readAsBytes());
+      }
+    } catch (e) {
+      debugPrint('Family voice extra read failed: $e');
+    }
+    return out;
+  }
+
+  /// Deletes every take of the parent's recording for [key], and its
+  /// extras. A sample voice, if any and switched on, is used again
+  /// afterwards.
   Future<void> delete(String key) async {
     try {
       final dir = await _folder();
       if (dir == null) return;
       for (var take = 1; take <= maxTakes; take++) {
         final f = File('${dir.path}/${takeFileName(key, take)}');
+        if (await f.exists()) await f.delete();
+      }
+      for (var n = 1; n <= maxExtras; n++) {
+        final f = File('${dir.path}/${extraFileName(key, n)}');
         if (await f.exists()) await f.delete();
       }
     } catch (e) {
