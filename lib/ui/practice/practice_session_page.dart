@@ -25,6 +25,7 @@ import 'package:vernacura/logic/speech_service.dart';
 import 'package:vernacura/logic/utterance_detector.dart';
 import 'package:vernacura/logic/utterance_recorder.dart';
 import 'package:vernacura/logic/voice_commands.dart';
+import 'package:vernacura/logic/voice_intent.dart';
 import 'package:vernacura/logic/voice_recorder.dart';
 import 'package:vernacura/ui/design/components.dart';
 import 'package:vernacura/ui/practice/kid_rewards.dart';
@@ -786,7 +787,11 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
       if (!mounted || token != _turnToken) return;
 
       // The parent's command: spoken, or a tap on one of the buttons.
-      final heard = _paused ? null : await _commands.listen(sessionCommands);
+      // Keywords first; a free sentence ("இன்னொரு தடவ கேளு", "போதும்
+      // இன்னைக்கு") is understood at the end of the window.
+      final heard = _paused
+          ? null
+          : await _commands.listen(sessionCommands, understand: understandCommand);
       if (!mounted || token != _turnToken) return;
       final cmd = _tapped ?? _sessionCommand(heard);
       _tapped = null;
