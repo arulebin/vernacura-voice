@@ -2,6 +2,12 @@
 
 Speech practice at home, in Tamil and English, run by a family member and followed by a speech therapist. A Flutter app for Android (it also runs in Chrome).
 
+## Watch: Vernacura in 90 seconds
+
+[![Vernacura launch video: speech practice at home in the parent's own cloned voice](docs/media/vernacura-launch.jpg)](docs/media/vernacura-launch.mp4)
+
+Click the picture to play the video ([`docs/media/vernacura-launch.mp4`](docs/media/vernacura-launch.mp4), 1080p, 90 s). It covers the problem, voice navigation in Tamil, and new words and praise in the parent's own cloned voice. The phone screens in it are recreations of the app; the score shown is an example.
+
 Vernacura covers three conditions, and each is scored the way that condition needs:
 
 | Who practises | Compared with | Why |
