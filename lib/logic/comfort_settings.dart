@@ -47,6 +47,14 @@ class ComfortSettings {
 
   final language = ValueNotifier<Language>(Language.tamil);
 
+  /// Show the score (a number, for the parent) under the child's star
+  /// after each try.
+  final showTryScore = ValueNotifier<bool>(true);
+
+  /// Hands-free: treat a try in a grown-up's pitch as the parent talking
+  /// over the child.
+  final pitchCheck = ValueNotifier<bool>(true);
+
   Listenable get any => Listenable.merge([
         textScale,
         speechRate,
@@ -59,6 +67,8 @@ class ComfortSettings {
         helperName,
         onboarded,
         language,
+        showTryScore,
+        pitchCheck,
       ]);
 
   Future<void> load() async {
@@ -80,6 +90,8 @@ class ComfortSettings {
     assistedMode.value = p.getBool('assistedMode') ?? assistedMode.value;
     helperName.value = p.getString('helperName') ?? helperName.value;
     onboarded.value = p.getBool('onboarded') ?? onboarded.value;
+    showTryScore.value = p.getBool('showTryScore') ?? showTryScore.value;
+    pitchCheck.value = p.getBool('pitchCheck') ?? pitchCheck.value;
     final lang = p.getString('language');
     language.value = lang == 'english' ? Language.english : Language.tamil;
     LanguageService.setLanguage(language.value);
@@ -104,6 +116,8 @@ class ComfortSettings {
     bind(assistedMode, 'assistedMode');
     bind(helperName, 'helperName');
     bind(onboarded, 'onboarded');
+    bind(showTryScore, 'showTryScore');
+    bind(pitchCheck, 'pitchCheck');
     language.addListener(() {
       LanguageService.setLanguage(language.value);
       p.setString('language', language.value.name);

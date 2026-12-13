@@ -130,6 +130,43 @@ class ComfortSettingsSection extends StatelessWidget {
               ],
             ),
           ),
+          SectionHeader(
+            tr('Practice with your child', 'குழந்தையுடன் பயிற்சி'),
+            subtitle: tr('For hands-free practice with your own recordings.',
+                'உங்கள் குரல் பதிவுகளுடன் கைகள் இல்லாமல் பயிற்சிக்கு.'),
+          ),
+          AphCard(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AphSpace.md,
+              vertical: AphSpace.sm,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _SwitchRow(
+                  key: const ValueKey('setting_show_try_score'),
+                  icon: Icons.scoreboard_rounded,
+                  title: tr('Show the score after each try (for the parent)',
+                      'ஒவ்வொரு முயற்சிக்கும் பிறகு மதிப்பெண்ணைக் காட்டு (பெற்றோருக்கு)'),
+                  subtitle: tr('The child still sees only stars',
+                      'குழந்தைக்கு நட்சத்திரங்கள் மட்டுமே தெரியும்'),
+                  value: c.showTryScore.value,
+                  onChanged: (v) => c.showTryScore.value = v,
+                ),
+                const Divider(),
+                _SwitchRow(
+                  key: const ValueKey('setting_pitch_check'),
+                  icon: Icons.record_voice_over_rounded,
+                  title: tr('Check for a grown-up talking over the child',
+                      'குழந்தை பேசும்போது பெரியவர் பேசுகிறாரா என்று பார்'),
+                  subtitle: tr('A try in a grown-up voice is not counted',
+                      'பெரியவர் குரலில் வந்த முயற்சி கணக்கில் வராது'),
+                  value: c.pitchCheck.value,
+                  onChanged: (v) => c.pitchCheck.value = v,
+                ),
+              ],
+            ),
+          ),
           if (showAssisted) ...[
             SectionHeader(
               tr('Helper', 'உதவியாளர்'),
@@ -202,6 +239,7 @@ class _HelperNameState extends State<_HelperName> {
 
 class _SwitchRow extends StatelessWidget {
   const _SwitchRow({
+    super.key,
     required this.icon,
     required this.title,
     required this.value,
