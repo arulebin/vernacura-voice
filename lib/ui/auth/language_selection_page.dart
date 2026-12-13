@@ -37,7 +37,21 @@ class LanguageSelectionPage extends StatelessWidget {
             style: t.bodyLarge,
             textAlign: TextAlign.center,
           ),
-          const Gap(AphSpace.xl),
+          const Gap(AphSpace.md),
+          // Reads the welcome aloud once (Tamil first, as most families
+          // start here); the language cards then confirm by voice.
+          const Center(
+            child: ReadAloudButton(
+              key: ValueKey('welcome_read_aloud'),
+              text: 'வணக்கம். வீட்டிலேயே பேச்சுப் பயிற்சி. '
+                  'மொழியைத் தேர்ந்தெடுங்கள்: தமிழ், அல்லது இங்கிலீஷ். '
+                  'பிறகு தொடரவும் தட்டுங்கள்.',
+              language: 'ta-IN',
+              label: 'கேளுங்கள் · Listen',
+              autoPlay: true,
+            ),
+          ),
+          const Gap(AphSpace.lg),
           Text('மொழியைத் தேர்ந்தெடுக்கவும் · Choose your language',
               style: t.titleMedium, textAlign: TextAlign.center),
           const Gap(AphSpace.md),
