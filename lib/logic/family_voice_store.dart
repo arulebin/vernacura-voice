@@ -160,6 +160,18 @@ class FamilyVoiceStore {
   /// sample voices are switched on.
   bool hasSample(String key) => sampleAssets.containsKey(key);
 
+  /// Every other word with something to score against (the parent's own
+  /// recordings, plus sample voices while they are on), [exceptKey] left
+  /// out. The scorer compares an attempt with these too, so a different
+  /// word than the target scores low even in the same voice.
+  Set<String> otherReferenceKeys(String exceptKey) {
+    final skip = _stem(exceptKey);
+    return {
+      ...recorded.value,
+      if (sampleVoices.value) ...sampleAssets.keys,
+    }..remove(skip);
+  }
+
   /// True when [key] will use the sample voice: there is no parent's
   /// recording, sample voices are on, and a sample exists.
   bool usesSample(String key) =>

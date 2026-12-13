@@ -19,9 +19,19 @@ class OnDeviceScore {
     this.pitch = 0,
     this.referencePitch = 0,
     this.sameVoice = false,
+    this.absScore,
+    this.cohortSize = 0,
+    this.cohortUsed = false,
   });
 
   final ScoreStatus status;
+
+  /// The target-only score (closeness to the word's own recordings), and
+  /// how many other words it was also compared with. With enough other
+  /// words ([Cohort.minWords]) [score] is the cohort score instead.
+  final int? absScore;
+  final int cohortSize;
+  final bool cohortUsed;
 
   /// 0-100 when [status] is ok.
   final int? score;
@@ -39,9 +49,12 @@ class OnDeviceScore {
 }
 
 class _Job {
-  const _Job(this.attempt, this.references);
+  const _Job(this.attempt, this.references, this.cohort);
   final Uint8List attempt;
   final List<Uint8List> references;
+
+  /// The parent's OTHER words: one list of takes per word.
+  final List<List<Uint8List>> cohort;
 }
 
 OnDeviceScore _run(_Job job) {
@@ -49,7 +62,11 @@ OnDeviceScore _run(_Job job) {
     for (final r in job.references) prepareReference(wavToPcm16k(r)),
   ].where((r) => r.feats.isNotEmpty).toList();
   if (refs.isEmpty) throw StateError('No usable reference recording.');
-  final s = scoreAttempt(wavToPcm16k(job.attempt), refs);
+  final cohort = [
+    for (final word in job.cohort)
+      [for (final t in word) prepareReference(wavToPcm16k(t))],
+  ];
+  final s = scoreAttempt(wavToPcm16k(job.attempt), refs, cohort: cohort);
   final voiced = refs.where((r) => r.pitch > 0).map((r) => r.pitch).toList()..sort();
   final refPitch = voiced.isEmpty ? 0.0 : voiced[voiced.length ~/ 2];
   return OnDeviceScore(
@@ -59,20 +76,33 @@ OnDeviceScore _run(_Job job) {
     pitch: s.pitch,
     referencePitch: refPitch,
     sameVoice: looksLikeSameVoice(s),
+    absScore: s.absScore,
+    cohortSize: s.cohortSize,
+    cohortUsed: s.cohortUsed,
   );
 }
 
 /// Scores the [attemptWav] against one or more [referenceWavs] (WAV bytes,
 /// any rate). Throws when no reference holds usable speech.
+///
+/// [cohortWavs] are the parent's recordings of OTHER words (one list of
+/// takes per word). With at least [Cohort.minWords] of them the score says
+/// how much closer the attempt is to the target than to those words, so an
+/// unrelated word scores low even when it is said in the same voice.
 Future<OnDeviceScore> scoreOnDevice({
   required List<int> attemptWav,
   required List<List<int>> referenceWavs,
+  List<List<List<int>>> cohortWavs = const [],
 }) =>
     compute(
       _run,
       _Job(
         Uint8List.fromList(attemptWav),
         [for (final r in referenceWavs) Uint8List.fromList(r)],
+        [
+          for (final word in cohortWavs)
+            [for (final t in word) Uint8List.fromList(t)],
+        ],
       ),
       debugLabel: 'scoreOnDevice',
     );

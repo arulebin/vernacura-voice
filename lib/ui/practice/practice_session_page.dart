@@ -214,6 +214,28 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
 
   int get _stars => PracticeRewards.stars(_best.values.map((r) => r.score));
 
+  /// A hands-free session that plays the family voice: decided from the
+  /// items alone, so the phone's voice never reads a word while the session
+  /// is still checking the microphone.
+  bool get _expectHandsFree =>
+      _handsFree &&
+      !_measure &&
+      (widget.kind == PracticeKind.phonetic || _child) &&
+      _items.any(_hasReference);
+
+  /// In a hands-free session, words with nothing to score against are
+  /// skipped: otherwise the screen falls back to tap-and-speak with the
+  /// phone's voice for that one word, then switches back.
+  bool get _skipUnrecorded => _expectHandsFree && _acousticAvailable;
+
+  /// The first index from [from] that can run hands-free, or -1.
+  int _playableFrom(int from) {
+    for (var i = from; i < _items.length; i++) {
+      if (_hasReference(_items[i])) return i;
+    }
+    return -1;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -232,6 +254,9 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
       });
       return;
     }
+    // Hands-free is about to start once the microphone check is back
+    // (_checkAcoustic calls this again): playing now would overlap it.
+    if (_expectHandsFree && !_acousticAvailable) return;
     if (!ComfortSettings.instance.autoReadAloud.value || _measure) return;
     if (_item.hideTarget || !_hasFamily(_item)) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -243,7 +268,13 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
     if (!_items.any(_hasReference)) return;
     final ok = await _recorder.canRecordWav();
     if (!mounted) return;
-    setState(() => _acousticAvailable = ok);
+    setState(() {
+      _acousticAvailable = ok;
+      if (_skipUnrecorded && !_hasReference(_items[_index]) && _current == null) {
+        final first = _playableFrom(_index);
+        if (first >= 0) _index = first;
+      }
+    });
     // The first word may already be on screen: start hands-free now.
     if (_handsFreeOn && _phase == _Phase.prompt && _current == null && _mic == MicState.idle) {
       _onItemShown();
@@ -331,7 +362,8 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
     try {
       final ref = await _referenceFor(_item);
       final family = ref.family ? ref.takes : null;
-      final r = await scoreOnDevice(attemptWav: bytes, referenceWavs: ref.takes);
+      final r = await scoreOnDevice(
+          attemptWav: bytes, referenceWavs: ref.takes, cohortWavs: await _cohortFor(_item));
       if (!mounted) return;
       if (!r.isOk) {
         setState(() {
@@ -388,6 +420,20 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
       return (takes: <List<int>>[asset], family: false);
     }
     throw StateError('No reference recording for this item.');
+  }
+
+  /// The parent's other recorded words, read once per word and kept for
+  /// the session. The scorer compares the attempt with these too.
+  final _cohortCache = <String, List<List<int>>>{};
+  Future<List<List<List<int>>>> _cohortFor(PracticeItem item) async {
+    if (!(widget.kind == PracticeKind.phonetic || _child)) return const [];
+    final out = <List<List<int>>>[];
+    for (final key in _family.otherReferenceKeys(item.voiceKey)) {
+      final takes = _cohortCache[key] ??=
+          (await _family.referencesFor(key)).takes;
+      if (takes.isNotEmpty) out.add(takes);
+    }
+    return out;
   }
 
   /// The model to play: the parent's take, a sample voice, or the bundled one.
@@ -582,8 +628,10 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
       _silences = 0;
       setState(() => _mic = MicState.processing);
       final ref = await _referenceFor(_item);
-      final r = await scoreOnDevice(attemptWav: rec.wav!, referenceWavs: ref.takes);
-      debugPrint('[hf] score ${r.status.name} ${r.score} sameVoice=${r.sameVoice}');
+      final r = await scoreOnDevice(
+          attemptWav: rec.wav!, referenceWavs: ref.takes, cohortWavs: await _cohortFor(_item));
+      debugPrint('[hf] score ${r.status.name} ${r.score} (target-only ${r.absScore}, '
+          'other words ${r.cohortSize}, cohort ${r.cohortUsed}) sameVoice=${r.sameVoice}');
       if (!_turnAlive(token)) return;
 
       if (!r.isOk) {
@@ -816,7 +864,8 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
 
   void _next() {
     _commands.cancel();
-    if (_index >= _items.length - 1) {
+    final upcoming = _skipUnrecorded ? _playableFrom(_index + 1) : _index + 1;
+    if (upcoming < 0 || upcoming >= _items.length) {
       if (_measure) {
         final language = LanguageService.currentLanguage;
         _clarity = SelfBaselineFeedback.clarity(_sessionAttempts, _items, language);
@@ -829,7 +878,7 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
       return;
     }
     setState(() {
-      _index++;
+      _index = upcoming;
       _current = null;
       _error = null;
       _cue = 0;
@@ -1178,7 +1227,7 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
               language: item.locale,
               compact: true,
               // Family voice plays the word itself (see _onItemShown).
-              autoPlay: !(family && _wordVisible) && !_handsFreeOn,
+              autoPlay: !(family && _wordVisible) && !_handsFreeOn && !_expectHandsFree,
             ),
           ],
         ),
