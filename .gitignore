@@ -48,3 +48,16 @@ app.*.map.json
 .fvm/
 # Local tool settings
 .claude/
+
+# Online helper key: create your own secrets.json, never commit it
+secrets.json
+
+# Local voice server (tools/voiceclone): model weights, Python env, recordings
+tools/voiceclone/model/
+tools/voiceclone/.venv/
+tools/voiceclone/.python/
+tools/voiceclone/.uv-cache/
+tools/voiceclone/live/
+tools/voiceclone/test/
+tools/voiceclone/src/
+tools/voiceclone/__pycache__/
