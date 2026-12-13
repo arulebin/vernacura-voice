@@ -31,8 +31,9 @@ import clone_words  # loads torch + IndicF5 code (slow)
 
 HOST, PORT = "127.0.0.1", 8765
 RATE = 16000
-MAX_REFS = 5
-MAX_BODY = 8 * 1024 * 1024
+MAX_REFS = 30  # the app sends all the parent's own words (up to 30)
+MAX_REF_SECONDS = 12.0  # IndicF5 works best with ~5-12 s of reference
+MAX_BODY = 16 * 1024 * 1024
 REF_DIR = os.path.join(tempfile.gettempdir(), "vernacura-voice-refs")
 
 _model = None
@@ -53,6 +54,22 @@ def _trim(audio):
     return audio[max(0, voiced[0] * frame - pad): (voiced[-1] + 1) * frame + pad]
 
 
+def _highpass(audio, cutoff=70.0):
+    """Removes rumble and DC below ~70 Hz (handling and fan noise), which
+    the model would otherwise copy into every word."""
+    if len(audio) < 2:
+        return audio
+    rc = 1.0 / (2 * np.pi * cutoff)
+    alpha = rc / (rc + 1.0 / RATE)
+    out = np.empty_like(audio)
+    prev_x = prev_y = 0.0
+    for i, x in enumerate(audio):
+        prev_y = alpha * (prev_y + x - prev_x)
+        prev_x = x
+        out[i] = prev_y
+    return out
+
+
 def _decode(b64):
     audio, rate = sf.read(io.BytesIO(base64.b64decode(b64)), dtype="float32")
     if audio.ndim > 1:
@@ -63,24 +80,79 @@ def _decode(b64):
     return audio
 
 
-def _reference(refs):
-    """Join the parent's words into one clip; cached by content."""
+def _letters(text):
+    """Tamil letters (consonant/vowel code points) in text, for matching sounds."""
+    return {c for c in text if "\u0b80" <= c <= "\u0bff" and c not in "\u0bcd"}
+
+
+def _quality(audio):
+    """Rough recording quality, higher is better: a clean, unclipped,
+    normal-length word scores well; noisy, clipped or odd lengths lose."""
+    frame = int(RATE * 0.02)
+    n = len(audio) // frame
+    if n < 5:
+        return -10.0
+    e = np.sqrt((audio[: n * frame].reshape(n, frame) ** 2).mean(1)) + 1e-6
+    snr = 20 * np.log10(np.percentile(e, 95) / np.percentile(e, 10))  # speech vs floor
+    clipped = float(np.mean(np.abs(audio) > 0.98))
+    dur = len(audio) / RATE
+    q = min(snr, 40.0) / 10.0                       # 0..4
+    q -= 20.0 * clipped                             # clipping is very bad
+    if dur < 0.3 or dur > 2.5:
+        q -= 1.5                                    # mis-tap or a long ramble
+    return q
+
+
+_decoded = {}
+
+
+def _reference(refs, word=""):
+    """Builds the reference clip for one word from the parent's recordings.
+
+    The more words the parent has recorded, the better this gets: from all
+    of them we pick, for this word, the cleanest recordings and the ones
+    that share sounds with it (so the model hears the parent say those
+    letters), up to MAX_REF_SECONDS. The clip is cached per chosen set.
+    """
     refs = [r for r in refs if r.get("text") and r.get("wav")][:MAX_REFS]
     if not refs:
         raise ValueError("no reference recordings")
-    key = hashlib.sha1(json.dumps(refs, sort_keys=True).encode()).hexdigest()[:16]
+    cands = []
+    for r in refs:
+        h = hashlib.sha1(r["wav"].encode()).hexdigest()
+        if h not in _decoded:
+            a = _highpass(_trim(_decode(r["wav"])))
+            if len(a):
+                a = a / (np.max(np.abs(a)) or 1) * 0.9
+            _decoded[h] = (a, _quality(a))
+        a, q = _decoded[h]
+        if len(a) < RATE * 0.15:
+            continue  # a mis-tap: skip it
+        cands.append((r["text"].strip(), h, a, q))
+    if not cands:
+        raise ValueError("the recordings are too short")
+    want = _letters(word)
+
+    def rank(c):
+        shared = len(want & _letters(c[0]))
+        return c[3] + 1.5 * shared
+
+    chosen, total = [], 0.0
+    for c in sorted(cands, key=rank, reverse=True):
+        if chosen and total + len(c[2]) / RATE > MAX_REF_SECONDS:
+            continue
+        chosen.append(c)
+        total += len(c[2]) / RATE + 0.35
+    key = "v3-" + hashlib.sha1("|".join(c[1] for c in chosen).encode()).hexdigest()[:16]
     os.makedirs(REF_DIR, exist_ok=True)
     path = os.path.join(REF_DIR, f"{key}.wav")
-    texts = [r["text"].strip() for r in refs]
     if not os.path.exists(path):
         parts = []
-        for r in refs:
-            a = _trim(_decode(r["wav"]))
-            if len(a) < RATE * 0.15:
-                raise ValueError(f"recording of {r['text']} is too short")
-            parts += [a / (np.max(np.abs(a)) or 1) * 0.9, np.zeros(int(RATE * 0.35), np.float32)]
-        sf.write(path, np.concatenate(parts), RATE, subtype="PCM_16")
-    return path, " ".join(texts)
+        for c in chosen:
+            parts += [c[2], np.zeros(int(RATE * 0.35), np.float32)]
+        sf.write(path, np.concatenate(parts).astype(np.float32), RATE, subtype="PCM_16")
+    print(f"  {word}: reference from {len(chosen)} of {len(cands)} recordings, {total:.1f}s", flush=True)
+    return path, " ".join(c[0] for c in chosen)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -122,7 +194,7 @@ class Handler(BaseHTTPRequestHandler):
             word = str(req.get("word", "")).strip()
             if not word or len(word) > 40:
                 return self._json(400, {"error": "word missing or too long"})
-            ref, ref_text = _reference(req.get("refs") or [])
+            ref, ref_text = _reference(req.get("refs") or [], word)
         except (ValueError, KeyError, json.JSONDecodeError) as e:
             return self._json(400, {"error": str(e)})
         except Exception as e:  # unreadable audio etc.

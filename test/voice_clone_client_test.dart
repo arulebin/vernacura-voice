@@ -61,7 +61,7 @@ void main() {
   });
 
   group('clone', () {
-    test('sends refs (at most 5) as base64 WAV and the word', () async {
+    test('sends refs (at most VoiceCloneClient.maxReferences) as base64 WAV and the word', () async {
       late Map<String, dynamic> body;
       late http.Request sent;
       final c = VoiceCloneClient(
@@ -75,14 +75,14 @@ void main() {
           );
         }),
       );
-      final refs = _refs(7);
+      final refs = _refs(VoiceCloneClient.maxReferences + 2);
       final out = await c.clone(refs: refs, word: 'தண்ணீர்');
       expect(sent.method, 'POST');
       expect(sent.url.path, '/clone');
       expect(sent.headers['Content-Type'], startsWith('application/json'));
       expect(body['word'], 'தண்ணீர்');
       final sentRefs = body['refs'] as List;
-      expect(sentRefs, hasLength(5));
+      expect(sentRefs, hasLength(VoiceCloneClient.maxReferences));
       expect(sentRefs.first['text'], 'சொல்0');
       expect(base64Decode(sentRefs.first['wav'] as String), refs.first.wav);
       expect(isCompactWav(out), isTrue);

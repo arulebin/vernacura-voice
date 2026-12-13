@@ -68,7 +68,7 @@ class VoiceCloneClient {
   final Duration healthTimeout;
 
   /// Most references sent per word.
-  static const maxReferences = 5;
+  static const maxReferences = 30;
 
   Uri _uri(String path) => Uri.parse('$_base$path');
 
