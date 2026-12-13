@@ -114,3 +114,24 @@ Uint8List encodeWav(Float32List pcm, [int rate = targetRate]) {
   }
   return out.buffer.asUint8List();
 }
+
+/// The first [ms] milliseconds of speech in [wavBytes], as a 16 kHz mono
+/// WAV: leading silence is cut the way the scorer trims a reference, and
+/// the end fades out over 10 ms so it does not click. Null when the
+/// recording holds no speech or cannot be read.
+Uint8List? firstSpeechWav(List<int> wavBytes, {int ms = 300}) {
+  try {
+    final pcm = wavToPcm16k(Uint8List.fromList(wavBytes));
+    final speech = trimSilence(pcm, targetRate, padMs: 0);
+    if (speech.isEmpty || ms <= 0) return null;
+    final n = (targetRate * ms / 1000).round().clamp(1, speech.length);
+    final out = Float32List.fromList(Float32List.sublistView(speech, 0, n));
+    final fade = (targetRate * 0.01).round().clamp(0, n);
+    for (var i = 0; i < fade; i++) {
+      out[n - 1 - i] *= i / fade;
+    }
+    return encodeWav(out);
+  } on Object {
+    return null;
+  }
+}
