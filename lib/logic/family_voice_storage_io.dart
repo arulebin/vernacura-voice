@@ -93,8 +93,11 @@ class FileFamilyVoiceStorage implements FamilyVoiceStorage {
 
   @override
   Future<void> clear() async {
-    final dir = _dir ??
-        Directory('${(await getApplicationDocumentsDirectory()).path}/family_voice');
+    final dir =
+        _dir ??
+        Directory(
+          '${(await getApplicationDocumentsDirectory()).path}/family_voice',
+        );
     if (await dir.exists()) await dir.delete(recursive: true);
   }
 }

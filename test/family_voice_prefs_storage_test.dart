@@ -64,8 +64,10 @@ void main() {
     });
 
     test('parses only its own keys', () {
-      expect(PrefsFamilyVoiceStorage.parseKey('fv.kid_cat_ta.2'),
-          ('kid_cat_ta', 2));
+      expect(PrefsFamilyVoiceStorage.parseKey('fv.kid_cat_ta.2'), (
+        'kid_cat_ta',
+        2,
+      ));
       expect(PrefsFamilyVoiceStorage.parseKey('fv.kid_cat_ta.extra'), isNull);
       expect(PrefsFamilyVoiceStorage.parseKey('familyVoice.generated'), isNull);
       expect(PrefsFamilyVoiceStorage.parseKey('fv.x'), isNull);
@@ -164,7 +166,8 @@ void main() {
 
     test('a full browser storage makes save return false', () async {
       final store = FamilyVoiceStore.withStorage(
-          PrefsFamilyVoiceStorage(store: kv, budgetChars: 1000));
+        PrefsFamilyVoiceStorage(store: kv, budgetChars: 1000),
+      );
       expect(await store.save('kid_cat_ta', _take(1)), isFalse);
       expect(store.has('kid_cat_ta'), isFalse);
     });
@@ -193,8 +196,9 @@ void main() {
       expect(store.hasOwnRecording('kid_dog_ta'), isFalse);
 
       final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getStringList(FamilyVoiceStore.generatedPrefKey),
-          ['kid_dog_ta']);
+      expect(prefs.getStringList(FamilyVoiceStore.generatedPrefKey), [
+        'kid_dog_ta',
+      ]);
       final reopened = newStore();
       await reopened.load();
       expect(reopened.isGenerated('kid_dog_ta'), isTrue);
@@ -220,8 +224,12 @@ void main() {
 
     test('a failed generated save does not mark the word', () async {
       final store = FamilyVoiceStore.withStorage(
-          PrefsFamilyVoiceStorage(store: kv, budgetChars: 100));
-      expect(await store.save('kid_dog_ta', _take(2), generated: true), isFalse);
+        PrefsFamilyVoiceStorage(store: kv, budgetChars: 100),
+      );
+      expect(
+        await store.save('kid_dog_ta', _take(2), generated: true),
+        isFalse,
+      );
       expect(store.generated.value, isEmpty);
     });
 

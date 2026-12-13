@@ -5,6 +5,7 @@ import 'package:vernacura/logic/language_service.dart';
 import 'package:vernacura/ui/design/components.dart';
 import 'package:vernacura/ui/practice/family_voice_audio.dart';
 import 'package:vernacura/ui/practice/family_voice_recorder.dart';
+import 'package:vernacura/ui/practice/voice_clone_card.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 
@@ -184,7 +185,8 @@ class _FamilyVoicePageState extends State<FamilyVoicePage> {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     return ListenableBuilder(
-      listenable: Listenable.merge([_store.recorded, _store.sampleVoices]),
+      listenable: Listenable.merge(
+          [_store.recorded, _store.sampleVoices, _store.generated]),
       builder: (context, _) {
         final items = _items;
         final done = _store.countRecorded(items.map((i) => i.voiceKey));
@@ -218,6 +220,11 @@ class _FamilyVoicePageState extends State<FamilyVoicePage> {
               const Gap(AphSpace.md),
               _sampleCard(context),
             ],
+            // Hidden unless the voice server on this laptop answers.
+            VoiceCloneCard(
+              items: [for (final s in _sets) ...s.items],
+              store: _store,
+            ),
             const Gap(AphSpace.md),
             ChoiceGroup<String>(
               label: tr('What to record', 'எதைப் பதிவு செய்வது'),
@@ -389,6 +396,10 @@ class _FamilyVoicePageState extends State<FamilyVoicePage> {
                       ),
                     ],
                   ),
+                if (has && !recording && _store.isGenerated(key)) ...[
+                  const Gap(AphSpace.xxs),
+                  const MadeFromVoiceTag(),
+                ],
                 if (sample && !recording) ...[
                   const Gap(AphSpace.xxs),
                   const SampleVoiceTag(),

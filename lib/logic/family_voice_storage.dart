@@ -163,7 +163,8 @@ class PrefsFamilyVoiceStorage implements FamilyVoiceStorage {
     final adding = encoded.fold<int>(0, (n, s) => n + s.length);
     if (await _usedChars(except: stem) + adding > budgetChars) {
       throw const FamilyVoiceStorageFull(
-          'Family Voice storage in this browser is full.');
+        'Family Voice storage in this browser is full.',
+      );
     }
     // Keep the old takes so a refused write can be undone.
     final old = <String, String>{};
