@@ -18,6 +18,7 @@ import 'dart:typed_data';
 import 'dsp.dart';
 import 'dtw.dart';
 import 'mfcc.dart';
+import 'mismatch.dart';
 
 /// Distance at or below `good` scores 100, at or above `bad` scores 0.
 const scoring = (good: 2.09, bad: 3.0);
@@ -35,6 +36,10 @@ class Cohort {
     (n: 19, good: 0.146, bad: -0.119),
   ];
 }
+
+/// The "great" band starts here (see [band]); no "where it went wrong" at or
+/// above it.
+const greatScore = 75;
 
 /// `uncertain` when the score is within this many points of the 50 pass mark.
 const uncertainBand = 8;
@@ -86,6 +91,7 @@ class ScoreResult {
     this.bestWarp,
     this.uncertain = false,
     this.bestRefExtra = false,
+    this.mismatch,
   });
 
   final ScoreStatus status;
@@ -110,6 +116,10 @@ class ScoreResult {
 
   /// The best match was an approved child attempt, not the parent's voice.
   final bool bestRefExtra;
+
+  /// Where in the word the attempt sounded most different (approximate),
+  /// only for scores below [greatScore] when one stretch clearly stands out.
+  final Mismatch? mismatch;
 
   bool get isOk => status == ScoreStatus.ok;
 }
@@ -246,7 +256,26 @@ ScoreResult scoreAttempt(Float32List attemptPcm, List<Reference> refs,
     bestWarp: warps[best.warpIndex],
     uncertain: isUncertain(score),
     bestRefExtra: refs.isNotEmpty && refs[best.refIndex].extra,
+    mismatch: score < greatScore && best.distance.isFinite
+        ? mismatchFor(warped[best.warpIndex], refs[best.refIndex], rate: rate)
+        : null,
   );
+}
+
+/// Where [attempt] (features at its best warp) differs most from [ref]:
+/// one DTW with the path, then [localiseMismatch] over the reference's
+/// speech frames (its silence padding left out). Null when nothing stands
+/// out.
+Mismatch? mismatchFor(Features attempt, Reference ref, {int rate = targetRate}) {
+  final aligned = dtwPath(attempt, ref.feats);
+  if (aligned.path.isEmpty) return null;
+  final m = ref.feats.length;
+  final bounds = speechBounds(ref.pcm, rate);
+  final hop = mfccDefaults.hop;
+  final from = bounds == null ? 0 : (bounds.from / hop).floor();
+  final to = bounds == null ? m : (bounds.to / hop).ceil();
+  return localiseMismatch(aligned.path,
+      refFrames: m, speechFrom: from.clamp(0, m), speechTo: to.clamp(0, m));
 }
 
 /// True when the attempt's pitch sounds like an adult talking over the child.

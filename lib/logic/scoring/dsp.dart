@@ -141,3 +141,26 @@ Float32List concat(List<Float32List> chunks) {
   }
   return out;
 }
+
+/// Where the sound is in [samples]: the first and one-past-last sample of
+/// the frames [trimSilence] would keep, with no padding. Null when there is
+/// no sound at all.
+({int from, int to})? speechBounds(
+  Float32List samples,
+  int rate, {
+  double rangeDb = 35,
+  double floorDb = -55,
+}) {
+  final fl = frameLevels(samples, rate);
+  final levels = fl.levels;
+  if (levels.isEmpty) return null;
+  final peak = levels.reduce(math.max);
+  final threshold = math.max(peak - rangeDb, floorDb);
+  final first = levels.indexWhere((l) => l >= threshold);
+  if (first < 0) return null;
+  var last = levels.length - 1;
+  while (last > first && levels[last] < threshold) {
+    last--;
+  }
+  return (from: first * fl.size, to: math.min(samples.length, (last + 1) * fl.size));
+}

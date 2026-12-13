@@ -29,6 +29,7 @@ import 'package:vernacura/logic/voice_intent.dart';
 import 'package:vernacura/logic/voice_recorder.dart';
 import 'package:vernacura/ui/design/components.dart';
 import 'package:vernacura/ui/practice/kid_rewards.dart';
+import 'package:vernacura/ui/practice/mismatch_hint_card.dart';
 import 'package:vernacura/ui/practice/practice_safety.dart';
 import 'package:vernacura/ui/practice/therapist_summary_card.dart';
 import 'package:vernacura/ui/practice/voice_note_card.dart';
@@ -88,11 +89,15 @@ class _Result {
     required this.spoken,
     required this.method,
     this.tricky = const [],
+    this.mismatch,
   });
   final double score;
   final String spoken;
   final String method;
   final List<String> tricky;
+
+  /// Where an on-device try sounded most different (approximate).
+  final Mismatch? mismatch;
 }
 
 class _PracticeSessionPageState extends State<PracticeSessionPage> {
@@ -411,6 +416,7 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
         score: r.score!.toDouble(),
         spoken: '',
         method: 'on-device',
+        mismatch: r.mismatch,
       ));
     } catch (e) {
       if (!mounted) return;
@@ -536,6 +542,7 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
     // Persist each attempt; failures are non-fatal (offline queue in
     // Firestore will retry).
     if (persist) _persistAttempt(r, hints);
+    if (_child && r.method == 'on-device') noteChildTry(_item, r.score, r.mismatch);
     final band = ScoreBand.of(r.score);
     if (speak && ComfortSettings.instance.autoReadAloud.value && !_measure) {
       _speech.speakText(_selfBaseline && _band != null
@@ -780,7 +787,8 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
         previousBest: _bestTry[_index]?.score.round(),
         maxTries: _maxTries,
       );
-      final scored = _Result(score: r.score!.toDouble(), spoken: '', method: 'on-device');
+      final scored = _Result(
+          score: r.score!.toDouble(), spoken: '', method: 'on-device', mismatch: r.mismatch);
       _commit(scored, speak: false);
       final shownAt = DateTime.now();
       await _speech.speakTextAndWait(_lineText(fb.line));
@@ -1508,6 +1516,7 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
                 ]
               else
                 _ResultCard(result: r, item: item, praise: _praise(ScoreBand.of(r.score), r.score)),
+              if (_child) ?mismatchHintFor(item, r.score, r.mismatch),
               const Gap(AphSpace.md),
             ],
             if (_undoVisible) ...[
@@ -1624,6 +1633,7 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
           ],
           _ResultCard(result: r, item: item, praise: _praise(ScoreBand.of(r.score), r.score)),
         ],
+        if (answered && _child) ?mismatchHintFor(item, r.score, r.mismatch),
       ],
     );
   }

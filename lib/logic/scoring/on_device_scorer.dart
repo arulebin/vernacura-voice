@@ -7,7 +7,10 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show compute;
 
+import 'mismatch.dart';
 import 'score.dart';
+
+export 'mismatch.dart' show Mismatch, WordPart;
 import 'wav.dart';
 
 /// What the practice screen needs from one scored attempt.
@@ -22,6 +25,7 @@ class OnDeviceScore {
     this.absScore,
     this.cohortSize = 0,
     this.cohortUsed = false,
+    this.mismatch,
   });
 
   final ScoreStatus status;
@@ -44,6 +48,13 @@ class OnDeviceScore {
   /// The attempt sounds like the reference speaker themself (for example the
   /// parent saying the word over the child).
   final bool sameVoice;
+
+  /// Approximately where in the word the attempt sounded most different
+  /// from the best-matching reference: only when [score] is below
+  /// [greatScore] and one stretch clearly stands out. Positions are
+  /// fractions of the reference's speech, so they apply to any take of the
+  /// same word.
+  final Mismatch? mismatch;
 
   bool get isOk => status == ScoreStatus.ok;
 }
@@ -86,6 +97,7 @@ OnDeviceScore _run(_Job job) {
     absScore: s.absScore,
     cohortSize: s.cohortSize,
     cohortUsed: s.cohortUsed,
+    mismatch: s.mismatch,
   );
 }
 

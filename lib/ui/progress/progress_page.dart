@@ -6,6 +6,8 @@ import 'package:vernacura/data/models/usermodel.dart';
 import 'package:vernacura/logic/language_service.dart';
 import 'package:vernacura/logic/locator.dart';
 import 'package:vernacura/logic/self_baseline_feedback.dart';
+import 'package:vernacura/logic/sound_profile.dart';
+import 'package:vernacura/ui/progress/sounds_to_work_on.dart';
 import 'package:vernacura/ui/design/components.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -223,6 +225,8 @@ class ProgressBody extends StatelessWidget {
                   ),
                 ],
                 ],
+                if (!forTherapist && ConditionPacks.forUser(user).forChildren)
+                  SoundsToWorkOn(profile: SoundProfile.of(user.uid)),
                 SectionHeader(tr('Recent sessions', 'சமீபத்திய அமர்வுகள்')),
                 if (sessions.isEmpty)
                   EmptyState(
