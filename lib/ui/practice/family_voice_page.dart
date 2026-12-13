@@ -3,6 +3,7 @@ import 'package:vernacura/data/learning/practice_catalog.dart';
 import 'package:vernacura/logic/family_voice_store.dart';
 import 'package:vernacura/logic/language_service.dart';
 import 'package:vernacura/ui/design/components.dart';
+import 'package:vernacura/ui/practice/family_voice_audio.dart';
 import 'package:vernacura/ui/practice/family_voice_recorder.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
@@ -10,7 +11,8 @@ import 'package:flutter/material.dart';
 /// Family Voice: Amma/Appa (or, for an adult, a family member or carer)
 /// record the practice words in their own voice. Practice then plays that
 /// voice instead of the phone's, and "Copy the voice" scores against it.
-/// Recordings never leave the phone. What can be recorded comes from the
+/// Recordings never leave the device (files on a phone, the browser's
+/// local storage on the web). What can be recorded comes from the
 /// person's condition pack (`ConditionPack.familyVoiceSets`).
 class FamilyVoicePage extends StatefulWidget {
   const FamilyVoicePage({super.key});
@@ -88,11 +90,7 @@ class _FamilyVoicePageState extends State<FamilyVoicePage> {
     if (model == null) return;
     try {
       await _player.stop();
-      await _player.play(
-        model.isAsset
-            ? AssetSource(model.path.replaceFirst('assets/', ''))
-            : DeviceFileSource(model.path),
-      );
+      await _player.play(familyModelSource(model));
       if (mounted) setState(() => _playingKey = key);
     } catch (_) {
       if (mounted) setState(() => _playingKey = null);
@@ -185,24 +183,6 @@ class _FamilyVoicePageState extends State<FamilyVoicePage> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    if (!_store.isSupported) {
-      return AphScaffold(
-        title: tr('Family Voice', 'குடும்பக் குரல்'),
-        children: [
-          EmptyState(
-            icon: Icons.phone_android_rounded,
-            title: tr(
-              'Available in the phone app',
-              'தொலைபேசி செயலியில் மட்டும்',
-            ),
-            message: tr(
-              'Recordings are kept on the phone, so this needs the Android or iOS app.',
-              'பதிவுகள் தொலைபேசியிலேயே இருக்கும்; Android/iOS செயலி தேவை.',
-            ),
-          ),
-        ],
-      );
-    }
     return ListenableBuilder(
       listenable: Listenable.merge([_store.recorded, _store.sampleVoices]),
       builder: (context, _) {
@@ -228,8 +208,8 @@ class _FamilyVoicePageState extends State<FamilyVoicePage> {
               alignment: Alignment.centerLeft,
               child: StatusPill(
                 label: tr(
-                  'Stays on this phone — never uploaded',
-                  'இந்தத் தொலைபேசியிலேயே இருக்கும் — பதிவேற்றப்படாது',
+                  'Stays on this device — never uploaded',
+                  'இந்தச் சாதனத்திலேயே இருக்கும் — பதிவேற்றப்படாது',
                 ),
                 icon: Icons.lock_rounded,
               ),

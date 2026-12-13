@@ -269,7 +269,8 @@ class _FamilyVoiceRecorderSheetState extends State<FamilyVoiceRecorderSheet> {
     try {
       await _player.stop();
       final done = _player.onPlayerComplete.first;
-      await _player.play(BytesSource(Uint8List.fromList(bytes)));
+      await _player.play(
+          BytesSource(Uint8List.fromList(bytes), mimeType: 'audio/wav'));
       await Future.any([
         done,
         ?until,

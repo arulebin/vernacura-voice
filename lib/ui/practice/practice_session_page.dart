@@ -23,6 +23,7 @@ import 'package:vernacura/logic/utterance_recorder.dart';
 import 'package:vernacura/logic/voice_commands.dart';
 import 'package:vernacura/logic/voice_recorder.dart';
 import 'package:vernacura/ui/design/components.dart';
+import 'package:vernacura/ui/practice/family_voice_audio.dart';
 import 'package:vernacura/ui/practice/kid_rewards.dart';
 import 'package:vernacura/ui/practice/practice_safety.dart';
 import 'package:vernacura/ui/practice/voice_note_card.dart';
@@ -392,7 +393,7 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
   Future<Source?> _modelSource(PracticeItem item) async {
     final m = await _family.modelFor(item.voiceKey);
     if (m != null) {
-      return m.isAsset ? AssetSource(m.path.replaceFirst('assets/', '')) : DeviceFileSource(m.path);
+      return familyModelSource(m);
     }
     final ref = item.referenceAudio;
     return ref != null ? AssetSource(ref.replaceFirst('assets/', '')) : null;
