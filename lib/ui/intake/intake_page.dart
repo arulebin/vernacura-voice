@@ -2,10 +2,12 @@ import 'package:vernacura/data/intake/condition.dart';
 import 'package:vernacura/data/intake/intake_questions.dart';
 import 'package:vernacura/data/learning/packs/condition_packs.dart';
 import 'package:vernacura/data/learning/practice_catalog.dart';
+import 'package:vernacura/logic/claude_client.dart';
 import 'package:vernacura/logic/intake_engine.dart';
 import 'package:vernacura/logic/language_service.dart';
 import 'package:vernacura/logic/locator.dart';
 import 'package:vernacura/ui/design/components.dart';
+import 'package:vernacura/ui/intake/intake_conversation_page.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -27,7 +29,16 @@ class IntakePage extends StatefulWidget {
     this.who,
     this.age = 0,
     this.fromSignUp = false,
+    this.client,
+    this.voice,
   });
+
+  /// The online helper for "Talk it through"; defaults to
+  /// [ClaudeClient.shared]. Without a key only the tap path is offered.
+  final ClaudeClient? client;
+
+  /// Speech for the spoken intake (a fake in tests).
+  final IntakeVoice? voice;
 
   /// "Who is this for?", already answered on sign-up step 2.
   final String? who;
@@ -52,6 +63,11 @@ class _IntakePageState extends State<IntakePage> {
   int _pos = 0;
   IntakeResult? _result;
   bool _saving = false;
+
+  /// How the questions are answered: null = not chosen yet (only offered
+  /// when the helper is available), 'talk' or 'tap'.
+  late String? _mode =
+      (widget.client ?? ClaudeClient.shared).available ? null : 'tap';
   String? _error;
 
   List<IntakeQuestion> get _seq => IntakeEngine.visible(_answers)
@@ -69,6 +85,30 @@ class _IntakePageState extends State<IntakePage> {
     } else {
       setState(() => _pos++);
     }
+  }
+
+  /// Spoken intake finished: same result screen and save as tapping.
+  void _talkFinished(Answers a) => setState(() {
+        _answers = {..._answers, ...a};
+        _mode = 'tap';
+        _pos = (_seq.length - 1).clamp(0, 1 << 20);
+        _result = IntakeEngine.evaluate(_answers);
+      });
+
+  /// Spoken intake failed or stopped: continue with the buttons from the
+  /// first question still unanswered.
+  void _talkFallback(Answers a) {
+    setState(() {
+      _answers = {..._answers, ...a};
+      _mode = 'tap';
+      final seq = _seq;
+      final i = seq.indexWhere((q) => !_answers.containsKey(q.id));
+      _pos = i < 0 ? (seq.length - 1).clamp(0, 1 << 20) : i;
+    });
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+      content: Text(tr("Let's continue with the buttons. Your answers are kept.",
+          'பொத்தான்களுடன் தொடரலாம். உங்கள் பதில்கள் சேமிக்கப்பட்டுள்ளன.')),
+    ));
   }
 
   void _back() {
@@ -120,6 +160,18 @@ class _IntakePageState extends State<IntakePage> {
 
   @override
   Widget build(BuildContext context) {
+    if (_mode == null) return _chooseMode(context);
+    if (_mode == 'talk') {
+      return IntakeConversationView(
+        initial: _answers,
+        client: widget.client,
+        voice: widget.voice,
+        name: _userName(),
+        actions: _actions,
+        onFinished: _talkFinished,
+        onFallback: _talkFallback,
+      );
+    }
     final atStart = _result == null && _pos == 0;
     return PopScope(
       canPop: atStart && !widget.fromSignUp,
@@ -138,6 +190,58 @@ class _IntakePageState extends State<IntakePage> {
           ),
         ]
       : null;
+
+  /// Only used to keep the name out of what is sent to the helper.
+  static String _userName() {
+    try {
+      return Locator.userDatabaseService.currentUser.value?.name ?? '';
+    } catch (_) {
+      return ''; // services not set up (tests)
+    }
+  }
+
+  /// "Talk it through (recommended)" or "Tap the answers".
+  Widget _chooseMode(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    Widget choice(String key, IconData icon, String title, String sub) => Padding(
+          padding: const EdgeInsets.only(bottom: AphSpace.sm),
+          child: AphCard(
+            onTap: () => setState(() => _mode = key),
+            semanticLabel: title,
+            child: Row(children: [
+              Icon(icon, size: 40, color: AphColors.primary),
+              const Gap(AphSpace.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: t.titleLarge),
+                    Text(sub, style: t.bodyLarge),
+                  ],
+                ),
+              ),
+            ]),
+          ),
+        );
+    return AphScaffold(
+      title: tr('A few questions', 'சில கேள்விகள்'),
+      showBack: !widget.fromSignUp,
+      actions: _actions,
+      children: [
+        Text(tr('How would you like to answer?', 'எப்படிப் பதில் சொல்ல விரும்புகிறீர்கள்?'),
+            style: t.headlineSmall),
+        const Gap(AphSpace.lg),
+        choice('talk', Icons.record_voice_over_rounded,
+            tr('Talk it through (recommended)', 'பேசிச் சொல்லுங்கள் (பரிந்துரை)'),
+            tr('A kind helper asks, you answer by voice. About 5 minutes.',
+                'ஒரு உதவியாளர் கேட்பார், நீங்கள் பேசிப் பதில் சொல்லலாம். சுமார் 5 நிமிடம்.')),
+        choice('tap', Icons.touch_app_rounded,
+            tr('Tap the answers', 'பதில்களைத் தொடுங்கள்'),
+            tr('One question per screen, with big buttons.',
+                'ஒரு திரையில் ஒரு கேள்வி, பெரிய பொத்தான்களுடன்.')),
+      ],
+    );
+  }
 
   Widget _question(BuildContext context) {
     final t = Theme.of(context).textTheme;
