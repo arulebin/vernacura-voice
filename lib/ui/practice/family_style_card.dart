@@ -1,16 +1,43 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
+import 'package:vernacura/data/learning/practice_catalog.dart';
 import 'package:vernacura/logic/claude_client.dart';
+import 'package:vernacura/logic/family_line_voice.dart';
 import 'package:vernacura/logic/family_style.dart';
+import 'package:vernacura/logic/family_voice_store.dart';
 import 'package:vernacura/logic/language_service.dart';
 import 'package:vernacura/logic/speech_service.dart';
+import 'package:vernacura/logic/voice_clone_client.dart';
 import 'package:vernacura/ui/design/components.dart';
+import 'package:vernacura/ui/practice/voice_clone_card.dart'
+    show VoiceCloneCard, cloneReferenceItems;
 
 /// "How we talk at home": the parent types (or says) a few things they say
 /// to their child; the online helper rewrites the app's spoken practice
 /// lines in that way of talking. The parent hears and edits each line, then
 /// uses them or goes back to the usual lines.
 class FamilyStyleCard extends StatefulWidget {
-  const FamilyStyleCard({super.key, this.style, this.client});
+  const FamilyStyleCard({
+    super.key,
+    this.style,
+    this.client,
+    this.voiceItems = const [],
+    this.lineVoice,
+    this.store,
+  });
+
+  /// The Family Voice words, to find the parent's own recordings for
+  /// "Say these in my voice".
+  final List<PracticeItem> voiceItems;
+
+  /// Defaults to [FamilyLineVoice.instance].
+  final FamilyLineVoice? lineVoice;
+
+  /// Defaults to [FamilyVoiceStore.instance].
+  final FamilyVoiceStore? store;
 
   /// Defaults to [FamilyStyle.instance].
   final FamilyStyle? style;
@@ -25,6 +52,13 @@ class FamilyStyleCard extends StatefulWidget {
 class _FamilyStyleCardState extends State<FamilyStyleCard> {
   FamilyStyle get _style => widget.style ?? FamilyStyle.instance;
   ClaudeClient get _client => widget.client ?? ClaudeClient.shared;
+  FamilyLineVoice get _voice => widget.lineVoice ?? FamilyLineVoice.instance;
+  FamilyVoiceStore get _store => widget.store ?? FamilyVoiceStore.instance;
+
+  final _player = AudioPlayer();
+
+  /// Whether the voice server answered (checked once, quietly).
+  bool _serverUp = false;
 
   final List<TextEditingController> _phrases = [];
   final _petName = TextEditingController();
@@ -46,6 +80,34 @@ class _FamilyStyleCardState extends State<FamilyStyleCard> {
     for (final c in [_petName, _place]) {
       c.addListener(_changed);
     }
+    _voice.load();
+    if (widget.voiceItems.isNotEmpty) {
+      _voice.client.isAvailable().then((ok) {
+        if (mounted) setState(() => _serverUp = ok);
+      });
+    }
+  }
+
+  List<PracticeItem> get _refItems =>
+      cloneReferenceItems(widget.voiceItems, _store);
+
+  /// "Say these in my voice": shown when the voice server runs and the
+  /// parent recorded at least three words themselves.
+  bool get _canClone =>
+      _serverUp && _refItems.length >= VoiceCloneCard.minReferences;
+
+  /// Makes a clip of each line practice would speak (pet name filled in)
+  /// that has none yet. Runs in [FamilyLineVoice], so it keeps going when
+  /// this card scrolls away.
+  Future<void> _sayInMyVoice() async {
+    final refs = <CloneReference>[];
+    for (final i in _refItems) {
+      final wav = await _store.bytesFor(i.voiceKey);
+      if (wav != null) refs.add((text: i.target, wav: wav));
+    }
+    if (refs.length < VoiceCloneCard.minReferences) return;
+    if (_voice.usePhoneVoice) await _voice.setUsePhoneVoice(false);
+    await _voice.generate(lines: familyLineTexts(_style), refs: refs);
   }
 
   void _changed() => setState(() {});
@@ -69,6 +131,7 @@ class _FamilyStyleCardState extends State<FamilyStyleCard> {
     for (final c in [..._phrases, _petName, _place, ...?_preview?.values]) {
       c.dispose();
     }
+    _player.dispose();
     super.dispose();
   }
 
@@ -132,6 +195,10 @@ class _FamilyStyleCardState extends State<FamilyStyleCard> {
     final p = _preview;
     if (p == null) return;
     await _style.useLines({for (final e in p.entries) e.key: e.value.text});
+    // Lines the parent changed no longer match their clips: make them again.
+    if (_voice.hasClips && !_voice.usePhoneVoice && _canClone) {
+      unawaited(_sayInMyVoice());
+    }
     if (!mounted) return;
     setState(() => _preview = null);
     showAphSnack(
@@ -148,9 +215,99 @@ class _FamilyStyleCardState extends State<FamilyStyleCard> {
     setState(() => _preview = null);
   }
 
+  /// Plays [line] as practice would: the parent's clip when one says
+  /// exactly this text, else the phone's voice.
   void _play(String line) {
-    SpeechService.shared
-        .speakText(FamilyStyle.fillName(line, _petName.text), language: 'ta-IN');
+    unawaited(sayFamilyLine(
+      FamilyStyle.fillName(line, _petName.text),
+      voice: _voice,
+      playAndWait: _playClip,
+      tts: (t) => SpeechService.shared.speakText(t, language: 'ta-IN'),
+    ));
+  }
+
+  Future<bool> _playClip(List<int> wav) async {
+    try {
+      await SpeechService.shared.stopSpeaking();
+      await _player.stop();
+      final done = _player.onPlayerComplete.first;
+      await _player.play(BytesSource(Uint8List.fromList(wav)));
+      await done.timeout(const Duration(seconds: 15));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// "in your voice" when a clip says exactly this line.
+  bool _hasClip(String key, String line) =>
+      !_voice.usePhoneVoice &&
+      _voice.clipForKey(key, FamilyStyle.fillName(line, _style.petName)) !=
+          null;
+
+  Widget _myVoiceSection() {
+    final t = Theme.of(context).textTheme;
+    return ValueListenableBuilder<LineClipProgress?>(
+      valueListenable: _voice.progress,
+      builder: (context, prog, _) {
+        final stale = _voice.staleLines(familyLineTexts(_style)).length;
+        final children = <Widget>[];
+        if (_canClone && (stale > 0 || prog != null)) {
+          children.add(AphButton.secondary(
+            key: const ValueKey('fs_my_voice'),
+            label: prog != null
+                ? tr('Making them in your voice…', 'உங்கள் குரலில் உருவாகின்றன…')
+                : tr('Say these in my voice', 'என் குரலில் சொல்லவைக்கவும்'),
+            icon: prog != null
+                ? Icons.hourglass_top_rounded
+                : Icons.record_voice_over_rounded,
+            onPressed: prog == null ? _sayInMyVoice : null,
+          ));
+          if (prog != null) {
+            children.add(Padding(
+              padding: const EdgeInsets.only(top: AphSpace.xs),
+              child: Text(
+                tr('${prog.done} of ${prog.total}', '${prog.total} இல் ${prog.done}'),
+                key: const ValueKey('fs_my_voice_progress'),
+                style: t.bodySmall,
+              ),
+            ));
+          }
+          if (_voice.failed && prog == null) {
+            children.add(Text(
+              tr('Some lines could not be made. Try again.',
+                  'சில வரிகளை உருவாக்க முடியவில்லை. மீண்டும் முயலுங்கள்.'),
+              style: t.bodySmall,
+            ));
+          }
+          children.add(const Gap(AphSpace.xs));
+        }
+        if (_voice.hasClips) {
+          children.add(SwitchListTile(
+            key: const ValueKey('fs_phone_voice'),
+            contentPadding: EdgeInsets.zero,
+            title: Text(tr('Use the phone voice instead',
+                'தொலைபேசிக் குரலையே பயன்படுத்து')),
+            value: _voice.usePhoneVoice,
+            onChanged: (on) => _voice.setUsePhoneVoice(on),
+          ));
+          children.add(Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: const ValueKey('fs_delete_clips'),
+              onPressed: prog == null ? _voice.deleteAll : null,
+              icon: const Icon(Icons.delete_outline_rounded),
+              label: Text(tr('Delete the lines in my voice',
+                  'என் குரலில் உள்ள வரிகளை நீக்கு')),
+            ),
+          ));
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children,
+        );
+      },
+    );
   }
 
   Widget _phraseField(int i) => Padding(
@@ -200,6 +357,17 @@ class _FamilyStyleCardState extends State<FamilyStyleCard> {
                                 lines[e.key] ?? e.value.tamil, _style.petName),
                             style: Theme.of(context).textTheme.titleMedium,
                           ),
+                          if (_hasClip(e.key, lines[e.key] ?? e.value.tamil))
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: StatusPill(
+                                key: ValueKey('fs_clip_${e.key}'),
+                                label: tr('in your voice', 'உங்கள் குரலில்'),
+                                icon: Icons.graphic_eq_rounded,
+                                color: AphColors.accent,
+                                soft: AphColors.accentSoft,
+                              ),
+                            ),
                         ],
                       ),
               ),
@@ -221,9 +389,10 @@ class _FamilyStyleCardState extends State<FamilyStyleCard> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    return ValueListenableBuilder<Map<String, String>>(
-      valueListenable: _style.lines,
-      builder: (context, active, _) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([_style.lines, _voice.changes]),
+      builder: (context, _) {
+        final active = _style.lines.value;
         final preview = _preview;
         return Column(
           key: const ValueKey('family_style_card'),
@@ -271,6 +440,7 @@ class _FamilyStyleCardState extends State<FamilyStyleCard> {
                       ),
                       const Gap(AphSpace.sm),
                       ..._previewList(active, editable: false),
+                      _myVoiceSection(),
                       AphButton.ghost(
                         key: const ValueKey('fs_usual'),
                         label: tr('Back to the usual lines', 'வழக்கமான வரிகளுக்கே'),

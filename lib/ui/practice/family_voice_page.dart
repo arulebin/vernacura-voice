@@ -273,7 +273,7 @@ class _FamilyVoicePageState extends State<FamilyVoicePage> {
             // own way of talking.
             if (_child) ...[
               const Gap(AphSpace.md),
-              const FamilyStyleCard(),
+              FamilyStyleCard(voiceItems: [for (final s in _sets) ...s.items]),
             ],
           ],
         );

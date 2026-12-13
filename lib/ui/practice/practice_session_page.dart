@@ -8,6 +8,7 @@ import 'package:vernacura/data/learning/practice_catalog.dart';
 import 'package:vernacura/data/models/practice_record.dart';
 import 'package:vernacura/logic/comfort_settings.dart';
 import 'package:vernacura/logic/command_listener.dart';
+import 'package:vernacura/logic/family_line_voice.dart';
 import 'package:vernacura/logic/family_style.dart';
 import 'package:vernacura/logic/family_voice_store.dart';
 import 'package:vernacura/logic/hands_free_rules.dart';
@@ -264,6 +265,7 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
     super.initState();
     _checkAcoustic();
     FamilyStyle.instance.load();
+    FamilyLineVoice.instance.load();
     if (_selfBaseline) _loadHistory();
     if (_phase == _Phase.prompt) _onItemShown();
   }
@@ -546,9 +548,19 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
     if (_child && r.method == 'on-device') noteChildTry(_item, r.score, r.mismatch);
     final band = ScoreBand.of(r.score);
     if (speak && ComfortSettings.instance.autoReadAloud.value && !_measure) {
-      _speech.speakText(_selfBaseline && _band != null
-          ? SelfBaselineFeedback.messageFor(_band!, LanguageService.currentLanguage).title
-          : _styledPraise(r.score) ?? _praise(band, r.score));
+      final styled = _selfBaseline && _band != null ? null : _styledPraise(r.score);
+      if (styled != null) {
+        unawaited(sayFamilyLine(
+          styled,
+          voice: FamilyLineVoice.instance,
+          playAndWait: (wav) => _playAndWait(BytesSource(wav)),
+          tts: (t) => _speech.speakText(t),
+        ));
+      } else {
+        _speech.speakText(_selfBaseline && _band != null
+            ? SelfBaselineFeedback.messageFor(_band!, LanguageService.currentLanguage).title
+            : _praise(band, r.score));
+      }
     }
   }
 
@@ -579,7 +591,17 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
       mounted && token == _turnToken && !_paused && _phase == _Phase.prompt;
 
   /// Speaks the child-facing line [key] (see [FamilyStyle.defaults]).
-  Future<void> _say(String key) => _speech.speakTextAndWait(_line(key));
+  Future<void> _say(String key) => _sayLine(_line(key));
+
+  /// Speaks [text] and completes when it has finished: in the parent's own
+  /// voice when a clip of exactly this line was made ("Say these in my
+  /// voice"), else the phone's voice.
+  Future<void> _sayLine(String text) => sayFamilyLine(
+        text,
+        voice: FamilyLineVoice.instance,
+        playAndWait: (wav) => _playAndWait(BytesSource(wav)),
+        tts: (t) => _speech.speakTextAndWait(t),
+      );
 
   /// The line for [key]: in a child's session in Tamil, the family's own
   /// wording when the parent made one ("Speaks like the family"); otherwise
@@ -792,7 +814,7 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
           score: r.score!.toDouble(), spoken: '', method: 'on-device', mismatch: r.mismatch);
       _commit(scored, speak: false);
       final shownAt = DateTime.now();
-      await _speech.speakTextAndWait(_lineText(fb.line));
+      await _sayLine(_lineText(fb.line));
       if (!mounted || token != _turnToken) return;
 
       // The parent's command: spoken, or a tap on one of the buttons.
