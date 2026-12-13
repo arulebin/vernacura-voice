@@ -3,6 +3,7 @@ import 'package:vernacura/data/learning/practice_catalog.dart';
 import 'package:vernacura/logic/family_voice_store.dart';
 import 'package:vernacura/logic/language_service.dart';
 import 'package:vernacura/ui/design/components.dart';
+import 'package:vernacura/ui/practice/family_style_card.dart';
 import 'package:vernacura/ui/practice/family_voice_recorder.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
@@ -281,6 +282,12 @@ class _FamilyVoicePageState extends State<FamilyVoicePage> {
                 ],
               ),
             ),
+            // Children's packs: the spoken practice lines in the family's
+            // own way of talking.
+            if (_child) ...[
+              const Gap(AphSpace.md),
+              const FamilyStyleCard(),
+            ],
           ],
         );
       },
