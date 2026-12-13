@@ -94,6 +94,12 @@ void main() {
           reason: 'two-word phrases are asked up to age 5');
     });
 
+    test('the age band stays asked (and kept) once answered', () {
+      final a = {'who': 'child', 'c_age': '3to4'};
+      expect(ids(a), contains('c_age'));
+      expect(IntakeEngine.prune(a)['c_age'], '3to4');
+    });
+
     test('adult asks what happened; stroke → aphasia pack', () {
       expect(ids({'who': 'adult'}), ['who', 'event']);
       expect(IntakeEngine.evaluate(strokeMild()).condition, Condition.adultAphasia);

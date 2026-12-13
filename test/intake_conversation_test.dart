@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -184,11 +183,12 @@ void main() {
               proposed: [
                 ['c_first_words', '18to24m'],
                 ['c_phrases', 'notyet'],
+                ['c_understand', 'yes', 'low'],
               ],
               confirm: true),
-          _turn('Thank you. Does he follow simple instructions?', ask: 'c_understand'),
+          _turn('Thank you. How much does the family understand?', ask: 'c_family'),
           _turn('Got it.', proposed: [
-            ['c_understand', 'yes'],
+            ['c_family', 'usually'],
           ], confirm: true),
           _turn('Okay, tell me again.'),
         ]),
@@ -199,10 +199,12 @@ void main() {
       expect(c.answers.containsKey('c_phrases'), isFalse);
       expect(await c.confirm(true), IntakeStep.talk);
       expect(c.answers['c_phrases'], 'notyet');
-      expect(c.askId, 'c_understand');
+      expect(c.answers['c_understand'], 'yes',
+          reason: 'a Yes to the read-back confirms guesses too');
+      expect(c.askId, 'c_family');
       expect(await c.reply('yes'), IntakeStep.confirm);
       expect(await c.confirm(false), IntakeStep.talk);
-      expect(c.answers.containsKey('c_understand'), isFalse);
+      expect(c.answers.containsKey('c_family'), isFalse);
     });
 
     test('an emergency answer stops the conversation', () async {

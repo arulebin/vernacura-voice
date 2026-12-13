@@ -98,7 +98,11 @@ int? childAge(Answers a) {
   };
 }
 
-bool _childNeedsAge(Answers a) => isChild(a) && childAge(a) == null;
+/// The band is asked when the profile has no age. It must not depend on
+/// `c_age` itself, or the question would hide (and be pruned) as soon as it
+/// is answered.
+bool _childNeedsAge(Answers a) =>
+    isChild(a) && (int.tryParse(a['age'] ?? '') ?? 0) <= 0;
 
 /// Two-word phrases are asked up to age 5; older children are assumed past
 /// that milestone (the intelligibility questions still catch problems).

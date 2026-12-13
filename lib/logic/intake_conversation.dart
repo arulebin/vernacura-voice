@@ -449,12 +449,15 @@ class IntakeConversation {
     lastReply = r;
     lastSay = r.say;
     history.add(IntakeTurn(fromHelper: true, text: r.say));
-    suggested = {for (final p in r.unsure) p.id: p.value};
-    if (r.confirm && r.sure.isNotEmpty) {
-      pending = r.sure;
+    if (r.confirm && r.proposals.isNotEmpty) {
+      // The line reads these back and asks "did I get that right?": a Yes
+      // confirms all of them, guesses included.
+      suggested = const {};
+      pending = r.proposals;
       _setAsk(r.askId);
       return step = IntakeStep.confirm;
     }
+    suggested = {for (final p in r.unsure) p.id: p.value};
     _apply(r.sure);
     if (_afterApply()) return step;
     _setAsk(r.askId);
