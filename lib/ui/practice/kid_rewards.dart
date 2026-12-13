@@ -149,7 +149,7 @@ class KidRewardCard extends StatelessWidget {
             if (correct && newStar)
               const StarBurst()
             else
-              Text(correct ? '⭐' : '💪', style: const TextStyle(fontSize: 96)),
+              Text(correct ? '⭐' : '💪', style: const TextStyle(fontSize: 72)),
             const Gap(AphSpace.xs),
             Text(
               correct

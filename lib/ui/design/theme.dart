@@ -15,9 +15,11 @@ abstract final class AphTheme {
   static TextTheme _textTheme() {
     // Body is 18 rather than 16: the audience is older and many have
     // reduced acuity after stroke. Line height 1.45 for readability.
+    // Every size 10% under the original scale: the first sizes felt too big
+    // on a phone. "Larger text" in Settings still scales up from here.
     TextStyle f(double size, FontWeight w, {double h = 1.3, Color? c}) =>
         GoogleFonts.figtree(
-          fontSize: size,
+          fontSize: size * 0.9,
           fontWeight: w,
           height: h,
           color: c ?? AphColors.ink,

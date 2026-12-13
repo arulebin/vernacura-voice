@@ -1152,10 +1152,29 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
         if (_child) Center(child: StarCounter(stars: _stars)),
       ],
       bottom: _handsFreeOn
-          ? _CommandBar(
-              answered: answered,
-              paused: _paused,
-              onTap: _tap,
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (!_paused)
+                  _MicStrip(
+                    state: _mic,
+                    onPressed: () {
+                      if (_mic == MicState.listening) {
+                        _utter.stop();
+                      } else if (_mic == MicState.idle) {
+                        _turn();
+                      }
+                    },
+                    idleLabel: tr('Tap to hear the word again', 'வார்த்தையை மீண்டும் கேட்க தட்டவும்'),
+                    listeningLabel: tr('Listening for your child…', 'குழந்தை சொல்வதைக் கேட்கிறது…'),
+                    processingLabel: tr('Checking…', 'சரிபார்க்கிறது…'),
+                  ),
+                _CommandBar(
+                  answered: answered,
+                  paused: _paused,
+                  onTap: _tap,
+                ),
+              ],
             )
           : answered
           ? Row(
@@ -1184,7 +1203,13 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
                 ),
               ],
             )
-          : null,
+          : _MicStrip(
+              state: _mic,
+              onPressed: _onMic,
+              idleLabel: tr('Tap and speak', 'தட்டி பேசுங்கள்'),
+              listeningLabel: tr('Listening… tap when done', 'கேட்கிறது… முடிந்ததும் தட்டவும்'),
+              processingLabel: tr('Checking…', 'சரிபார்க்கிறது…'),
+            ),
       children: [
         StepProgress(current: _index + 1, total: _items.length),
         if (_pack.restCue case final rest?) ...[
@@ -1292,30 +1317,19 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
           ] else ...[
             if (answered) ...[
               if (kid)
-                KidRewardCard(
-                  key: ValueKey('reward_${item.id}_${identityHashCode(r)}'),
-                  correct: PracticeRewards.isCorrect(r.score),
-                  newStar: _newStar,
-                )
+                ...[
+                  KidRewardCard(
+                    key: ValueKey('reward_${item.id}_${identityHashCode(r)}'),
+                    correct: PracticeRewards.isCorrect(r.score),
+                    newStar: _newStar,
+                  ),
+                  const Gap(AphSpace.sm),
+                  _TryScore(score: r.score, tryNo: _tryNo),
+                ]
               else
                 _ResultCard(result: r, item: item, praise: _praise(ScoreBand.of(r.score), r.score)),
               const Gap(AphSpace.md),
-            ] else
-              Center(
-                child: MicButton(
-                  state: _mic,
-                  onPressed: () {
-                    if (_mic == MicState.listening) {
-                      _utter.stop();
-                    } else if (_mic == MicState.idle) {
-                      _turn();
-                    }
-                  },
-                  idleLabel: tr('Tap to hear the word again', 'வார்த்தையை மீண்டும் கேட்க தட்டவும்'),
-                  listeningLabel: tr('Listening for your child…', 'குழந்தை சொல்வதைக் கேட்கிறது…'),
-                  processingLabel: tr('Checking…', 'சரிபார்க்கிறது…'),
-                ),
-              ),
+            ],
             if (_undoVisible) ...[
               const Gap(AphSpace.sm),
               FeedbackBanner(
@@ -1363,15 +1377,6 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
             ),
           ],
         ] else if (!answered) ...[
-          Center(
-            child: MicButton(
-              state: _mic,
-              onPressed: _onMic,
-              idleLabel: tr('Tap and speak', 'தட்டி பேசுங்கள்'),
-              listeningLabel: tr('Listening… tap when done', 'கேட்கிறது… முடிந்ததும் தட்டவும்'),
-              processingLabel: tr('Checking…', 'சரிபார்க்கிறது…'),
-            ),
-          ),
           if (_mic == MicState.listening && !_useAcoustic)
             ValueListenableBuilder<String>(
               valueListenable: _speech.partial,
@@ -1950,6 +1955,106 @@ class _SelfBaselineCard extends StatelessWidget {
 }
 
 /// Buttons for every spoken command, so a noisy room never blocks practice.
+/// The microphone, kept in the fixed bottom bar so it is always on screen:
+/// a round button and what it is doing now.
+class _MicStrip extends StatelessWidget {
+  const _MicStrip({
+    required this.state,
+    required this.onPressed,
+    required this.idleLabel,
+    required this.listeningLabel,
+    required this.processingLabel,
+  });
+
+  final MicState state;
+  final VoidCallback? onPressed;
+  final String idleLabel;
+  final String listeningLabel;
+  final String processingLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final listening = state == MicState.listening;
+    final busy = state == MicState.processing;
+    final label = listening ? listeningLabel : busy ? processingLabel : idleLabel;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(AphSpace.md, AphSpace.xs, AphSpace.md, AphSpace.xs),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 56,
+            height: 56,
+            child: busy
+                ? const Padding(
+                    padding: EdgeInsets.all(14),
+                    child: CircularProgressIndicator(strokeWidth: 3),
+                  )
+                : IconButton.filled(
+                    key: const ValueKey('mic_strip'),
+                    tooltip: label,
+                    style: IconButton.styleFrom(
+                      backgroundColor: listening ? AphColors.danger : AphColors.primary,
+                      foregroundColor: Colors.white,
+                    ),
+                    iconSize: 28,
+                    icon: Icon(listening ? Icons.stop_rounded : Icons.mic_rounded),
+                    onPressed: onPressed,
+                  ),
+          ),
+          const Gap(AphSpace.sm),
+          Expanded(
+            child: Semantics(
+              liveRegion: true,
+              child: Text(label, style: t.titleSmall),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The score of this try, under the child's star: the number, its band and
+/// which try it was, so the parent sees how close each try came.
+class _TryScore extends StatelessWidget {
+  const _TryScore({required this.score, required this.tryNo});
+
+  final double score;
+  final int tryNo;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final band = ScoreBand.of(score);
+    return Center(
+      child: Container(
+        key: const ValueKey('try_score'),
+        padding: const EdgeInsets.symmetric(horizontal: AphSpace.md, vertical: AphSpace.xs),
+        decoration: BoxDecoration(
+          color: band.soft,
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(band.icon, color: band.color, size: 20),
+            const Gap(AphSpace.xs),
+            Text('${score.round()} / 100',
+                style: t.titleMedium?.copyWith(color: band.color)),
+            const Gap(AphSpace.xs),
+            Text('· ${band.label}', style: t.bodyMedium?.copyWith(color: band.color)),
+            if (tryNo > 0) ...[
+              const Gap(AphSpace.xs),
+              Text(tr('· try $tryNo', '· முயற்சி $tryNo'), style: t.bodySmall),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _CommandBar extends StatelessWidget {
   const _CommandBar({required this.answered, required this.paused, required this.onTap});
 
