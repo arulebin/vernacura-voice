@@ -28,4 +28,14 @@ void main() {
     expect(withExtra.referencePitch, parentPitch);
     expect(plain.referencePitch, parentPitch);
   });
+
+  test('where it went wrong comes back from the isolate, only below great', () async {
+    // மீன் against பால்: the words differ most at the end (ன் vs ல்).
+    final off = await scoreOnDevice(attemptWav: _wav('meen-1'), referenceWavs: [_wav('paal-1')]);
+    expect(off.score!, lessThan(greatScore));
+    expect(off.mismatch?.part, WordPart.end);
+    final same = await scoreOnDevice(attemptWav: _wav('paal-2'), referenceWavs: [_wav('paal-1')]);
+    expect(same.score!, greaterThanOrEqualTo(greatScore));
+    expect(same.mismatch, isNull);
+  });
 }

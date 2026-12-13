@@ -135,3 +135,47 @@ Uint8List? firstSpeechWav(List<int> wavBytes, {int ms = 300}) {
     return null;
   }
 }
+
+/// A stretch of the speech in [wavBytes], as a 16 kHz mono WAV: [from] and
+/// [to] are fractions (0..1) of the speech with silence trimmed the way
+/// the scorer trims it, so they line up with a [Mismatch]'s positions.
+/// Widened evenly to at least [minMs] (when the speech is that long), with
+/// 10 ms fades at both ends so it does not click. Null when the recording
+/// holds no speech, cannot be read, or the range is empty.
+Uint8List? speechSegmentWav(List<int> wavBytes,
+    {required double from, required double to, int minMs = 300}) {
+  try {
+    final pcm = wavToPcm16k(Uint8List.fromList(wavBytes));
+    final speech = trimSilence(pcm, targetRate, padMs: 0);
+    if (speech.isEmpty || !(to > from)) return null;
+    final len = speech.length;
+    var a = (from.clamp(0.0, 1.0) * len).round();
+    var b = (to.clamp(0.0, 1.0) * len).round();
+    final want = (targetRate * minMs / 1000).round().clamp(0, len);
+    if (b - a < want) {
+      final grow = want - (b - a);
+      a -= grow ~/ 2;
+      b += grow - grow ~/ 2;
+      if (a < 0) {
+        b -= a;
+        a = 0;
+      }
+      if (b > len) {
+        a -= b - len;
+        b = len;
+      }
+      a = a.clamp(0, len);
+    }
+    if (b <= a) return null;
+    final out = Float32List.fromList(Float32List.sublistView(speech, a, b));
+    final n = out.length;
+    final fade = (targetRate * 0.01).round().clamp(0, n ~/ 2);
+    for (var i = 0; i < fade; i++) {
+      out[i] *= i / fade;
+      out[n - 1 - i] *= i / fade;
+    }
+    return encodeWav(out);
+  } on Object {
+    return null;
+  }
+}
