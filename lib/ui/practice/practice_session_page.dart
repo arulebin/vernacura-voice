@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show File;
 
 import 'package:vernacura/data/intake/intake_questions.dart' show StartLevel;
 import 'package:vernacura/data/learning/letter_training_data.dart';
@@ -16,7 +17,8 @@ import 'package:vernacura/logic/locator.dart';
 import 'package:vernacura/logic/self_baseline_feedback.dart';
 import 'package:vernacura/logic/practice_rewards.dart';
 import 'package:vernacura/logic/scoring/on_device_scorer.dart';
-import 'package:vernacura/logic/scoring/score.dart' show ScoreStatus;
+import 'package:vernacura/logic/scoring/score.dart' show ScoreStatus, looksLikeParent;
+import 'package:vernacura/logic/scoring/wav.dart' show firstSpeechWav;
 import 'package:vernacura/logic/speech_service.dart';
 import 'package:vernacura/logic/utterance_detector.dart';
 import 'package:vernacura/logic/utterance_recorder.dart';
@@ -30,6 +32,7 @@ import 'package:vernacura/ui/practice/family_voice_page.dart' show SampleVoiceTa
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:path_provider/path_provider.dart';
 
 /// Opens a practice session after the pack's safety step (oral-cancer
 /// pack: safety line / care-team confirmation). Returns when the person
@@ -120,6 +123,10 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
   _Result? _current;
   String? _error;
   final Map<int, _Result> _best = {};
+
+  /// Best real try per word, for the "better than before" line: a parent's
+  /// "correct" (score 100) is shown and saved, but never counts here.
+  final Map<int, _Result> _bestTry = {};
   final Set<String> _trickyAll = {};
 
   /// Hints (cueing-ladder rungs) used per answered hidden-word item.
@@ -363,7 +370,10 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
       final ref = await _referenceFor(_item);
       final family = ref.family ? ref.takes : null;
       final r = await scoreOnDevice(
-          attemptWav: bytes, referenceWavs: ref.takes, cohortWavs: await _cohortFor(_item));
+          attemptWav: bytes,
+          referenceWavs: ref.takes,
+          cohortWavs: await _cohortFor(_item),
+          extraWavs: ref.extras ?? const []);
       if (!mounted) return;
       if (!r.isOk) {
         setState(() {
@@ -410,14 +420,23 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
   /// first (both takes), else a sample voice, else the bundled recording.
   /// [family] is true only for the parent's own voice, so the "parent
   /// talking over the child" check never runs against a sample voice.
-  Future<({List<List<int>> takes, bool family})> _referenceFor(PracticeItem item) async {
+  /// [extras] are tries the parent marked correct for this word; null when
+  /// the reference is not from Family Voice (nothing to save them with).
+  Future<({List<List<int>> takes, bool family, List<List<int>>? extras})> _referenceFor(
+      PracticeItem item) async {
     if (widget.kind == PracticeKind.phonetic || _child) {
       final refs = await _family.referencesFor(item.voiceKey);
-      if (refs.takes.isNotEmpty) return (takes: refs.takes, family: !refs.sample);
+      if (refs.takes.isNotEmpty) {
+        return (
+          takes: refs.takes,
+          family: !refs.sample,
+          extras: await _family.extrasFor(item.voiceKey),
+        );
+      }
     }
     if (item.referenceAudio != null) {
       final asset = (await rootBundle.load(item.referenceAudio!)).buffer.asUint8List();
-      return (takes: <List<int>>[asset], family: false);
+      return (takes: <List<int>>[asset], family: false, extras: null);
     }
     throw StateError('No reference recording for this item.');
   }
@@ -493,6 +512,8 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
           PracticeRewards.isCorrect(r.score) &&
           (prev == null || !PracticeRewards.isCorrect(prev.score));
       if (prev == null || r.score > prev.score) _best[_index] = r;
+      final prevTry = _bestTry[_index];
+      if (prevTry == null || r.score > prevTry.score) _bestTry[_index] = r;
       _trickyAll.addAll(r.tricky);
       if (_item.hideTarget) {
         // Hints only build up within an item, so keep the highest.
@@ -552,30 +573,71 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
   /// records the phone's own voice.
   Future<void> _playModelAndWait(ModelMode mode) async {
     final item = _item;
-    if (mode == ModelMode.firstSound && item.firstSound.trim().isNotEmpty) {
-      await _speech.speakTextAndWait(item.firstSound, language: item.locale);
-      await Future<void>.delayed(const Duration(milliseconds: 400));
-    }
     final source = await _modelSource(item);
-    if (source != null) {
-      try {
-        await _speech.stopSpeaking();
-        await _player.stop();
-        await _player.setPlaybackRate(mode == ModelMode.slow ? 0.8 : 1.0);
-        final done = _player.onPlayerComplete.first;
-        await _player.play(source);
-        await done.timeout(const Duration(seconds: 10));
-        return;
-      } catch (_) {
-        /* fall through to the phone's voice */
-      } finally {
-        try {
-          await _player.setPlaybackRate(1.0);
-        } catch (_) {}
+    if (mode == ModelMode.firstSound) {
+      // The start of the recording itself; the phone's voice reads the
+      // first sound only when there is no recording to cut it from.
+      final cue = source == null ? null : await _firstSoundSource(item);
+      if (cue != null && await _playAndWait(cue)) {
+        await Future<void>.delayed(HandsFreeRules.firstSoundPause);
+      } else if (item.firstSound.trim().isNotEmpty) {
+        await _speech.speakTextAndWait(item.firstSound, language: item.locale);
+        await Future<void>.delayed(HandsFreeRules.firstSoundPause);
       }
+    }
+    if (source != null &&
+        await _playAndWait(source, rate: mode == ModelMode.slow ? 0.8 : 1.0)) {
+      return;
     }
     await _speech.speakTextAndWait(item.chunks?.join(', ') ?? item.target,
         language: item.locale, rate: mode == ModelMode.slow ? 0.3 : null);
+  }
+
+  /// Plays [source] to the end. False if it could not be played.
+  Future<bool> _playAndWait(Source source, {double rate = 1.0}) async {
+    try {
+      await _speech.stopSpeaking();
+      await _player.stop();
+      await _player.setPlaybackRate(rate);
+      final done = _player.onPlayerComplete.first;
+      await _player.play(source);
+      await done.timeout(const Duration(seconds: 10));
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      try {
+        await _player.setPlaybackRate(1.0);
+      } catch (_) {}
+    }
+  }
+
+  /// The first-sound cue cut from the model recording: its first 300 ms of
+  /// speech, as a temp file (one per word, made once). Null when there is
+  /// no recording or no speech in it.
+  final _firstSoundFiles = <String, String>{};
+  Future<Source?> _firstSoundSource(PracticeItem item) async {
+    final key = item.voiceKey;
+    try {
+      var path = _firstSoundFiles[key];
+      if (path == null) {
+        final m = await _family.modelFor(key);
+        final asset = m == null ? item.referenceAudio : (m.isAsset ? m.path : null);
+        final List<int> bytes = asset != null
+            ? (await rootBundle.load(asset)).buffer.asUint8List()
+            : await File(m!.path).readAsBytes();
+        final cut = firstSpeechWav(bytes, ms: HandsFreeRules.firstSoundMs);
+        if (cut == null) return null;
+        final dir = await getTemporaryDirectory();
+        final f = File('${dir.path}/first_${FamilyVoiceStore.fileNameFor(key)}');
+        await f.writeAsBytes(cut, flush: true);
+        path = _firstSoundFiles[key] = f.path;
+      }
+      return DeviceFileSource(path);
+    } catch (e) {
+      debugPrint('[hf] first sound cue failed: $e');
+      return null;
+    }
   }
 
   SessionCommand? _sessionCommand(VoiceCommand? c) => switch (c) {
@@ -596,15 +658,30 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
       _undoVisible = false;
     });
     try {
-      // Measure the room once per session: the mic then listens relative to
-      // it, so a loud hall never blocks practice; it only shows a tip.
-      if (_gate.floorDb == null) {
-        final floor = await _utter.measureNoise();
-        _gate.calibrate(floor);
-        debugPrint('[hf] room floor ${floor.toStringAsFixed(1)} dBFS');
-        if (mounted) setState(() => _noisyRoom = floor > -45);
+      // Check the room before every try. Too loud: say so kindly, wait and
+      // check again a few times, then pause. The first reading also sets
+      // the floor the mic listens relative to.
+      final room = await waitForQuiet(
+        measure: () async {
+          final db = await _utter.measureNoise(d: HandsFreeRules.noiseMeasure);
+          if (_gate.floorDb == null) _gate.calibrate(db);
+          debugPrint('[hf] room ${db.toStringAsFixed(1)} dBFS');
+          if (mounted) setState(() => _noisyRoom = db > -45);
+          return db;
+        },
+        onNoisy: (_) => _say("It's a bit noisy. Let's wait a moment.",
+            'கொஞ்சம் சத்தமா இருக்கு. கொஞ்ச நேரம் காத்திருக்கலாம்.'),
+        wait: (d) => Future<void>.delayed(d),
+        alive: () => _turnAlive(token),
+      );
+      if (room == NoiseCheck.paused && _turnAlive(token)) {
+        _pause();
+        setState(() => _error = tr(
+            'It is too noisy to hear your child. Find a quieter spot, then tap Continue.',
+            'குழந்தை சொல்வது கேட்கும் அளவுக்கு அமைதி இல்லை. அமைதியான இடத்துக்குச் சென்று, பிறகு தொடரவும்.'));
+        return;
       }
-      if (!_turnAlive(token)) return;
+      if (room != NoiseCheck.quiet || !_turnAlive(token)) return;
       await _playModelAndWait(mode);
       if (!_turnAlive(token)) return;
       await Future<void>.delayed(HandsFreeRules.micDelay);
@@ -629,7 +706,10 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
       setState(() => _mic = MicState.processing);
       final ref = await _referenceFor(_item);
       final r = await scoreOnDevice(
-          attemptWav: rec.wav!, referenceWavs: ref.takes, cohortWavs: await _cohortFor(_item));
+          attemptWav: rec.wav!,
+          referenceWavs: ref.takes,
+          cohortWavs: await _cohortFor(_item),
+          extraWavs: ref.extras ?? const []);
       debugPrint('[hf] score ${r.status.name} ${r.score} (target-only ${r.absScore}, '
           'other words ${r.cohortSize}, cohort ${r.cohortUsed}) sameVoice=${r.sameVoice}');
       if (!_turnAlive(token)) return;
@@ -648,7 +728,11 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
         }
         return;
       }
-      if (_child && ref.family && r.sameVoice) {
+      // The parent talking over the child: their own voice, or (when the
+      // setting is on) a grown-up's pitch against the parent's takes.
+      final grownUpPitch = ComfortSettings.instance.pitchCheck.value &&
+          looksLikeParent(r.pitch, r.referencePitch, HandsFreeRules.parentPitchFactor);
+      if (_child && ref.family && (r.sameVoice || grownUpPitch)) {
         _overlaps++;
         setState(() => _mic = MicState.idle);
         await _say('Let the little one say it.', 'குட்டி சொல்லட்டும்.');
@@ -662,7 +746,7 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
         score: r.score!,
         tryNo: _tryNo,
         uncertain: r.uncertain,
-        previousBest: _best[_index]?.score.round(),
+        previousBest: _bestTry[_index]?.score.round(),
         maxTries: _maxTries,
       );
       final scored = _Result(score: r.score!.toDouble(), spoken: '', method: 'on-device');
@@ -696,7 +780,8 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
         case TurnStep.tryAgain:
           _turn(mode: cmd == SessionCommand.again ? ModelMode.full : fb.nextMode);
         case TurnStep.markCorrect:
-          await _markCorrect(token, scored, fb);
+          await _markCorrect(token, scored, fb,
+              attemptWav: ref.extras != null ? rec.wav : null);
       }
     } on UtteranceRecorderException catch (e) {
       if (!mounted || token != _turnToken) return;
@@ -726,8 +811,11 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
   }
 
   /// The parent said (or tapped) "correct": it counts as 100, with Undo on
-  /// offer for a few seconds before it is saved.
-  Future<void> _markCorrect(int token, _Result scored, TryFeedback fb) async {
+  /// offer for a few seconds before it is saved. Once saved, [attemptWav]
+  /// is kept as an extra reference for the word. The 100 never becomes the
+  /// word's best for "better than before" ([_bestTry]).
+  Future<void> _markCorrect(int token, _Result scored, TryFeedback fb,
+      {List<int>? attemptWav}) async {
     final kept = _best[_index];
     final override = _Result(score: 100, spoken: '', method: 'parent-marked');
     _undo = Completer<bool>();
@@ -744,6 +832,7 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
     setState(() => _undoVisible = false);
     if (!undone) {
       _persistAttempt(override, _item.hideTarget ? _cue : 0);
+      if (attemptWav != null) _family.saveExtra(_item.voiceKey, attemptWav);
       _next();
       return;
     }
@@ -1324,7 +1413,8 @@ class _PracticeSessionPageState extends State<PracticeSessionPage> {
                     newStar: _newStar,
                   ),
                   const Gap(AphSpace.sm),
-                  _TryScore(score: r.score, tryNo: _tryNo),
+                  if (ComfortSettings.instance.showTryScore.value)
+                    _TryScore(score: r.score, tryNo: _tryNo),
                 ]
               else
                 _ResultCard(result: r, item: item, praise: _praise(ScoreBand.of(r.score), r.score)),

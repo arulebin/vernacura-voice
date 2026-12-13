@@ -67,4 +67,67 @@ void main() {
     expect(endSessionAfterOddSound(1), isFalse);
     expect(endSessionAfterOddSound(2), isTrue);
   });
+
+  group('waitForQuiet', () {
+    // Runs the check with fake levels; records what was said and waited.
+    Future<(NoiseCheck, int, List<Duration>)> run(List<double> levels,
+        {bool Function()? alive}) async {
+      var i = 0;
+      var noisy = 0;
+      final waits = <Duration>[];
+      final r = await waitForQuiet(
+        measure: () async => levels[i++],
+        onNoisy: (_) async => noisy++,
+        wait: (d) async => waits.add(d),
+        alive: alive,
+      );
+      return (r, noisy, waits);
+    }
+
+    test('a quiet room goes straight on', () async {
+      final (r, noisy, waits) = await run([-50]);
+      expect(r, NoiseCheck.quiet);
+      expect(noisy, 0);
+      expect(waits, isEmpty);
+    });
+
+    test('exactly at the limit counts as quiet', () async {
+      expect((await run([HandsFreeRules.noiseDb])).$1, NoiseCheck.quiet);
+    });
+
+    test('noisy, then quiet on a recheck', () async {
+      final (r, noisy, waits) = await run([-20, -25, -50]);
+      expect(r, NoiseCheck.quiet);
+      expect(noisy, 2);
+      expect(waits, [HandsFreeRules.noiseRecheck, HandsFreeRules.noiseRecheck]);
+    });
+
+    test('still noisy after every recheck pauses', () async {
+      final (r, noisy, waits) = await run([-20, -20, -20, -20, -50]);
+      expect(r, NoiseCheck.paused);
+      expect(noisy, HandsFreeRules.noiseRechecks);
+      expect(waits, hasLength(HandsFreeRules.noiseRechecks));
+    });
+
+    test('stops when the turn is cancelled', () async {
+      var live = true;
+      var i = 0;
+      final r = await waitForQuiet(
+        measure: () async => -20,
+        onNoisy: (_) async {
+          if (++i == 2) live = false;
+        },
+        wait: (_) async {},
+        alive: () => live,
+      );
+      expect(r, NoiseCheck.cancelled);
+    });
+
+    test('uses the prototype numbers', () {
+      expect(HandsFreeRules.noiseDb, -35);
+      expect(HandsFreeRules.noiseMeasure, const Duration(seconds: 1));
+      expect(HandsFreeRules.noiseRecheck, const Duration(seconds: 5));
+      expect(HandsFreeRules.noiseRechecks, 3);
+    });
+  });
 }

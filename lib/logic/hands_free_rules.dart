@@ -14,6 +14,7 @@
 //   moves on kindly.
 // - an odd sound (a cough, or crying far longer than the word): skip the
 //   word; the second one in a session ends it warmly.
+// - a noisy room: wait and check again a few times, then pause.
 
 import 'scoring/score.dart' show band;
 
@@ -36,6 +37,24 @@ class HandsFreeRules {
   /// word starts, even when the command window ends early (no recogniser,
   /// or it gave up at once). Otherwise the child sees it for a blink.
   static const feedbackHold = Duration(milliseconds: 2500);
+
+  /// Before each try the room is measured for [noiseMeasure]; above
+  /// [noiseDb] dBFS the child hears a kind line and the room is checked
+  /// again every [noiseRecheck], up to [noiseRechecks] times, then the
+  /// session pauses.
+  static const noiseDb = -35.0;
+  static const noiseMeasure = Duration(seconds: 1);
+  static const noiseRecheck = Duration(seconds: 5);
+  static const noiseRechecks = 3;
+
+  /// Played as the first-sound cue: this much of the model's speech, then
+  /// a pause, then the whole word.
+  static const firstSoundMs = 300;
+  static const firstSoundPause = Duration(milliseconds: 400);
+
+  /// Pitch check: an attempt below the parent's pitch times this sounds
+  /// like a grown-up talking over the child.
+  static const parentPitchFactor = 1.2;
 
   static const silencesToMoveOn = 2;
   static const oddSoundsToEnd = 2;
@@ -167,3 +186,32 @@ bool moveOnAfterSilence(int silencesInARow) =>
 /// [HandsFreeRules.oddSoundsToEnd] in one session.
 bool endSessionAfterOddSound(int oddSoundsInSession) =>
     oddSoundsInSession >= HandsFreeRules.oddSoundsToEnd;
+
+/// The result of [waitForQuiet].
+enum NoiseCheck { quiet, paused, cancelled }
+
+/// The noise check before a try: measure the room; while it is louder than
+/// [HandsFreeRules.noiseDb], call [onNoisy] (say the kind line), [wait] and
+/// measure again, up to [HandsFreeRules.noiseRechecks] times. Still loud
+/// after that: paused. [alive] false at any point: cancelled.
+Future<NoiseCheck> waitForQuiet({
+  required Future<double> Function() measure,
+  required Future<void> Function(double db) onNoisy,
+  required Future<void> Function(Duration d) wait,
+  bool Function()? alive,
+}) async {
+  bool live() => alive == null || alive();
+  var db = await measure();
+  if (!live()) return NoiseCheck.cancelled;
+  if (!(db > HandsFreeRules.noiseDb)) return NoiseCheck.quiet;
+  for (var i = 0; i < HandsFreeRules.noiseRechecks; i++) {
+    await onNoisy(db);
+    if (!live()) return NoiseCheck.cancelled;
+    await wait(HandsFreeRules.noiseRecheck);
+    if (!live()) return NoiseCheck.cancelled;
+    db = await measure();
+    if (!live()) return NoiseCheck.cancelled;
+    if (!(db > HandsFreeRules.noiseDb)) return NoiseCheck.quiet;
+  }
+  return NoiseCheck.paused;
+}
