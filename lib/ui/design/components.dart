@@ -6,13 +6,30 @@ import 'package:vernacura/logic/speech_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'ask_yes_no.dart';
 import 'tokens.dart';
+
+export 'ask_yes_no.dart' show askYesNo, AskYesNoVoice, YesNoDialog;
 
 export 'tokens.dart';
 
 // ─────────────────────────────────────────────────────────────────────────
 //  Layout
 // ─────────────────────────────────────────────────────────────────────────
+
+/// Extra room at the end of every [AphScaffold] list below it, so floating
+/// buttons (the shell's voice button) never cover the last item.
+class FabClearance extends InheritedWidget {
+  const FabClearance({super.key, required this.height, required super.child});
+
+  final double height;
+
+  static double of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<FabClearance>()?.height ?? 0;
+
+  @override
+  bool updateShouldNotify(FabClearance old) => old.height != height;
+}
 
 /// Standard page: safe areas, centred max-width column, consistent gutter.
 /// Use [slivers]-free [children] for simple scrolling pages.
@@ -46,15 +63,17 @@ class AphScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final fab = FabClearance.of(context);
     Widget content = body ??
         ListView(
-          padding: padding ??
-              const EdgeInsets.fromLTRB(
-                AphSpace.gutter,
-                AphSpace.xs,
-                AphSpace.gutter,
-                AphSpace.xxl,
-              ),
+          padding: (padding ??
+                  const EdgeInsets.fromLTRB(
+                    AphSpace.gutter,
+                    AphSpace.xs,
+                    AphSpace.gutter,
+                    AphSpace.xxl,
+                  )) +
+              EdgeInsets.only(bottom: fab),
           children: children!,
         );
     if (onRefresh != null) {
@@ -1693,6 +1712,9 @@ void showAphSnack(
     );
 }
 
+/// A yes/no confirmation. Voice-first: it is [askYesNo], so the question
+/// is spoken and a spoken yes / no answers it as well as the buttons
+/// ([destructive] ones need a tap for yes).
 Future<bool> confirmDialog(
   BuildContext context, {
   required String title,
@@ -1700,27 +1722,12 @@ Future<bool> confirmDialog(
   String confirm = 'Yes',
   String cancel = 'Cancel',
   bool destructive = false,
-}) async {
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(title),
-      content: Text(message),
-      actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx, false),
-          child: Text(cancel),
-        ),
-        FilledButton(
-          style: destructive
-              ? FilledButton.styleFrom(backgroundColor: AphColors.danger)
-              : null,
-          onPressed: () => Navigator.pop(ctx, true),
-          child: Text(confirm),
-        ),
-      ],
-    ),
-  );
-  return ok ?? false;
-}
+}) =>
+    askYesNo(
+      context,
+      title,
+      message: message,
+      yesLabel: confirm,
+      noLabel: cancel,
+      destructive: destructive,
+    );

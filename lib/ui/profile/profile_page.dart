@@ -159,6 +159,8 @@ class ProfilePage extends StatelessWidget {
                           'This permanently deletes the profile, all practice results and the Family Voice recordings on this phone. It cannot be undone.',
                           'சுயவிவரம், அனைத்துப் பயிற்சி முடிவுகள், இந்தத் தொலைபேசியில் உள்ள குடும்பக் குரல் பதிவுகள் நிரந்தரமாக நீக்கப்படும். திரும்பப் பெற முடியாது.'),
                   confirm: tr('Delete', 'நீக்கு'),
+                  // A spoken "yes" never deletes: tap to confirm.
+                  destructive: true,
                 );
                 if (!ok) return;
                 try {
